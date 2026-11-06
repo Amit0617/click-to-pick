@@ -17,8 +17,7 @@ export default defineConfig(({ mode }) => {
       },
       resolve: {
         alias: {
-          '@': path.resolve(__dirname, '.'),
-          'mujoco_wasm': 'mujoco-js/dist/mujoco_wasm.js'
+          '@': path.resolve(__dirname, '.')
         }
       }
     };

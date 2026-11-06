@@ -5,7 +5,8 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { AlertCircle, Loader2, X } from "lucide-react";
-import loadMujoco from "mujoco_wasm";
+import loadMujoco from "@mujoco/mujoco";
+import mujocoWasmUrl from "@mujoco/mujoco/mujoco.wasm?url";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { v4 as uuidv4 } from "uuid";
@@ -125,7 +126,7 @@ export function App() {
   useEffect(() => {
     isMounted.current = true;
     loadMujoco({
-      locateFile: (path: string) => path.endsWith('.wasm') ? "https://unpkg.com/mujoco-js@0.0.7/dist/mujoco_wasm.wasm" : path,
+      locateFile: (path: string) => path.endsWith('.wasm') ? mujocoWasmUrl : path,
       printErr: (text: string) => { 
         if (text.includes("Aborted") && isMounted.current) {
             setLoadError(prev => prev ? prev : "Simulation crashed. Reload page."); 

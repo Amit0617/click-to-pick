@@ -94,12 +94,12 @@ export class MujocoSim {
       onProgress,
     );
 
-    try {
-      this.mjModel = this.mujoco.MjModel.loadFromXML(`/working/${sceneFile}`);
-      this.mjData = new this.mujoco.MjData(this.mjModel);
-    } catch (e: unknown) {
-      throw new Error(`Failed to load model: ${(e as Error).message}`);
-    }
+        try {
+            this.mjModel = this.mujoco.MjModel.from_xml_path(`/working/${sceneFile}`);
+            this.mjData = new this.mujoco.MjData(this.mjModel);
+        } catch (e: unknown) { 
+            throw new Error(`Failed to load model: ${(e as Error).message}`); 
+        }
 
     if (this.mjModel) {
       this.ikSys.gripperSiteId = -1;

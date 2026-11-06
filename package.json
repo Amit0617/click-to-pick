@@ -10,8 +10,9 @@
   },
   "dependencies": {
     "@google/genai": "^1.28.0",
+    "@mujoco/mujoco": "^3.17.0",
     "lucide-react": "^0.552.0",
-    "mujoco-js": "^0.0.7",
+    "mujoco=4.1.0": "link:@mujoco/mujoco=4.1.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-markdown": "^10.1.0",
