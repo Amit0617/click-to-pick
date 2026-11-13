@@ -1,3 +1,5 @@
 allowBuilds:
   esbuild: true
   protobufjs: true
+minimumReleaseAgeExclude:
+  - '@mujoco/mujoco@4.1.0'

@@ -86,6 +86,17 @@ export class RobotLoader {
     // Modifies the standard XMLs to add our specific demo objects (cubes, trays)
     private patchSingleRobot(fname: string, sceneFile: string, isStacking: boolean, text: string): string {
         if (fname === sceneFile) {
+            // Ensure impratio="10" and elliptic cone for reliable slip resistance across all manipulation tasks
+            const optionMatch = /<option\b([^>]*?)(\s*\/?)>/.exec(text);
+            if (optionMatch) {
+                let attributes = optionMatch[1];
+                if (!/\bimpratio\s*=/.test(attributes)) attributes += ' impratio="10"';
+                if (!/\bcone\s*=/.test(attributes)) attributes += ' cone="elliptic"';
+                text = text.replace(optionMatch[0], `<option${attributes}${optionMatch[2]}>`);
+            } else {
+                text = text.replace(/(<mujoco[^>]*>)/, '$1\n  <option cone="elliptic" impratio="10"/>');
+            }
+
             let injection = '';
             if (isStacking) {
                 const colors = [
@@ -148,9 +159,40 @@ export class RobotLoader {
             }
             text = text.replace('</worldbody>', injection + '</worldbody>');
         }
-        // Ensure Panda has a named gripper actuator and a TCP site for IK
+
+        // 2. Franka Panda specific patches:
+        //    a. Inject dedicated TCP site at the gripper center
+        //    b. Standardize gripper actuator name to 'gripper' and boost PD stiffness Kp from 100 to 1200 N/m
+        //       (original biasprm="0 -100 -10" produces only ~1.5N clamp force, causing severe slipping;
+        //        tuned biasprm="0 -1200 -50" produces ~24N clamp force with solid grip)
+        //    c. Patch fingertip pad collision geoms with high friction (1.8), priority="1", condim="4", and solimp/solref
         if (fname.endsWith('panda.xml')) {
-            text = text.replace(/(<body[^>]*name=["']hand["'][^>]*>)/, '$1<site name="tcp" pos="0 0 0.1" size="0.01" rgba="1 0 0 0.5" group="1"/>').replace(/name=["']actuator8["']/, 'name="gripper"');
+            // TCP site
+            text = text.replace(/(<body[^>]*name=["']hand["'][^>]*>)/, '$1<site name="tcp" pos="0 0 0.10" size="0.01" rgba="1 0 0 0.5" group="1"/>');
+
+            // Gripper actuator: boost PD stiffness (Kp = 1200, Kd = 50)
+            // ctrl = 255 -> length = 0.04m (open): gainprm = 0.04 * 1200 / 255 = 0.1882352941
+            // ctrl = 0   -> length = 0.00m (closed)
+            text = text.replace(
+                /<general\b(?=[^>]*\bclass=["']panda["'])(?=[^>]*\bname=["']actuator8["'])[^>]*\/>/,
+                '<general class="panda" name="gripper" tendon="split" forcerange="-100 100" ctrlrange="0 255" gainprm="0.1882352941 0 0" biasprm="0 -1200 -50"/>'
+            );
+            // Fallback in case attribute order differs in upstream XML
+            if (!text.includes('name="gripper"')) {
+                text = text.replace(/name=["']actuator8["']/, 'name="gripper"');
+            }
+
+            // High-friction fingertip pads with priority="1" so gripper contact properties override default soft object geoms
+            text = text.replace(
+                /(<default class=["']fingertip_pad_collision_[1-5]["']>\s*<geom\b)([^>]*?)(\s*\/?>)/g,
+                (_match, geomStart: string, attributes: string, closing: string) => {
+                    const padAttributes = attributes.replace(
+                        /\s+(?:friction|solimp|solref|priority|condim)=["'][^"']*["']/g,
+                        ''
+                    );
+                    return `${geomStart}${padAttributes} friction="1.8 0.05 0.001" solimp="0.95 0.99 0.001" solref="0.004 1" priority="1" condim="4"${closing}`;
+                }
+            );
         }
         return text;
     }

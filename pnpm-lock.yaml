@@ -12,14 +12,11 @@ importers:
         specifier: ^1.28.0
         version: 1.50.1
       '@mujoco/mujoco':
-        specifier: ^3.17.0
-        version: 3.17.0
+        specifier: ^4.1.0
+        version: 4.1.0
       lucide-react:
         specifier: ^0.552.0
         version: 0.552.0(react@19.2.5)
-      mujoco=4.1.0:
-        specifier: link:@mujoco/mujoco=4.1.0
-        version: link:@mujoco/mujoco=4.1.0
       react:
         specifier: ^19.2.0
         version: 19.2.5
@@ -315,8 +312,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@mujoco/mujoco@3.17.0':
-    resolution: {integrity: sha512-0gXUIoedxw1jPAWQC79CC4qU9B3pu0PPa9a4Vt+qGrw4HXFh/KdQhWogybLndOusIGKvzUsU0HG6GgZOvQYj0Q==}
+  '@mujoco/mujoco@4.1.0':
+    resolution: {integrity: sha512-o24tXKVpfg/cxTam0mw5jijh8X76yz3HFaCWmrgdV+e1/7+Fd/09HD6QXlLssF0YHSg8JlEhcfUDDwjg5k3ZZA==}
 
   '@protobufjs/aspromise@1.1.2':
     resolution: {integrity: sha512-j+gKExEuLmKwvz3OgROXtrJ2UG2x8Ch2YZUxahh+s1F2HZ+wAceUNLkvy6zKCPVRkU++ZWQrdxsUeQXmcg4uoQ==}
@@ -1282,7 +1279,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@mujoco/mujoco@3.17.0': {}
+  '@mujoco/mujoco@4.1.0': {}
 
   '@protobufjs/aspromise@1.1.2': {}
 
