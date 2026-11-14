@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import * as THREE from 'three';
-import { IkSystem } from './IkSystem';
-import { RobotSpec } from './robots';
-import { MujocoData, MujocoModel } from './types';
+import * as THREE from "three";
+import { IkSystem } from "./IkSystem";
+import { RobotSpec } from "./robots";
+import { MujocoData, MujocoModel } from "./types";
 
 /**
  * SequenceAnimator
@@ -14,353 +14,482 @@ import { MujocoData, MujocoModel } from './types';
  * Uses Joint Space Interpolation: solves IK for the target Step and smoothly interpolates joint angles.
  */
 export class SequenceAnimator {
-    running = false;
-    step = 0; // Current step index in the sequence
-    names: string[];  // Human-readable names for each step
-    private isPreparingStep = false;
-    
-    private timer = 0;    // Time elapsed in current step
-    private duration = 1.0;       // Total duration for current step
-    
-    private cubeIds: number[] = []; // MuJoCo body IDs of the cubes to pick up
-    private curCubeIdx = 0; // Which cube are we currently picking?
-    private droppedCount = 0; // How many cubes have been placed
-    private trayId = -1;    // Body ID of the target tray
-    
-    // Explicit Target Positions (for Blind/ER mode)
-    private targetPositions: THREE.Vector3[] = [];
-    private markerIds: number[] = [];
-    private useLivePosition = false;
-    
-    // Visual Interpolation start/end points (for the gizmo)
-    private startPos = new THREE.Vector3(); 
-    private startQuat = new THREE.Quaternion();
-    private targetPos = new THREE.Vector3(); 
-    private targetQuat = new THREE.Quaternion();
-    private homePos = new THREE.Vector3();
-    private homeQuat = new THREE.Quaternion();
-    
-    // Joint Interpolation (variable DOF)
-    private startJoints: number[] = [];
-    private targetJoints: number[] = [];
-    
-    private dof!: number;
-    private homeJoints!: number[];
-    private gripperVal!: number;
-    private gripperOpenVal!: number;
-    private gripperCloseVal!: number;
-    private isStacking = false;
-    
-    // Callbacks
-    private onPickupComplete?: (id: number) => void;
-    private onFinished?: () => void;
+  running = false;
+  step = 0; // Current step index in the sequence
+  names: string[]; // Human-readable names for each step
+  private isPreparingStep = false;
 
-    constructor() {
-        this.names = ["Move over Cube", "Hover", "Open", "Lower", "Wait", "Grasp", "Wait", "Lift", "Move to Tray", "Lower", "Wait", "Release", "Wait", "Lift", "Return Home"];
+  private timer = 0; // Time elapsed in current step
+  private duration = 1.0; // Total duration for current step
+
+  private cubeIds: number[] = []; // MuJoCo body IDs of the cubes to pick up
+  private curCubeIdx = 0; // Which cube are we currently picking?
+  private droppedCount = 0; // How many cubes have been placed
+  private trayId = -1; // Body ID of the target tray
+
+  // Explicit Target Positions (for Blind/ER mode)
+  private targetPositions: THREE.Vector3[] = [];
+  private markerIds: number[] = [];
+  private useLivePosition = false;
+
+  // Visual Interpolation start/end points (for the gizmo)
+  private startPos = new THREE.Vector3();
+  private startQuat = new THREE.Quaternion();
+  private targetPos = new THREE.Vector3();
+  private targetQuat = new THREE.Quaternion();
+  private homePos = new THREE.Vector3();
+  private homeQuat = new THREE.Quaternion();
+
+  // Joint Interpolation (variable DOF)
+  private startJoints: number[] = [];
+  private targetJoints: number[] = [];
+
+  private dof!: number;
+  private homeJoints!: number[];
+  private gripperVal!: number;
+  private gripperOpenVal!: number;
+  private gripperCloseVal!: number;
+  private isStacking = false;
+
+  // Callbacks
+  private onPickupComplete?: (id: number) => void;
+  private onFinished?: () => void;
+
+  constructor() {
+    this.names = [
+      "Move over Cube",
+      "Hover",
+      "Open",
+      "Lower",
+      "Wait",
+      "Grasp",
+      "Wait",
+      "Lift",
+      "Move to Tray",
+      "Lower",
+      "Wait",
+      "Release",
+      "Wait",
+      "Lift",
+      "Return Home",
+    ];
+  }
+
+  // Initialize by scanning scene bodies and caching active robot spec
+  init(
+    mjModel: MujocoModel,
+    isStacking: boolean,
+    getName: (addr: number) => string,
+    robotSpec: RobotSpec,
+  ) {
+    this.isStacking = isStacking;
+    this.trayId = -1;
+
+    this.dof = robotSpec.dof;
+    this.homeJoints = [...robotSpec.homeJoints];
+    this.gripperOpenVal = robotSpec.gripperOpenVal;
+    this.gripperCloseVal = robotSpec.gripperCloseVal;
+
+    for (let i = 0; i < mjModel.nbody; i++) {
+      const n = getName(mjModel.name_bodyadr[i]);
+      if (n === "stack_base" || (!isStacking && n === "tray")) {
+        this.trayId = i;
+      }
+    }
+  }
+
+  /**
+   * Start the sequence.
+   * @param targets Can be an array of body IDs (number[]) OR an object with { positions, markerIds } for blind mode.
+   */
+  start(
+    ikTarget: THREE.Object3D,
+    mjData: MujocoData,
+    ikSystem: IkSystem,
+    targets?: { positions: THREE.Vector3[]; markerIds: number[] } | number[],
+    onPickupComplete?: (id: number) => void,
+    onFinished?: () => void,
+  ) {
+    this.onPickupComplete = onPickupComplete;
+    this.onFinished = onFinished;
+
+    if (targets && !Array.isArray(targets) && "positions" in targets) {
+      this.targetPositions = targets.positions;
+      this.markerIds = targets.markerIds;
+      this.useLivePosition = false;
+      this.cubeIds = [];
+    } else {
+      // Default / ID mode
+      this.useLivePosition = true;
+      if (Array.isArray(targets) && targets.length > 0) {
+        this.cubeIds = [...targets];
+      } else {
+        this.cubeIds = [];
+      }
     }
 
-    // Initialize by scanning scene bodies and caching active robot spec
-    init(mjModel: MujocoModel, isStacking: boolean, getName: (addr: number) => string, robotSpec: RobotSpec) {
-        this.isStacking = isStacking;
-        this.trayId = -1;
+    // If `init` was called, `trayId` is set.
+    if (this.trayId === -1) return; // No drop zone
 
-        this.dof = robotSpec.dof;
-        this.homeJoints = [...robotSpec.homeJoints];
-        this.gripperOpenVal = robotSpec.gripperOpenVal;
-        this.gripperCloseVal = robotSpec.gripperCloseVal;
+    // Safety check
+    if (this.useLivePosition && this.cubeIds.length === 0) return;
+    if (!this.useLivePosition && this.targetPositions.length === 0) return;
 
-        for (let i = 0; i < mjModel.nbody; i++) {
-            const n = getName(mjModel.name_bodyadr[i]);
-            if (n === 'stack_base' || (!isStacking && n === 'tray')) {
-                this.trayId = i;
-            }
-        }
+    this.running = true;
+    this.step = 0;
+    this.curCubeIdx = 0;
+    this.gripperVal = this.gripperCloseVal;
+    this.homePos.copy(ikTarget.position);
+    this.homeQuat.copy(ikTarget.quaternion);
+    this.prepareStep(ikTarget, mjData, ikSystem);
+  }
+
+  stop() {
+    this.running = false;
+  }
+
+  reset() {
+    this.running = false;
+    this.step = 0;
+    this.curCubeIdx = 0;
+    this.droppedCount = 0;
+    this.gripperVal = this.gripperCloseVal;
+    this.isPreparingStep = false;
+  }
+
+  // Called every frame to smoothly move the joints towards destination
+  update(
+    dt: number,
+    ikTarget: THREE.Object3D,
+    mjData: MujocoData,
+    gripperId: number,
+    ikSystem: IkSystem,
+  ) {
+    if (!this.running) return;
+
+    // While waiting for asynchronous IK solve to complete (~5-40ms), hold current joints
+    if (this.isPreparingStep) {
+      ikSystem.applyJointSolution(this.startJoints, mjData);
+      return;
     }
 
-    /**
-     * Start the sequence.
-     * @param targets Can be an array of body IDs (number[]) OR an object with { positions, markerIds } for blind mode.
-     */
-    start(
-        ikTarget: THREE.Object3D, 
-        mjData: MujocoData, 
-        ikSystem: IkSystem, 
-        targets?: { positions: THREE.Vector3[], markerIds: number[] } | number[], 
-        onPickupComplete?: (id: number) => void,
-        onFinished?: () => void
+    this.timer += dt;
+    // Percentage complete of current step (0.0 to 1.0)
+    const p = Math.min(this.timer / this.duration, 1.0);
+
+    // Ease-in-out for smoother movement (Smoothstep)
+    const ease = p * p * (3 - 2 * p);
+
+    // 1. Joint Space Interpolation for arm actuators
+    if (
+      this.startJoints.length !== this.dof ||
+      this.targetJoints.length !== this.dof
     ) {
-        this.onPickupComplete = onPickupComplete;
-        this.onFinished = onFinished;
-        
-        if (targets && !Array.isArray(targets) && 'positions' in targets) {
-            this.targetPositions = targets.positions;
-            this.markerIds = targets.markerIds;
-            this.useLivePosition = false;
-            this.cubeIds = []; 
-        } else {
-             // Default / ID mode
-            this.useLivePosition = true;
-            if (Array.isArray(targets) && targets.length > 0) {
-                this.cubeIds = [...targets];
-            } else {
-                this.cubeIds = [];
-            }
+      throw new Error(
+        `Joint count mismatch: expected ${this.dof}, got start=${this.startJoints.length}, target=${this.targetJoints.length}`,
+      );
+    }
+
+    const interpolated: number[] = [];
+    for (let i = 0; i < this.dof; i++) {
+      interpolated.push(
+        this.startJoints[i] +
+          (this.targetJoints[i] - this.startJoints[i]) * ease,
+      );
+    }
+    ikSystem.applyJointSolution(interpolated, mjData);
+
+    // 2. Visual Indicator Interpolation
+    // Smart Circular/Cylindrical interpolation for the visual Gizmo
+    // This prevents the gizmo from cutting through the robot base during large moves
+    if (this.step === 8 || this.step === 0 || this.step === 14) {
+      // Steps involving large moves across workspace
+      // Cylindrical Interpolation: Radius, Theta, Z
+      const startR = Math.sqrt(
+        this.startPos.x * this.startPos.x + this.startPos.y * this.startPos.y,
+      );
+      const targetR = Math.sqrt(
+        this.targetPos.x * this.targetPos.x +
+          this.targetPos.y * this.targetPos.y,
+      );
+      const startTheta = Math.atan2(this.startPos.y, this.startPos.x);
+      const targetTheta = Math.atan2(this.targetPos.y, this.targetPos.x);
+
+      // Calculate shortest angular path
+      const dTheta = targetTheta - startTheta;
+      const curR = startR + (targetR - startR) * ease;
+      const curTheta = startTheta + dTheta * ease;
+      const curZ =
+        this.startPos.z + (this.targetPos.z - this.startPos.z) * ease;
+
+      ikTarget.position.set(
+        curR * Math.cos(curTheta),
+        curR * Math.sin(curTheta),
+        curZ,
+      );
+    } else {
+      // Standard Linear Interpolation for small moves (up/down)
+      ikTarget.position.lerpVectors(this.startPos, this.targetPos, ease);
+    }
+
+    ikTarget.quaternion.slerpQuaternions(this.startQuat, this.targetQuat, ease);
+
+    // Apply gripper command to actuator
+    if (gripperId !== -1) {
+      mjData.ctrl[gripperId] = this.gripperVal;
+    }
+
+    // If step finished, move to next step
+    if (p >= 1.0) {
+      this.step++;
+      this.prepareStep(ikTarget, mjData, ikSystem);
+    }
+  }
+
+  // Sets up the start/end points and duration for the NEXT step in the sequence
+  async prepareStep(
+    ikTarget: THREE.Object3D,
+    mjData: MujocoData,
+    ikSystem: IkSystem,
+  ) {
+    this.isPreparingStep = true;
+    this.startPos.copy(ikTarget.position);
+    this.startQuat.copy(ikTarget.quaternion);
+    this.timer = 0;
+
+    // Capture current arm joints as start
+    this.startJoints = ikSystem.getCurrentJoints(mjData);
+
+    // Get current cube position
+    const cPos = new THREE.Vector3();
+    if (this.useLivePosition && this.curCubeIdx < this.cubeIds.length) {
+      // Default mode: Look up physics body position
+      const cId = this.cubeIds[this.curCubeIdx];
+      cPos.set(
+        mjData.xpos[cId * 3],
+        mjData.xpos[cId * 3 + 1],
+        mjData.xpos[cId * 3 + 2],
+      );
+    } else if (
+      !this.useLivePosition &&
+      this.curCubeIdx < this.targetPositions.length
+    ) {
+      // Blind mode: Use provided coordinate
+      cPos.copy(this.targetPositions[this.curCubeIdx]);
+      // Adjust Z: The provided position is likely the surface hit (e.g. top of cube, Z=0.04).
+      // The robot TCP (Tool Center Point) needs to be slightly lower to grasp the object securely.
+      // We lower it by 2cm.
+      cPos.z -= 0.02;
+    }
+
+    // Get tray position
+    const tPos = new THREE.Vector3(
+      mjData.xpos[this.trayId * 3],
+      mjData.xpos[this.trayId * 3 + 1],
+      mjData.xpos[this.trayId * 3 + 2],
+    );
+
+    // Default downward gripper orientation
+    const downQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(Math.PI, 0, 0),
+    );
+
+    // Calculate drop-off position (higher if stacking)
+    const dropPos = tPos.clone();
+    let hoverZ = tPos.z + 0.2;
+    let dropZ = tPos.z + 0.05;
+
+    if (this.isStacking) {
+      // 3x3 Grid Logic (on the floor of the tray)
+      // Capacity per layer: 9 cubes (3 rows x 3 cols)
+      // layerIdx: vertical layer (0, 1, 2...)
+      // posInLayer: 0-8
+
+      const layerIdx = Math.floor(this.droppedCount / 9);
+      const posInLayer = this.droppedCount % 9;
+
+      const row = Math.floor(posInLayer / 3); // 0, 1, 2 (Moves in X direction of tray local frame?)
+      const col = posInLayer % 3; // 0, 1, 2 (Moves in Y direction)
+
+      // Offsets: Center is 0,0. Cube size ~0.02 + padding 0.02 -> 0.04 spacing?
+      // Using 0.06 spacing for clearance.
+      // (row - 1) gives -1, 0, 1
+
+      const xOffset = (row - 1) * 0.06;
+      const yOffset = (col - 1) * 0.06;
+
+      dropPos.x += xOffset;
+      dropPos.y += yOffset;
+
+      // Base (0.005) + Cube Half (0.02) + Layer * Cube Height (0.04)
+      // Plus a small drop offset (0.02) to release slightly above previous cube/floor
+      // +0.04 buffer for stacking logic as per original code
+      dropZ = 0.005 + 0.02 + layerIdx * 0.04 + 0.02 + 0.04;
+
+      hoverZ = dropZ + 0.1;
+      dropPos.z = dropZ;
+    }
+
+    // Speed multiplier
+    const mul = this.isStacking ? 0.8 : 2.0;
+    let useExplicitJoints = false;
+
+    // THE SEQUENCE STATE MACHINE (Defines Cartesian Target)
+    switch (this.step) {
+      case 0: // Move above cube
+        this.duration = 2 * mul;
+        this.targetPos.set(cPos.x, cPos.y, this.startPos.z);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 0;
+        break;
+      case 1: // Lower to hover just above cube
+        this.duration = 2 * mul;
+        this.targetPos.set(cPos.x, cPos.y, cPos.z + 0.2);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 0;
+        break;
+      case 2: // Open gripper fully
+        this.duration = 0.5 * mul;
+        this.targetPos.copy(ikTarget.position);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 255;
+        break;
+      case 3: // Lower onto cube
+        this.duration = 4 * mul;
+        this.targetPos.set(cPos.x, cPos.y, cPos.z);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 255;
+        break;
+      case 4: // Wait for physics to settle
+        this.duration = 2 * mul;
+        this.targetPos.copy(ikTarget.position);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 255;
+        break;
+      case 5: // Grasp (close)
+        this.duration = 0.5 * mul;
+        this.targetPos.copy(ikTarget.position);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 0;
+        break;
+      case 6: // Wait for grasp
+        this.duration = 1.0 * mul;
+        this.targetPos.copy(ikTarget.position);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 0;
+        break;
+      case 7: // Lift
+        this.duration = 2 * mul;
+        this.targetPos.set(cPos.x, cPos.y, cPos.z + 0.2);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 0;
+        break;
+      case 8: // Move to Tray
+        this.duration = 8 * mul;
+        this.targetPos.set(dropPos.x, dropPos.y, hoverZ);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 0;
+        break;
+      case 9: // Lower to drop position
+        this.duration = 2 * mul;
+        this.targetPos.set(dropPos.x, dropPos.y, dropZ);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 0;
+        break;
+      case 10: // Wait
+        this.duration = 0.5 * mul;
+        this.targetPos.set(dropPos.x, dropPos.y, dropZ);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 0;
+        break;
+      case 11: // Release (Open)
+        this.duration = 0.5 * mul;
+        this.targetPos.set(dropPos.x, dropPos.y, dropZ);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 255;
+        break;
+      case 12: // Wait
+        this.duration = 1.0 * mul;
+        this.targetPos.set(dropPos.x, dropPos.y, dropZ);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 255;
+        break;
+      case 13: // Lift
+        this.duration = 2 * mul;
+        this.targetPos.set(dropPos.x, dropPos.y, hoverZ);
+        this.targetQuat.copy(downQuat);
+        this.gripperVal = 255;
+        break;
+
+      case 14: // Check next or Return Home
+        this.droppedCount++;
+
+        // Notify completion for this item
+        if (this.onPickupComplete) {
+          if (this.useLivePosition) {
+            this.onPickupComplete(this.cubeIds[this.curCubeIdx]);
+          } else {
+            this.onPickupComplete(this.markerIds[this.curCubeIdx]);
+          }
         }
 
-        // If `init` was called, `trayId` is set. 
-        if (this.trayId === -1) return; // No drop zone
+        this.curCubeIdx++;
 
-        // Safety check
-        if (this.useLivePosition && this.cubeIds.length === 0) return;
-        if (!this.useLivePosition && this.targetPositions.length === 0) return;
-        
-        this.running = true; 
-        this.step = 0; 
-        this.curCubeIdx = 0;
-        this.gripperVal = this.gripperCloseVal;
-        this.homePos.copy(ikTarget.position);
-        this.homeQuat.copy(ikTarget.quaternion);
-        this.prepareStep(ikTarget, mjData, ikSystem);
-    }
+        // Check if more cubes
+        if (
+          (this.useLivePosition && this.curCubeIdx < this.cubeIds.length) ||
+          (!this.useLivePosition &&
+            this.curCubeIdx < this.targetPositions.length)
+        ) {
+          this.step = 0;
+          this.prepareStep(ikTarget, mjData, ikSystem);
+          return;
+        }
 
-    stop() {
-        this.running = false;
-    }
+        // Return to neutral Home pose
+        this.duration = 2.0;
+        this.targetPos.copy(this.homePos);
+        this.targetQuat.copy(this.homeQuat);
+        this.gripperVal = this.gripperOpenVal;
 
-    reset() {
+        this.targetJoints = [...this.homeJoints];
+        useExplicitJoints = true;
+        break;
+
+      default:
         this.running = false;
         this.step = 0;
         this.curCubeIdx = 0;
-        this.droppedCount = 0;
-        this.gripperVal = this.gripperCloseVal;
         this.isPreparingStep = false;
+        if (this.onFinished) this.onFinished();
+        return;
     }
 
-    // Called every frame to smoothly move the joints towards destination
-    update(dt: number, ikTarget: THREE.Object3D, mjData: MujocoData, gripperId: number, ikSystem: IkSystem) {
-        if (!this.running) return;
-        
-        // While waiting for asynchronous IK solve to complete (~5-40ms), hold current joints
-        if (this.isPreparingStep) {
-            for (let i = 0; i < this.dof; i++) {
-                if (i < this.startJoints.length) {
-                    mjData.ctrl[i] = this.startJoints[i];
-                }
-            }
-            return;
-        }
-        
-        this.timer += dt;
-        // Percentage complete of current step (0.0 to 1.0)
-        const p = Math.min(this.timer / this.duration, 1.0);
-        
-        // Ease-in-out for smoother movement (Smoothstep)
-        const ease = p * p * (3 - 2 * p); 
-        
-        // 1. Joint Space Interpolation for arm actuators
-        for (let i = 0; i < this.dof; i++) {
-            if (i < this.startJoints.length && i < this.targetJoints.length) {
-                mjData.ctrl[i] = this.startJoints[i] + (this.targetJoints[i] - this.startJoints[i]) * ease;
-            }
-        }
-
-        // 2. Visual Indicator Interpolation
-        // Smart Circular/Cylindrical interpolation for the visual Gizmo
-        // This prevents the gizmo from cutting through the robot base during large moves
-        if (this.step === 8 || this.step === 0 || this.step === 14) { // Steps involving large moves across workspace
-             // Cylindrical Interpolation: Radius, Theta, Z
-             const startR = Math.sqrt(this.startPos.x * this.startPos.x + this.startPos.y * this.startPos.y);
-             const targetR = Math.sqrt(this.targetPos.x * this.targetPos.x + this.targetPos.y * this.targetPos.y);
-             const startTheta = Math.atan2(this.startPos.y, this.startPos.x);
-             const targetTheta = Math.atan2(this.targetPos.y, this.targetPos.x);
-             
-             // Calculate shortest angular path
-             const dTheta = targetTheta - startTheta;
-             const curR = startR + (targetR - startR) * ease;
-             const curTheta = startTheta + dTheta * ease;
-             const curZ = this.startPos.z + (this.targetPos.z - this.startPos.z) * ease;
-             
-             ikTarget.position.set(curR * Math.cos(curTheta), curR * Math.sin(curTheta), curZ);
-        } else {
-             // Standard Linear Interpolation for small moves (up/down)
-             ikTarget.position.lerpVectors(this.startPos, this.targetPos, ease);
-        }
-        
-        ikTarget.quaternion.slerpQuaternions(this.startQuat, this.targetQuat, ease);
-        
-        // Apply gripper command to actuator
-        if (gripperId !== -1) {
-            mjData.ctrl[gripperId] = this.gripperVal;
-        }
-        
-        // If step finished, move to next step
-        if (p >= 1.0) { 
-            this.step++; 
-            this.prepareStep(ikTarget, mjData, ikSystem); 
-        }
+    if (!useExplicitJoints) {
+      // SOLVE IK for the NEW target pose with active solver (PyRoKi or Analytical)
+      const stepName = this.names[this.step] || `Step ${this.step}`;
+      console.log(
+        `[SequenceAnimator] Step ${this.step} (${stepName}) -> Solving target [${this.targetPos.x.toFixed(3)}, ${this.targetPos.y.toFixed(3)}, ${this.targetPos.z.toFixed(3)}]`,
+      );
+      const sol = await ikSystem.solveAsync(
+        this.targetPos,
+        this.targetQuat,
+        this.startJoints,
+      );
+      if (sol) {
+        this.targetJoints = sol;
+        console.log(
+          `[SequenceAnimator] Step ${this.step} (${stepName}) -> Pose reached successfully`,
+        );
+      } else {
+        this.targetJoints = [...this.startJoints];
+        console.warn(
+          `[SequenceAnimator] Step ${this.step} (${this.names[this.step]}): IK failed for target [${this.targetPos.x.toFixed(3)}, ${this.targetPos.y.toFixed(3)}, ${this.targetPos.z.toFixed(3)}].`,
+        );
+      }
     }
 
-    // Sets up the start/end points and duration for the NEXT step in the sequence
-    async prepareStep(ikTarget: THREE.Object3D, mjData: MujocoData, ikSystem: IkSystem) {
-         this.isPreparingStep = true;
-         this.startPos.copy(ikTarget.position); 
-         this.startQuat.copy(ikTarget.quaternion); 
-         this.timer = 0;
-
-         // Capture current arm joints as start
-         this.startJoints = [];
-         for (let i = 0; i < this.dof; i++) {
-             this.startJoints.push(mjData.qpos[i]);
-         }
-         
-         // Get current cube position
-         const cPos = new THREE.Vector3();
-         if (this.useLivePosition && this.curCubeIdx < this.cubeIds.length) {
-             // Default mode: Look up physics body position
-             const cId = this.cubeIds[this.curCubeIdx];
-             cPos.set(mjData.xpos[cId*3], mjData.xpos[cId*3+1], mjData.xpos[cId*3+2]);
-         } else if (!this.useLivePosition && this.curCubeIdx < this.targetPositions.length) {
-             // Blind mode: Use provided coordinate
-             cPos.copy(this.targetPositions[this.curCubeIdx]);
-             // Adjust Z: The provided position is likely the surface hit (e.g. top of cube, Z=0.04).
-             // The robot TCP (Tool Center Point) needs to be slightly lower to grasp the object securely.
-             // We lower it by 2cm.
-             cPos.z -= 0.02;
-         }
-
-         // Get tray position
-         const tPos = new THREE.Vector3(mjData.xpos[this.trayId*3], mjData.xpos[this.trayId*3+1], mjData.xpos[this.trayId*3+2]);
-         
-         // Default downward gripper orientation
-         const downQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0));
-         
-         // Calculate drop-off position (higher if stacking)
-         const dropPos = tPos.clone();
-         let hoverZ = tPos.z + 0.2; 
-         let dropZ = tPos.z + 0.05;
-         
-         if (this.isStacking) {
-             // 3x3 Grid Logic (on the floor of the tray)
-             // Capacity per layer: 9 cubes (3 rows x 3 cols)
-             // layerIdx: vertical layer (0, 1, 2...)
-             // posInLayer: 0-8
-             
-             const layerIdx = Math.floor(this.droppedCount / 9);
-             const posInLayer = this.droppedCount % 9;
-             
-             const row = Math.floor(posInLayer / 3); // 0, 1, 2 (Moves in X direction of tray local frame?)
-             const col = posInLayer % 3;             // 0, 1, 2 (Moves in Y direction)
-             
-             // Offsets: Center is 0,0. Cube size ~0.02 + padding 0.02 -> 0.04 spacing?
-             // Using 0.06 spacing for clearance.
-             // (row - 1) gives -1, 0, 1
-             
-             const xOffset = (row - 1) * 0.06;
-             const yOffset = (col - 1) * 0.06;
-             
-             dropPos.x += xOffset;
-             dropPos.y += yOffset;
-             
-             // Base (0.005) + Cube Half (0.02) + Layer * Cube Height (0.04)
-             // Plus a small drop offset (0.02) to release slightly above previous cube/floor
-             // +0.04 buffer for stacking logic as per original code
-             dropZ = 0.005 + 0.02 + (layerIdx * 0.04) + 0.02 + 0.04; 
-             
-             hoverZ = dropZ + 0.1; 
-             dropPos.z = dropZ; 
-         }
-         
-         // Speed multiplier
-         const mul = this.isStacking ? 0.8 : 2.0;
-         let useExplicitJoints = false;
-
-         // THE SEQUENCE STATE MACHINE (Defines Cartesian Target)
-         switch(this.step) {
-            case 0: // Move above cube
-                this.duration=2*mul; this.targetPos.set(cPos.x, cPos.y, this.startPos.z); this.targetQuat.copy(downQuat); this.gripperVal=0; break;
-            case 1: // Lower to hover just above cube
-                this.duration=2*mul; this.targetPos.set(cPos.x, cPos.y, cPos.z+0.2); this.targetQuat.copy(downQuat); this.gripperVal=0; break;
-            case 2: // Open gripper fully
-                this.duration=0.5*mul; this.targetPos.copy(ikTarget.position); this.targetQuat.copy(downQuat); this.gripperVal=255; break;
-            case 3: // Lower onto cube
-                this.duration=4*mul; this.targetPos.set(cPos.x, cPos.y, cPos.z); this.targetQuat.copy(downQuat); this.gripperVal=255; break;
-            case 4: // Wait for physics to settle
-                this.duration=2*mul; this.targetPos.copy(ikTarget.position); this.targetQuat.copy(downQuat); this.gripperVal=255; break;
-            case 5: // Grasp (close)
-                this.duration=0.5*mul; this.targetPos.copy(ikTarget.position); this.targetQuat.copy(downQuat); this.gripperVal=0; break;
-            case 6: // Wait for grasp
-                this.duration=1.0*mul; this.targetPos.copy(ikTarget.position); this.targetQuat.copy(downQuat); this.gripperVal=0; break;
-            case 7: // Lift
-                this.duration=2*mul; this.targetPos.set(cPos.x, cPos.y, cPos.z+0.2); this.targetQuat.copy(downQuat); this.gripperVal=0; break;
-            case 8: // Move to Tray
-                this.duration=8*mul; this.targetPos.set(dropPos.x, dropPos.y, hoverZ); this.targetQuat.copy(downQuat); this.gripperVal=0; break;
-            case 9: // Lower to drop position
-                this.duration=2*mul; this.targetPos.set(dropPos.x, dropPos.y, dropZ); this.targetQuat.copy(downQuat); this.gripperVal=0; break;
-            case 10: // Wait
-                this.duration=0.5*mul; this.targetPos.set(dropPos.x, dropPos.y, dropZ); this.targetQuat.copy(downQuat); this.gripperVal=0; break;
-            case 11: // Release (Open)
-                this.duration=0.5*mul; this.targetPos.set(dropPos.x, dropPos.y, dropZ); this.targetQuat.copy(downQuat); this.gripperVal=255; break;
-            case 12: // Wait
-                this.duration=1.0*mul; this.targetPos.set(dropPos.x, dropPos.y, dropZ); this.targetQuat.copy(downQuat); this.gripperVal=255; break;
-            case 13: // Lift
-                this.duration=2*mul; this.targetPos.set(dropPos.x, dropPos.y, hoverZ); this.targetQuat.copy(downQuat); this.gripperVal=255; break;
-            
-            case 14: // Check next or Return Home
-                this.droppedCount++;
-                
-                // Notify completion for this item
-                if (this.onPickupComplete) {
-                    if (this.useLivePosition) {
-                        this.onPickupComplete(this.cubeIds[this.curCubeIdx]);
-                    } else {
-                        this.onPickupComplete(this.markerIds[this.curCubeIdx]);
-                    }
-                }
-
-                this.curCubeIdx++;
-                
-                // Check if more cubes
-                if ((this.useLivePosition && this.curCubeIdx < this.cubeIds.length) || 
-                    (!this.useLivePosition && this.curCubeIdx < this.targetPositions.length)) {
-                    this.step = 0;
-                    this.prepareStep(ikTarget, mjData, ikSystem);
-                    return;
-                }
-
-                // Return to neutral Home pose
-                this.duration = 2.0;
-                this.targetPos.copy(this.homePos);
-                this.targetQuat.copy(this.homeQuat); 
-                this.gripperVal = this.gripperOpenVal;
-
-                this.targetJoints = [...this.homeJoints]; 
-                useExplicitJoints = true;
-                break;
-
-            default:
-                this.running = false;
-                this.step = 0;
-                this.curCubeIdx = 0;
-                this.isPreparingStep = false;
-                if (this.onFinished) this.onFinished();
-                return;
-         }
-         
-         if (!useExplicitJoints) {
-             // SOLVE IK for the NEW target pose with active solver (PyRoKi or Analytical)
-             const stepName = this.names[this.step] || `Step ${this.step}`;
-             console.log(`[SequenceAnimator] Step ${this.step} (${stepName}) -> Solving target [${this.targetPos.x.toFixed(3)}, ${this.targetPos.y.toFixed(3)}, ${this.targetPos.z.toFixed(3)}]`);
-             const sol = await ikSystem.solveAsync(this.targetPos, this.targetQuat, this.startJoints);
-             if (sol) {
-                 this.targetJoints = sol;
-                 console.log(`[SequenceAnimator] Step ${this.step} (${stepName}) -> Pose reached successfully`);
-             } else {
-                 this.targetJoints = [...this.startJoints];
-                 console.warn(`[SequenceAnimator] Step ${this.step} (${this.names[this.step]}): IK failed for target [${this.targetPos.x.toFixed(3)}, ${this.targetPos.y.toFixed(3)}, ${this.targetPos.z.toFixed(3)}].`);
-             }
-         }
-         
-         this.timer = 0;
-         this.isPreparingStep = false;
-    }
+    this.timer = 0;
+    this.isPreparingStep = false;
+  }
 }

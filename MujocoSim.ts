@@ -62,7 +62,7 @@ export class MujocoSim {
         this.dragStateManager = new DragStateManager(this.renderSys.scene, this.renderSys.renderer, this.renderSys.camera, container, this.renderSys.controls);
         this.selectionManager = new SelectionManager(this.renderSys.scene, this.renderSys.renderer, this.renderSys.camera, container);
         
-        this.ikSys = new IkSystem(this.mujoco, this.renderSys.camera, this.renderSys.renderer.domElement, this.renderSys.controls);
+        this.ikSys = new IkSystem(this.mujoco, this.renderSys.camera, this.renderSys.renderer.domElement, this.renderSys.controls, this.currentSpec);
         this.renderSys.simGroup.add(this.ikSys.target); 
         this.renderSys.scene.add(this.ikSys.control.getHelper());
         
@@ -87,7 +87,7 @@ export class MujocoSim {
 
         if (this.mjModel) {
             this.ikSys.setRobot(this.currentSpec.id);
-            this.ikSys.gripperSiteId = -1; 
+            this.ikSys.gripperSiteId = null; 
             this.gripperActuatorId = -1;
 
             for (let i = 0; i < this.mjModel.nsite; i++) {
@@ -97,7 +97,7 @@ export class MujocoSim {
                      break; 
                  }
             }
-            if (this.ikSys.gripperSiteId === -1) {
+            if (this.ikSys.gripperSiteId === null) {
                 for (let i = 0; i < this.mjModel.nsite; i++) {
                      const siteName = getName(this.mjModel, this.mjModel.name_siteadr[i]).toLowerCase();
                      if (siteName.includes('tcp') || siteName.includes('attachment_site')) { 
@@ -236,7 +236,7 @@ export class MujocoSim {
                 } else {
                     this.syncIkState();
                     if (this.userIkEnabled) {
-                        this.ikSys.update(this.mjModel, this.mjData);
+                        this.ikSys.update(this.mjData);
                     } 
                     else if (!this.gizmoAnim.active) {
                         // When IK target is not being dragged by user, keep it continuously aligned to the physical TCP site
