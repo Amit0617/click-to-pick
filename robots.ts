@@ -50,7 +50,7 @@ export const ROBOT_CONFIGS: Record<string, RobotSpec> = {
     pyrokiRobotId: 'franka_panda',
     defaultSolver: 'pyroki',
     availableSolvers: ['pyroki', 'analytical', 'dls'],
-    initialJoints: [1.707, -1.754, 0.003, -2.702, 0.003, 0.951, 2.490, 0.000],
+    initialJoints: [1.707, -1.754, 0.003, -2.702, 0.003, 0.951, 2.490],
     homeJoints: [1.707, -1.754, 0.003, -2.702, 0.003, 0.951, 2.490],
     tcpSiteName: 'tcp',
     gripperActuatorName: 'gripper',

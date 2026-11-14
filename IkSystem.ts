@@ -3,427 +3,619 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import * as THREE from 'three';
-import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { calculateAnalyticalIK } from './FrankaAnalyticalIK';
-import { ROBOT_CONFIGS, RobotSpec } from './robots';
-import { MujocoData, MujocoModel, MujocoModule } from './types';
-import { DampedLeastSquaresIK } from './DampedLeastSquaresIK';
-import { MuJoCoKinematics, resolveMuJoCoJoints } from './MuJoCoKinematics';
-import { getName } from './utils/StringUtils';
+import * as THREE from "three";
+import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { calculateAnalyticalIK } from "./FrankaAnalyticalIK";
+import { ROBOT_CONFIGS, RobotSpec } from "./robots";
+import { MujocoData, MujocoModel, MujocoModule } from "./types";
+import { DampedLeastSquaresIK } from "./DampedLeastSquaresIK";
+import { MuJoCoKinematics, resolveMuJoCoJoints } from "./MuJoCoKinematics";
+import { getName } from "./utils/StringUtils";
 
 function squaredDistance(arr1: number[], arr2: number[]) {
-    let sum = 0;
-    for (let i = 0; i < Math.min(arr1.length, arr2.length); i++) {
-        sum += (arr1[i] - arr2[i]) ** 2;
-    }
-    return sum;
+  let sum = 0;
+  for (let i = 0; i < Math.min(arr1.length, arr2.length); i++) {
+    sum += (arr1[i] - arr2[i]) ** 2;
+  }
+  return sum;
 }
 
-export type IkSolverType = 'analytical' | 'pyroki' | 'dls';
+export type IkSolverType = "analytical" | "pyroki" | "dls";
 
 export interface IkSolveStats {
-    method: 'analytical' | 'pyroki' | 'dls';
-    timeMs: number;
-    robotId?: string;
+  method: "analytical" | "pyroki" | "dls";
+  timeMs: number;
+  robotId?: string;
 }
 
 /**
  * IkSystem
- * Handles Inverse Kinematics calculations using either the Franka 7-DOF analytical solver
- * or the PyRoKi (JAX-based differentiable optimization) FastAPI backend for arbitrary robots (Franka, UR5e).
+ * Handles Inverse Kinematics calculations using either the Franka 7-DOF analytical solver,
+ * the local MuJoCo damped least-squares (DLS) solver, or the PyRoKi (JAX-based differentiable optimization)
+ * FastAPI backend for arbitrary robots (Franka, UR5e).
  */
 export class IkSystem {
-    target: THREE.Group;
-    control: TransformControls;
-    
-    calculating = false;
-    gripperSiteId = -1;
+  target: THREE.Group;
+  control: TransformControls;
 
-    currentRobotId = 'franka_panda';
-    currentSpec: RobotSpec = ROBOT_CONFIGS.franka_panda;
-    dof = 7;
+  calculating = false;
+  gripperSiteId!: number | null;
 
-    solverType: IkSolverType = 'pyroki';
-    lastSolveStats: IkSolveStats | null = null;
-    onSolveCallback: ((stats: IkSolveStats) => void) | null = null;
+  currentRobotId!: string;
+  currentSpec!: RobotSpec;
+  dof!: number;
 
-    private isAsyncSolving = false;
-    private lastRequestedTarget: { position: THREE.Vector3; quaternion: THREE.Quaternion } | null = null;
-    private qNeutral = [0, -0.785, 0, -2.356, 0, 1.571, 0.785]; // Preferred "home" pose
-    private dlsKinematics: MuJoCoKinematics | null = null;
-    private dlsSolver: DampedLeastSquaresIK | null = null;
-    private lastDlsSolveAt = 0;
-    
-    // Joint 7 parameters for redundancy resolution in Franka analytical solver
-    private readonly q7Min = -2.8973;
-    private readonly q7Max = 2.8973;
-    private readonly q7Step = 0.1; 
+  solverType!: IkSolverType;
+  lastSolveStats: IkSolveStats | null = null;
+  onSolveCallback: ((stats: IkSolveStats) => void) | null = null;
 
-    constructor(private readonly mujoco: MujocoModule, camera: THREE.Camera, domElement: HTMLElement, orbitControls: OrbitControls) {
-        this.target = new THREE.Group();
-        this.target.name = "IK Target";
-        
-        // Visual aid for target
-        const axes = new THREE.AxesHelper(0.2);
-        this.target.add(axes);
-        
-        this.control = new TransformControls(camera, domElement);
-        this.control.addEventListener('dragging-changed', (event) => {
-            const e = event as unknown as { value: boolean };
-            orbitControls.enabled = !e.value;
-        });
-        this.control.attach(this.target);
+  private isAsyncSolving = false;
+  private lastRequestedTarget: {
+    position: THREE.Vector3;
+    quaternion: THREE.Quaternion;
+  } | null = null;
+  private qNeutral!: number[];
+  private kinematics: MuJoCoKinematics | null = null;
+  private dlsSolver: DampedLeastSquaresIK | null = null;
+
+  // Joint 7 parameters for redundancy resolution in Franka analytical solver
+  private readonly q7Min = -2.8973;
+  private readonly q7Max = 2.8973;
+  private readonly q7Step = 0.1;
+
+  constructor(
+    private readonly mujoco: MujocoModule,
+    camera: THREE.Camera,
+    domElement: HTMLElement,
+    orbitControls: OrbitControls,
+    initialRobot: RobotSpec,
+  ) {
+    this.gripperSiteId = null;
+    this.solverType = initialRobot.defaultSolver;
+    this.setRobot(initialRobot.id);
+
+    this.target = new THREE.Group();
+    this.target.name = "IK Target";
+
+    // Visual aid for target
+    const axes = new THREE.AxesHelper(0.2);
+    this.target.add(axes);
+
+    this.control = new TransformControls(camera, domElement);
+    this.control.addEventListener("dragging-changed", (event) => {
+      const e = event as unknown as { value: boolean };
+      orbitControls.enabled = !e.value;
+    });
+    this.control.attach(this.target);
+  }
+
+  setRobot(robotId: string) {
+    this.kinematics?.dispose();
+    this.kinematics = null;
+    this.dlsSolver = null;
+    this.currentRobotId = robotId;
+    this.currentSpec = ROBOT_CONFIGS[robotId] || ROBOT_CONFIGS.franka_panda;
+    this.dof = this.currentSpec.dof;
+    this.qNeutral = [...this.currentSpec.homeJoints];
+    this.lastRequestedTarget = null;
+
+    if (!this.currentSpec.availableSolvers.includes(this.solverType)) {
+      this.solverType = this.currentSpec.defaultSolver;
+    }
+  }
+
+  /**
+   * Applies joint configuration to the robot controls.
+   * Uses MuJoCo actuator IDs resolved by joint name when available,
+   * falling back to sequential indexing if kinematics is uninitialized.
+   */
+  applyJointSolution(solution: readonly number[], data: MujocoData): void {
+    if (this.kinematics) {
+      this.kinematics.applyControls(solution, data);
+      return;
+    }
+    for (let i = 0; i < Math.min(solution.length, this.dof); i++) {
+      data.ctrl[i] = solution[i];
+    }
+  }
+
+  /**
+   * Reads the current arm joint angles from MuJoCo data.
+   * Uses resolved joint addresses when available.
+   */
+  getCurrentJoints(data: MujocoData): number[] {
+    return (
+      this.kinematics?.captureReference() ??
+      Array.from({ length: this.dof }, (_, i) => data.qpos[i])
+    );
+  }
+
+  setSolverType(type: IkSolverType) {
+    if (this.currentSpec.availableSolvers.includes(type)) {
+      this.solverType = type;
+      this.lastRequestedTarget = null;
+    }
+  }
+
+  init(mjModel: MujocoModel, _isDouble: boolean, mjData?: MujocoData) {
+    this.kinematics?.dispose();
+    this.kinematics = null;
+    this.dlsSolver = null;
+    if (!mjData || this.gripperSiteId === null) return;
+    try {
+      const joints = resolveMuJoCoJoints(
+        mjModel,
+        (address) => getName(mjModel, address),
+        this.currentSpec.jointNames,
+      );
+      this.kinematics = new MuJoCoKinematics(
+        this.mujoco,
+        mjModel,
+        mjData,
+        this.gripperSiteId,
+        joints,
+      );
+      this.dlsSolver = new DampedLeastSquaresIK(this.kinematics, {
+        lowerLimits: this.kinematics.lowerLimits,
+        upperLimits: this.kinematics.upperLimits,
+        maxIterations: 35,
+        positionTolerance: 0.001,
+        rotationTolerance: 0.01,
+      });
+      console.info(
+        "[IK System] Initialized kinematics & DLS for",
+        this.currentRobotId,
+        joints,
+      );
+    } catch (error) {
+      console.error(
+        "[IK System] Failed to initialize MuJoCo joint mapping:",
+        error,
+      );
+    }
+  }
+
+  syncToSite(mjData: MujocoData) {
+    if (this.gripperSiteId === null) return;
+    // Get site position and rotation from MuJoCo
+    const sitePos = mjData.site_xpos.subarray(
+      this.gripperSiteId * 3,
+      this.gripperSiteId * 3 + 3,
+    );
+    const siteMat = mjData.site_xmat.subarray(
+      this.gripperSiteId * 9,
+      this.gripperSiteId * 9 + 9,
+    );
+
+    this.target.position.set(sitePos[0], sitePos[1], sitePos[2]);
+
+    const m = new THREE.Matrix4().set(
+      siteMat[0],
+      siteMat[1],
+      siteMat[2],
+      0,
+      siteMat[3],
+      siteMat[4],
+      siteMat[5],
+      0,
+      siteMat[6],
+      siteMat[7],
+      siteMat[8],
+      0,
+      0,
+      0,
+      0,
+      1,
+    );
+    this.target.quaternion.setFromRotationMatrix(m);
+  }
+
+  /**
+   * Solves IK using analytical geometric formula (Franka Panda only).
+   */
+  solveAnalytical(
+    pos: THREE.Vector3,
+    quat: THREE.Quaternion,
+    currentQ: number[],
+  ): number[] | null {
+    if (this.currentRobotId !== "franka_panda") {
+      console.warn(
+        `[Analytical IK] Analytical closed-form solver is only available for Franka Panda 7-DOF. Using PyRoKi for ${this.currentSpec.name}.`,
+      );
+      return null;
     }
 
-    setRobot(robotId: string) {
-        this.dlsKinematics?.dispose();
-        this.dlsKinematics = null;
-        this.dlsSolver = null;
-        this.currentRobotId = robotId;
-        this.lastRequestedTarget = null;
-        this.currentSpec = ROBOT_CONFIGS[robotId] || ROBOT_CONFIGS.franka_panda;
-        this.dof = this.currentSpec.dof;
-        this.qNeutral = [...this.currentSpec.homeJoints];
-        this.lastRequestedTarget = null;
+    const t0 = performance.now();
+    // Construct matrix without mutating this.target in the scene
+    const transform = new THREE.Matrix4().compose(
+      pos,
+      quat,
+      new THREE.Vector3(1, 1, 1),
+    );
 
-        if (!this.currentSpec.availableSolvers.includes(this.solverType)) {
-            this.solverType = this.currentSpec.defaultSolver;
+    const euler = new THREE.Euler().setFromQuaternion(quat);
+    const eulerDeg = [
+      ((euler.x * 180) / Math.PI).toFixed(1),
+      ((euler.y * 180) / Math.PI).toFixed(1),
+      ((euler.z * 180) / Math.PI).toFixed(1),
+    ];
+
+    console.log(
+      `%c[Analytical IK] Solving target`,
+      "color: #3b82f6; font-weight: bold;",
+      {
+        position: [
+          Number(pos.x.toFixed(4)),
+          Number(pos.y.toFixed(4)),
+          Number(pos.z.toFixed(4)),
+        ],
+        quaternion: [
+          Number(quat.x.toFixed(4)),
+          Number(quat.y.toFixed(4)),
+          Number(quat.z.toFixed(4)),
+          Number(quat.w.toFixed(4)),
+        ],
+        eulerDeg: `[${eulerDeg.join(", ")}]°`,
+        currentJoints: currentQ.map((q) => Number(q.toFixed(3))),
+      },
+    );
+
+    // --- Redundancy Resolution Strategy ---
+    // 1. Try solution with current q7 (fastest, keeps continuity)
+    // 2. If valid, refine locally.
+    // 3. If not, scan full range.
+
+    // Weights for cost function:
+    // Minimize (Distance to Current Joints) + (Distance to Neutral Joints)
+    const alpha = 1.0; // Continuity weight
+    const beta = 0.05; // Neutrality weight
+
+    let bestSolution: number[] | null = null;
+    let minCost = Infinity;
+    let evaluatedCount = 0;
+
+    const processCandidateQ7 = (q7: number) => {
+      const solutions = calculateAnalyticalIK(transform, q7);
+      for (const sol of solutions) {
+        evaluatedCount++;
+        const distCurrent = squaredDistance(sol, currentQ);
+        const distNeutral = squaredDistance(sol, this.qNeutral);
+        const cost = alpha * distCurrent + beta * distNeutral;
+
+        if (cost < minCost) {
+          minCost = cost;
+          bestSolution = sol;
         }
+      }
+    };
+
+    // 1. Try current q7
+    const currentQ7 = currentQ[6];
+    processCandidateQ7(currentQ7);
+
+    // 2. If no solution or to optimize, scan nearby
+    // Simple optimization: Scan range around currentQ7
+    const searchRange = 0.5;
+    for (
+      let q7 = Math.max(this.q7Min, currentQ7 - searchRange);
+      q7 <= Math.min(this.q7Max, currentQ7 + searchRange);
+      q7 += this.q7Step
+    ) {
+      processCandidateQ7(q7);
     }
 
-    private applyJointSolution(solution: number[], data: MujocoData): void {
-        if (this.dlsKinematics) {
-            this.dlsKinematics.applyControls(solution, data);
-            return;
-        }
-        for (let i = 0; i < Math.min(solution.length, this.dof); i++) data.ctrl[i] = solution[i];
+    // 3. Fallback: If still no solution, scan entire range (global search)
+    if (!bestSolution) {
+      for (let q7 = this.q7Min; q7 <= this.q7Max; q7 += this.q7Step * 2) {
+        processCandidateQ7(q7);
+      }
     }
 
-    setSolverType(type: IkSolverType) {
-        if (this.currentSpec.availableSolvers.includes(type)) {
-            this.solverType = type;
-            this.lastRequestedTarget = null;
-        }
+    const elapsed = performance.now() - t0;
+    this.lastSolveStats = {
+      method: "analytical",
+      timeMs: elapsed,
+      robotId: this.currentRobotId,
+    };
+    this.onSolveCallback?.(this.lastSolveStats);
+
+    if (bestSolution) {
+      const degs = (bestSolution as number[]).map(
+        (r) => ((r * 180) / Math.PI).toFixed(1) + "°",
+      );
+      console.log(
+        `%c[Analytical IK] SUCCESS (${elapsed.toFixed(2)}ms, ${evaluatedCount} candidates evaluated)`,
+        "color: #10b981; font-weight: bold;",
+        {
+          jointsRad: (bestSolution as number[]).map((r) =>
+            Number(r.toFixed(4)),
+          ),
+          jointsDeg: degs,
+        },
+      );
+    } else {
+      console.warn(
+        `%c[Analytical IK] FAILED (${elapsed.toFixed(2)}ms): Target out of physical reach or violates joint limits.`,
+        "color: #ef4444; font-weight: bold;",
+        {
+          targetPosition: [
+            Number(pos.x.toFixed(4)),
+            Number(pos.y.toFixed(4)),
+            Number(pos.z.toFixed(4)),
+          ],
+          distFromBase:
+            Math.sqrt(pos.x * pos.x + pos.y * pos.y + pos.z * pos.z).toFixed(
+              3,
+            ) + "m (Max reach ~0.855m)",
+        },
+      );
     }
-    
-    init(mjModel: MujocoModel, isDouble: boolean, mjData?: MujocoData) {
-        this.dlsKinematics?.dispose();
-        this.dlsKinematics = null;
-        this.dlsSolver = null;
-        if (!mjData || this.gripperSiteId < 0) return;
-        try {
-            const joints = resolveMuJoCoJoints(mjModel, (address) => getName(mjModel, address), this.currentSpec.jointNames);
-            this.dlsKinematics = new MuJoCoKinematics(this.mujoco, mjModel, mjData, this.gripperSiteId, joints);
-            this.dlsSolver = new DampedLeastSquaresIK(this.dlsKinematics, {
-                lowerLimits: this.dlsKinematics.lowerLimits,
-                upperLimits: this.dlsKinematics.upperLimits,
-                maxIterations: 35,
-                positionTolerance: 0.001,
-                rotationTolerance: 0.01,
-            });
-            console.info('[DLS IK] Initialized', this.currentRobotId, joints);
-        } catch (error) {
-            console.error('[DLS IK] Failed to initialize MuJoCo joint mapping:', error);
-        }
+
+    return bestSolution;
+  }
+
+  /** Solves pose IK locally using MuJoCo forward kinematics. */
+  solveDls(
+    pos: THREE.Vector3,
+    quat: THREE.Quaternion,
+    currentQ: number[],
+  ): number[] | null {
+    if (!this.dlsSolver || !this.kinematics) return null;
+    const start = performance.now();
+    const result = this.dlsSolver.solve(
+      { position: pos.clone(), quaternion: quat.clone().normalize() },
+      currentQ,
+    );
+    this.lastSolveStats = {
+      method: "dls",
+      timeMs: performance.now() - start,
+      robotId: this.currentRobotId,
+    };
+    this.onSolveCallback?.(this.lastSolveStats);
+    if (!result.converged) {
+      console.debug("[DLS IK] Target not reached", {
+        iterations: result.iterations,
+        positionError: result.positionError,
+        rotationError: result.rotationError,
+      });
+      return null;
     }
-    
-    syncToSite(mjData: MujocoData) {
-        if (this.gripperSiteId === -1) return;
-        // Get site position and rotation from MuJoCo
-        const sitePos = mjData.site_xpos.subarray(this.gripperSiteId * 3, this.gripperSiteId * 3 + 3);
-        const siteMat = mjData.site_xmat.subarray(this.gripperSiteId * 9, this.gripperSiteId * 9 + 9);
-        
-        this.target.position.set(sitePos[0], sitePos[1], sitePos[2]);
-        
-        const m = new THREE.Matrix4().set(
-            siteMat[0], siteMat[1], siteMat[2], 0,
-            siteMat[3], siteMat[4], siteMat[5], 0,
-            siteMat[6], siteMat[7], siteMat[8], 0,
-            0, 0, 0, 1
+    return result.joints;
+  }
+
+  private fallbackSolve(
+    pos: THREE.Vector3,
+    quat: THREE.Quaternion,
+    currentQ: number[],
+  ): number[] | null {
+    if (this.currentSpec.availableSolvers.includes("analytical")) {
+      console.warn(
+        "%c[PyRoKi IK] Falling back to Analytical solver",
+        "color: #f59e0b; font-weight: bold;",
+      );
+      return this.solveAnalytical(pos, quat, currentQ);
+    }
+    if (this.currentSpec.availableSolvers.includes("dls")) {
+      console.warn(
+        "%c[PyRoKi IK] Falling back to DLS solver",
+        "color: #f59e0b; font-weight: bold;",
+      );
+      return this.solveDls(pos, quat, currentQ);
+    }
+    return null;
+  }
+
+  /**
+   * Solves IK using PyRoKi FastAPI backend with generalized robot morphology support.
+   */
+  async solvePyroki(
+    pos: THREE.Vector3,
+    quat: THREE.Quaternion,
+    currentQ: number[],
+  ): Promise<number[] | null> {
+    const t0 = performance.now();
+    console.log(
+      `%c[PyRoKi IK] Dispatching request to JAX solver`,
+      "color: #8b5cf6; font-weight: bold;",
+      {
+        position: [
+          Number(pos.x.toFixed(4)),
+          Number(pos.y.toFixed(4)),
+          Number(pos.z.toFixed(4)),
+        ],
+        quaternion: [
+          Number(quat.x.toFixed(4)),
+          Number(quat.y.toFixed(4)),
+          Number(quat.z.toFixed(4)),
+          Number(quat.w.toFixed(4)),
+        ],
+      },
+    );
+
+    try {
+      const res = await fetch("/api/ik/solve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          robot_id: this.currentSpec.pyrokiRobotId,
+          position: [pos.x, pos.y, pos.z],
+          quaternion: [quat.x, quat.y, quat.z, quat.w],
+          current_joints: currentQ.slice(0, this.dof),
+        }),
+      });
+
+      if (!res.ok) {
+        console.warn(
+          `%c[PyRoKi IK] HTTP ${res.status} error, checking available fallbacks...`,
+          "color: #f59e0b; font-weight: bold;",
         );
-        this.target.quaternion.setFromRotationMatrix(m);
-    }
+        return this.fallbackSolve(pos, quat, currentQ);
+      }
 
-    /**
-     * Solves IK using analytical geometric formula (Franka Panda only).
-     */
-    solveAnalytical(pos: THREE.Vector3, quat: THREE.Quaternion, currentQ: number[]): number[] | null {
-        if (this.currentRobotId !== 'franka_panda') {
-            console.warn(`[Analytical IK] Analytical closed-form solver is only available for Franka Panda 7-DOF. Using PyRoKi for ${this.currentSpec.name}.`);
-            return null;
-        }
+      const data = await res.json();
+      const totalElapsed = performance.now() - t0;
 
-        const t0 = performance.now();
-        this.target.position.copy(pos);
-        this.target.quaternion.copy(quat);
-        this.target.updateMatrixWorld();
-        const transform = this.target.matrixWorld;
-
-        const euler = new THREE.Euler().setFromQuaternion(quat);
-        const eulerDeg = [
-            (euler.x * 180 / Math.PI).toFixed(1),
-            (euler.y * 180 / Math.PI).toFixed(1),
-            (euler.z * 180 / Math.PI).toFixed(1)
-        ];
-
-        console.log(`%c[Analytical IK] Solving target`, 'color: #3b82f6; font-weight: bold;', {
-            position: [Number(pos.x.toFixed(4)), Number(pos.y.toFixed(4)), Number(pos.z.toFixed(4))],
-            quaternion: [Number(quat.x.toFixed(4)), Number(quat.y.toFixed(4)), Number(quat.z.toFixed(4)), Number(quat.w.toFixed(4))],
-            eulerDeg: `[${eulerDeg.join(', ')}]°`,
-            currentJoints: currentQ.map(q => Number(q.toFixed(3)))
-        });
-
-        // --- Redundancy Resolution Strategy ---
-        // 1. Try solution with current q7 (fastest, keeps continuity)
-        // 2. If valid, refine locally.
-        // 3. If not, scan full range.
-
-        // Weights for cost function: 
-        // Minimize (Distance to Current Joints) + (Distance to Neutral Joints)        
-        const alpha = 1.0; // Continuity weight
-        const beta = 0.05;  // Neutrality weight
-
-        let bestSolution: number[] | null = null;
-        let minCost = Infinity;
-        let evaluatedCount = 0;
-
-        const processCandidateQ7 = (q7: number) => {
-             const solutions = calculateAnalyticalIK(transform, q7);
-             for (const sol of solutions) {
-                 evaluatedCount++;
-                 const distCurrent = squaredDistance(sol, currentQ);
-                 const distNeutral = squaredDistance(sol, this.qNeutral);
-                 const cost = alpha * distCurrent + beta * distNeutral;
-                 
-                 if (cost < minCost) {
-                     minCost = cost;
-                     bestSolution = sol;
-                 }
-             }
+      if (data.success && Array.isArray(data.joints)) {
+        const elapsed = data.computation_time_ms || totalElapsed;
+        this.lastSolveStats = {
+          method: "pyroki",
+          timeMs: elapsed,
+          robotId: this.currentRobotId,
         };
-
-        // 1. Try current q7
-        const currentQ7 = currentQ[6];
-        processCandidateQ7(currentQ7);
-
-        // 2. If no solution or to optimize, scan nearby
-        // Simple optimization: Scan range around currentQ7
-        const searchRange = 0.5;
-        for (let q7 = Math.max(this.q7Min, currentQ7 - searchRange); q7 <= Math.min(this.q7Max, currentQ7 + searchRange); q7 += this.q7Step) {
-            processCandidateQ7(q7);
-        }
-
-        // 3. Fallback: If still no solution, scan entire range (global search)
-        if (!bestSolution) {
-             for (let q7 = this.q7Min; q7 <= this.q7Max; q7 += this.q7Step * 2) {
-                 processCandidateQ7(q7);
-             }
-        }
-
-        const elapsed = performance.now() - t0;
-        this.lastSolveStats = { method: 'analytical', timeMs: elapsed, robotId: this.currentRobotId };
-        if (this.onSolveCallback) {
-            this.onSolveCallback(this.lastSolveStats);
-        }
-
-        if (bestSolution) {
-            const degs = (bestSolution as number[]).map(r => (r * 180 / Math.PI).toFixed(1) + '°');
-            console.log(`%c[Analytical IK] SUCCESS (${elapsed.toFixed(2)}ms, ${evaluatedCount} candidates evaluated)`, 'color: #10b981; font-weight: bold;', {
-                jointsRad: (bestSolution as number[]).map(r => Number(r.toFixed(4))),
-                jointsDeg: degs
-            });
-        } else {
-            console.warn(`%c[Analytical IK] FAILED (${elapsed.toFixed(2)}ms): Target out of physical reach or violates joint limits.`, 'color: #ef4444; font-weight: bold;', {
-                targetPosition: [Number(pos.x.toFixed(4)), Number(pos.y.toFixed(4)), Number(pos.z.toFixed(4))],
-                distFromBase: Math.sqrt(pos.x*pos.x + pos.y*pos.y + pos.z*pos.z).toFixed(3) + 'm (Max reach ~0.855m)'
-            });
-        }
-
-        return bestSolution;
-    }
-
-    /** Solves pose IK locally using MuJoCo forward kinematics. */
-    solveDls(pos: THREE.Vector3, quat: THREE.Quaternion, currentQ: number[]): number[] | null {
-        if (!this.dlsSolver || !this.dlsKinematics) return null;
-        const start = performance.now();
-        const result = this.dlsSolver.solve(
-            { position: pos.clone(), quaternion: quat.clone().normalize() },
-            currentQ,
-        );
-        this.lastSolveStats = { method: 'dls', timeMs: performance.now() - start, robotId: this.currentRobotId };
         this.onSolveCallback?.(this.lastSolveStats);
-        if (!result.converged) {
-            console.debug('[DLS IK] Target not reached', { iterations: result.iterations, positionError: result.positionError, rotationError: result.rotationError });
-            return null;
-        }
-        return result.joints;
+        const posErrStr =
+          data.pos_error_m != null
+            ? `${(data.pos_error_m * 1000).toFixed(2)}mm`
+            : "verified";
+        const rotErrStr =
+          data.rot_error_rad != null
+            ? `${data.rot_error_rad.toFixed(4)}rad`
+            : "verified";
+        console.log(
+          `%c[PyRoKi IK] SUCCESS (JAX: ${elapsed}ms, roundtrip: ${totalElapsed.toFixed(1)}ms | pos_err: ${posErrStr}, rot_err: ${rotErrStr})`,
+          "color: #10b981; font-weight: bold;",
+          {
+            jointsRad: data.joints.map((r: number) => Number(r.toFixed(4))),
+            posErrorM: data.pos_error_m,
+            rotErrorRad: data.rot_error_rad,
+          },
+        );
+        return data.joints;
+      } else {
+        console.warn(
+          `%c[PyRoKi IK] UNSUCCESSFUL: ${data.error || "Tolerance limit exceeded"} (pos_err: ${(data.pos_error_m * 1000)?.toFixed(1)}mm). Checking fallbacks...`,
+          "color: #f59e0b; font-weight: bold;",
+          data,
+        );
+        return this.fallbackSolve(pos, quat, currentQ);
+      }
+    } catch (err) {
+      console.warn(
+        `%c[PyRoKi IK] Request failed (${err}), checking available fallbacks...`,
+        "color: #f59e0b; font-weight: bold;",
+      );
+      return this.fallbackSolve(pos, quat, currentQ);
     }
+  }
 
-    /**
-     * Solves IK using PyRoKi FastAPI backend with generalized robot morphology support.
-     */
-    async solvePyroki(pos: THREE.Vector3, quat: THREE.Quaternion, currentQ: number[]): Promise<number[] | null> {
-        const t0 = performance.now();
-        console.log(`%c[PyRoKi IK] Dispatching request to JAX solver`, 'color: #8b5cf6; font-weight: bold;', {
-            position: [Number(pos.x.toFixed(4)), Number(pos.y.toFixed(4)), Number(pos.z.toFixed(4))],
-            quaternion: [Number(quat.x.toFixed(4)), Number(quat.y.toFixed(4)), Number(quat.z.toFixed(4)), Number(quat.w.toFixed(4))]
+  /**
+   * Unified asynchronous solve method respecting the currently selected solverType.
+   */
+  async solveAsync(
+    pos: THREE.Vector3,
+    quat: THREE.Quaternion,
+    currentQ: number[],
+  ): Promise<number[] | null> {
+    if (this.solverType === "pyroki")
+      return await this.solvePyroki(pos, quat, currentQ);
+    if (this.solverType === "dls") return this.solveDls(pos, quat, currentQ);
+    return this.solveAnalytical(pos, quat, currentQ);
+  }
+
+  /**
+   * Synchronous solve method respecting active synchronous solver (dls or analytical).
+   */
+  solve(
+    pos: THREE.Vector3,
+    quat: THREE.Quaternion,
+    currentQ: number[],
+  ): number[] | null {
+    if (this.solverType === "dls") return this.solveDls(pos, quat, currentQ);
+    return this.solveAnalytical(pos, quat, currentQ);
+  }
+
+  private hasTargetChanged(): boolean {
+    if (!this.lastRequestedTarget) return true;
+    return (
+      this.target.position.distanceToSquared(
+        this.lastRequestedTarget.position,
+      ) > 1e-6 ||
+      this.target.quaternion.angleTo(this.lastRequestedTarget.quaternion) > 0.01
+    );
+  }
+
+  private snapshotTarget(): {
+    position: THREE.Vector3;
+    quaternion: THREE.Quaternion;
+  } {
+    const target = {
+      position: this.target.position.clone(),
+      quaternion: this.target.quaternion.clone(),
+    };
+    this.lastRequestedTarget = target;
+    return target;
+  }
+
+  update(mjData: MujocoData) {
+    if (!this.calculating || !this.hasTargetChanged()) return;
+
+    if (this.solverType === "pyroki" && this.isAsyncSolving) return;
+    if (this.solverType === "dls" && !this.kinematics) return;
+
+    const requestedTarget = this.snapshotTarget();
+    const currentQ = this.getCurrentJoints(mjData);
+
+    if (this.solverType === "pyroki") {
+      const requestedRobotId = this.currentRobotId;
+      this.isAsyncSolving = true;
+      this.solvePyroki(
+        requestedTarget.position,
+        requestedTarget.quaternion,
+        currentQ,
+      )
+        .then((solution) => {
+          const stillCurrent =
+            this.calculating &&
+            this.solverType === "pyroki" &&
+            this.currentRobotId === requestedRobotId &&
+            this.target.position.distanceToSquared(requestedTarget.position) <
+              1e-6 &&
+            this.target.quaternion.angleTo(requestedTarget.quaternion) < 0.01;
+          if (solution && stillCurrent)
+            this.applyJointSolution(solution, mjData);
+        })
+        .finally(() => {
+          this.isAsyncSolving = false;
         });
+    } else {
+      // Synchronous solvers (analytical or dls)
+      const solution = this.solve(
+        requestedTarget.position,
+        requestedTarget.quaternion,
+        currentQ,
+      );
+      if (solution) this.applyJointSolution(solution, mjData);
+    }
+  }
 
-        try {
-            const res = await fetch('/api/ik/solve', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    robot_id: this.currentSpec.pyrokiRobotId,
-                    position: [pos.x, pos.y, pos.z],
-                    quaternion: [quat.x, quat.y, quat.z, quat.w],
-                    current_joints: currentQ.slice(0, this.dof)
-                })
-            });
+  setCalculating(enabled: boolean) {
+    if (this.calculating !== enabled) {
+      this.calculating = enabled;
+      if (enabled) this.lastRequestedTarget = null;
+    }
+  }
 
-            if (!res.ok) {
-                if (this.currentSpec.availableSolvers.includes('analytical')) {
-                    console.warn(`%c[PyRoKi IK] HTTP ${res.status} error, falling back to analytical solver`, 'color: #f59e0b; font-weight: bold;');
-                    return this.solveAnalytical(pos, quat, currentQ);
-                }
-                return null;
-            }
+  setGizmoVisible(visible: boolean) {
+    this.control.getHelper().visible = visible;
+    this.control.enabled = visible;
+  }
 
-            const data = await res.json();
-            const totalElapsed = performance.now() - t0;
+  setTargetVisible(visible: boolean) {
+    this.target.visible = visible;
+  }
 
-            if (data.success && Array.isArray(data.joints)) {
-                const elapsed = data.computation_time_ms || totalElapsed;
-                this.lastSolveStats = { method: 'pyroki', timeMs: elapsed, robotId: this.currentRobotId };
-                if (this.onSolveCallback) {
-                    this.onSolveCallback(this.lastSolveStats);
-                }
-                const posErrStr = data.pos_error_m != null ? `${(data.pos_error_m * 1000).toFixed(2)}mm` : 'verified';
-                const rotErrStr = data.rot_error_rad != null ? `${data.rot_error_rad.toFixed(4)}rad` : 'verified';
-                console.log(`%c[PyRoKi IK] SUCCESS (JAX: ${elapsed}ms, roundtrip: ${totalElapsed.toFixed(1)}ms | pos_err: ${posErrStr}, rot_err: ${rotErrStr})`, 'color: #10b981; font-weight: bold;', {
-                    jointsRad: data.joints.map((r: number) => Number(r.toFixed(4))),
-                    posErrorM: data.pos_error_m,
-                    rotErrorRad: data.rot_error_rad
-                });
-                return data.joints;
-            } else {
-                if (this.currentSpec.availableSolvers.includes('analytical')) {
-                    console.warn(`%c[PyRoKi IK] UNSUCCESSFUL: ${data.error || 'Tolerance limit exceeded'} (pos_err: ${(data.pos_error_m * 1000)?.toFixed(1)}mm). Falling back to Analytical solver...`, 'color: #f59e0b; font-weight: bold;', data);
-                    return this.solveAnalytical(pos, quat, currentQ);
-                }
-                return null;
-            }
-        } catch (err) {
-            console.warn(`%c[PyRoKi IK] Request failed (${err}), checking available fallbacks...`, 'color: #f59e0b; font-weight: bold;');
-            if (this.currentSpec.availableSolvers.includes('analytical')) {
-                return this.solveAnalytical(pos, quat, currentQ);
-            }
-            return null;
-        }
+  isActuatorIkControlled(id: number): boolean {
+    if (this.kinematics) {
+      return this.kinematics.joints.some((j) => j.actuatorId === id);
     }
+    return id >= 0 && id < this.dof;
+  }
 
-    /**
-     * Unified asynchronous solve method respecting the currently selected solverType.
-     */
-    async solveAsync(pos: THREE.Vector3, quat: THREE.Quaternion, currentQ: number[]): Promise<number[] | null> {
-        if (this.solverType === 'pyroki') return await this.solvePyroki(pos, quat, currentQ);
-        if (this.solverType === 'dls') return this.solveDls(pos, quat, currentQ);
-        return this.solveAnalytical(pos, quat, currentQ);
-    }
-
-    /**
-     * Synchronous solve method for drop-in compatibility with existing pipeline callers.
-     * Uses analytical solution directly.
-     */
-    solve(pos: THREE.Vector3, quat: THREE.Quaternion, currentQ: number[]): number[] | null {
-        return this.solveAnalytical(pos, quat, currentQ);
-    }
-    
-    update(mjModel: MujocoModel, mjData: MujocoData) {
-        if (!this.calculating) return;
-        
-        // Read named arm joints through their MuJoCo qpos addresses.
-        const currentQ = this.dlsKinematics?.captureReference()
-            ?? Array.from({ length: this.dof }, (_, i) => mjData.qpos[i]);
-
-        if (this.solverType === 'pyroki') {
-            const targetChanged = !this.lastRequestedTarget
-                || this.target.position.distanceToSquared(this.lastRequestedTarget.position) > 1e-6
-                || this.target.quaternion.angleTo(this.lastRequestedTarget.quaternion) > 0.01;
-
-            if (!this.isAsyncSolving && targetChanged) {
-                this.isAsyncSolving = true;
-                this.lastRequestedTarget = {
-                    position: this.target.position.clone(),
-                    quaternion: this.target.quaternion.clone()
-                };
-                const requestedTarget = {
-                    position: this.target.position.clone(),
-                    quaternion: this.target.quaternion.clone(),
-                };
-                const requestedRobotId = this.currentRobotId;
-                this.solvePyroki(requestedTarget.position, requestedTarget.quaternion, currentQ)
-                    .then((solution) => {
-                        const stillCurrent = this.calculating
-                            && this.solverType === 'pyroki'
-                            && this.currentRobotId === requestedRobotId
-                            && this.target.position.distanceToSquared(requestedTarget.position) < 1e-6
-                            && this.target.quaternion.angleTo(requestedTarget.quaternion) < 0.01;
-                        if (solution && stillCurrent) this.applyJointSolution(solution, mjData);
-                    })
-                    .finally(() => {
-                        this.isAsyncSolving = false;
-                    });
-            }
-        } else if (this.solverType === 'dls') {
-            const targetChanged = !this.lastRequestedTarget
-                || this.target.position.distanceToSquared(this.lastRequestedTarget.position) > 1e-6
-                || this.target.quaternion.angleTo(this.lastRequestedTarget.quaternion) > 0.01;
-            if (targetChanged && this.dlsKinematics && performance.now() - this.lastDlsSolveAt >= 80) {
-                this.lastDlsSolveAt = performance.now();
-                this.lastRequestedTarget = {
-                    position: this.target.position.clone(),
-                    quaternion: this.target.quaternion.clone(),
-                };
-                const solution = this.solveDls(this.target.position, this.target.quaternion, currentQ);
-                if (solution) this.dlsKinematics.applyControls(solution, mjData);
-            }
-        } else {
-            const solution = this.solveAnalytical(this.target.position, this.target.quaternion, currentQ);
-            if (solution) this.applyJointSolution(solution, mjData);
-        }
-    }
-    
-    setCalculating(enabled: boolean) {
-        if (this.calculating !== enabled) {
-            this.calculating = enabled;
-            if (enabled) this.lastRequestedTarget = null;
-        }
-    }
-    
-    setGizmoVisible(visible: boolean) {
-        this.control.getHelper().visible = visible;
-        this.control.enabled = visible;
-    }
-    
-    setTargetVisible(visible: boolean) {
-        this.target.visible = visible;
-    }
-    
-    setMode(mode: string) {
-        // Only freeform implemented
-    }
-    
-    isActuatorIkControlled(id: number) {
-        return id >= 0 && id < this.dof;
-    }
-    
-    dispose() {
-        this.dlsKinematics?.dispose();
-        this.dlsKinematics = null;
-        this.dlsSolver = null;
-        this.control.dispose();
-    }
+  dispose() {
+    this.kinematics?.dispose();
+    this.kinematics = null;
+    this.dlsSolver = null;
+    this.control.dispose();
+  }
 }
