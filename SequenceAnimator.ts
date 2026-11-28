@@ -340,85 +340,85 @@ export class SequenceAnimator {
         this.duration = 2 * mul;
         this.targetPos.set(cPos.x, cPos.y, this.startPos.z);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 0;
+        this.gripperVal = this.gripperCloseVal;
         break;
       case 1: // Lower to hover just above cube
         this.duration = 2 * mul;
         this.targetPos.set(cPos.x, cPos.y, cPos.z + 0.2);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 0;
+        this.gripperVal = this.gripperCloseVal;
         break;
       case 2: // Open gripper fully
         this.duration = 0.5 * mul;
         this.targetPos.copy(ikTarget.position);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 255;
+        this.gripperVal = this.gripperOpenVal;
         break;
       case 3: // Lower onto cube
         this.duration = 4 * mul;
         this.targetPos.set(cPos.x, cPos.y, cPos.z);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 255;
+        this.gripperVal = this.gripperOpenVal;
         break;
       case 4: // Wait for physics to settle
         this.duration = 2 * mul;
         this.targetPos.copy(ikTarget.position);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 255;
+        this.gripperVal = this.gripperOpenVal;
         break;
       case 5: // Grasp (close)
         this.duration = 0.5 * mul;
         this.targetPos.copy(ikTarget.position);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 0;
+        this.gripperVal = this.gripperCloseVal;
         break;
       case 6: // Wait for grasp
         this.duration = 1.0 * mul;
         this.targetPos.copy(ikTarget.position);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 0;
+        this.gripperVal = this.gripperCloseVal;
         break;
       case 7: // Lift
         this.duration = 2 * mul;
         this.targetPos.set(cPos.x, cPos.y, cPos.z + 0.2);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 0;
+        this.gripperVal = this.gripperCloseVal;
         break;
       case 8: // Move to Tray
         this.duration = 8 * mul;
         this.targetPos.set(dropPos.x, dropPos.y, hoverZ);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 0;
+        this.gripperVal = this.gripperCloseVal;
         break;
       case 9: // Lower to drop position
         this.duration = 2 * mul;
         this.targetPos.set(dropPos.x, dropPos.y, dropZ);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 0;
+        this.gripperVal = this.gripperCloseVal;
         break;
       case 10: // Wait
         this.duration = 0.5 * mul;
         this.targetPos.set(dropPos.x, dropPos.y, dropZ);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 0;
+        this.gripperVal = this.gripperCloseVal;
         break;
       case 11: // Release (Open)
         this.duration = 0.5 * mul;
         this.targetPos.set(dropPos.x, dropPos.y, dropZ);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 255;
+        this.gripperVal = this.gripperOpenVal;
         break;
       case 12: // Wait
         this.duration = 1.0 * mul;
         this.targetPos.set(dropPos.x, dropPos.y, dropZ);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 255;
+        this.gripperVal = this.gripperOpenVal;
         break;
       case 13: // Lift
         this.duration = 2 * mul;
         this.targetPos.set(dropPos.x, dropPos.y, hoverZ);
         this.targetQuat.copy(downQuat);
-        this.gripperVal = 255;
+        this.gripperVal = this.gripperOpenVal;
         break;
 
       case 14: // Check next or Return Home

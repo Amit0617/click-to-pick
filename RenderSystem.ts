@@ -6,7 +6,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
-import { DragStateManager } from './DragStateManager';
 import { GeomBuilder } from './rendering/GeomBuilder';
 import { MujocoData, MujocoModel, MujocoModule } from './types';
 
@@ -129,7 +128,7 @@ export class RenderSystem {
         }
     }
 
-    initLights(dragStateManager: DragStateManager) {
+    initLights() {
         const main = new THREE.DirectionalLight(0xffffff, 1.2); 
         main.position.set(1, 2, 5); 
         main.castShadow = true; 

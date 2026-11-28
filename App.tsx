@@ -1,39 +1,54 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
-*/
+ */
 
 import { GoogleGenAI } from "@google/genai";
-import { AlertCircle, Loader2, X } from 'lucide-react';
-import loadMujoco from 'mujoco_wasm';
-import { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
-import { v4 as uuidv4 } from 'uuid';
-import { IkSolveStats, IkSolverType } from './IkSystem';
-import { MujocoSim } from './MujocoSim';
-import { ClickToPickModal } from './components/ClickToPickModal';
-import { RobotSelector } from './components/RobotSelector';
-import { RobotSelectorPill } from './components/RobotSelectorPill';
-import { Toolbar } from './components/Toolbar';
-import { UnifiedSidebar } from './components/UnifiedSidebar';
-import { ROBOT_CONFIGS, DEFAULT_ROBOT_ID } from './robots';
-import { DetectedItem, DetectType, LogEntry, MujocoModule } from './types';
+import { AlertCircle, Loader2, X } from "lucide-react";
+import loadMujoco from "mujoco_wasm";
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { v4 as uuidv4 } from "uuid";
+import { IkSolveStats, IkSolverType } from "./IkSystem";
+import { MujocoSim } from "./MujocoSim";
+import { ClickToPickModal } from "./components/ClickToPickModal";
+import { RobotSelector } from "./components/RobotSelector";
+import { RobotSelectorPill } from "./components/RobotSelectorPill";
+import { Toolbar } from "./components/Toolbar";
+import { UnifiedSidebar } from "./components/UnifiedSidebar";
+import { ROBOT_CONFIGS, DEFAULT_ROBOT_ID, RobotSpec } from "./robots";
+import { DetectedItem, DetectType, LogEntry, MujocoModule } from "./types";
 
 /**
  * Default prompt parts for different detection types.
  */
 export const defaultPromptParts = {
-  '2D bounding boxes': [
-    'Detect',
-    'items',
+  "2D bounding boxes": [
+    "Detect",
+    "items",
     ', with no more than 25 items. DO NOT detect items that only match the description partially. Output a json list where each entry contains the 2D bounding box in "box_2d" and a text label in "label".',
   ],
-  'Points': [
-    'Identify ',
-    'items',
+  Points: [
+    "Identify ",
+    "items",
     ' in the scene and mark them with points. DO NOT mark items that only match the description partially. Follow the JSON format: [{"point": [y, x], "label": "label"}, ...]. The points are in [y, x] format normalized to 0-1000.',
   ],
 };
+
+function extractItemCenter2D(item: {
+  box_2d?: number[];
+  point?: number[];
+}): { x: number; y: number } | null {
+  if (item.box_2d) {
+    const [ymin, xmin, ymax, xmax] = item.box_2d;
+    return { x: (xmin + xmax) / 2, y: (ymin + ymax) / 2 };
+  }
+  if (item.point) {
+    const [y, x] = item.point;
+    return { x, y };
+  }
+  return null;
+}
 
 interface LogOverlayProps {
   log: LogEntry;
@@ -46,15 +61,21 @@ interface LogOverlayProps {
  */
 export function LogOverlay({ log }: LogOverlayProps) {
   if (!log.result || !Array.isArray(log.result)) return null;
-  
+
   const results = log.result as DetectedItem[];
   const shapes = results.map((item, idx) => {
     if (item.box_2d) {
       const [ymin, xmin, ymax, xmax] = item.box_2d;
       return (
-        <rect 
-          key={idx} x={xmin} y={ymin} width={xmax - xmin} height={ymax - ymin} 
-          fill="rgba(79, 70, 229, 0.15)" stroke="#4f46e5" strokeWidth="2"
+        <rect
+          key={idx}
+          x={xmin}
+          y={ymin}
+          width={xmax - xmin}
+          height={ymax - ymin}
+          fill="rgba(79, 70, 229, 0.15)"
+          stroke="#4f46e5"
+          strokeWidth="2"
           vectorEffect="non-scaling-stroke"
         />
       );
@@ -62,15 +83,26 @@ export function LogOverlay({ log }: LogOverlayProps) {
       const [y, x] = item.point;
       // Using vector-effect="non-scaling-stroke" ensures the circle border is visible even in small miniatures.
       // cx/cy are normalized 0-1000.
-      return <circle key={idx} cx={x} cy={y} r="10" fill="#4f46e5" stroke="white" strokeWidth="2" vectorEffect="non-scaling-stroke" />;
+      return (
+        <circle
+          key={idx}
+          cx={x}
+          cy={y}
+          r="10"
+          fill="#4f46e5"
+          stroke="white"
+          strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
+        />
+      );
     }
     return null;
   });
 
   return (
-    <svg 
-      viewBox="0 0 1000 1000" 
-      preserveAspectRatio="none" 
+    <svg
+      viewBox="0 0 1000 1000"
+      preserveAspectRatio="none"
       className="absolute inset-0 pointer-events-none w-full h-full z-10"
     >
       {shapes}
@@ -90,49 +122,62 @@ interface ClickToPickData {
  * Main Application Component
  */
 export function App() {
-  const containerRef = useRef<HTMLDivElement>(null); 
-  const simRef = useRef<MujocoSim | null>(null);      
-  const isMounted = useRef(true);                     
-  const mujocoModuleRef = useRef<MujocoModule | null>(null);          
+  const containerRef = useRef<HTMLDivElement>(null);
+  const simRef = useRef<MujocoSim | null>(null);
+  const isMounted = useRef(true);
+  const mujocoModuleRef = useRef<MujocoModule | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
-  const [loadingStatus, setLoadingStatus] = useState("Initializing Spatial Engine...");
+  const [loadingStatus, setLoadingStatus] = useState(
+    "Initializing Spatial Engine...",
+  );
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [mujocoReady, setMujocoReady] = useState(false); 
-  
+  const [mujocoReady, setMujocoReady] = useState(false);
+
   const [isPaused, setIsPaused] = useState(false);
   // Initialize sidebar based on screen width (hidden on mobile by default)
-  const [showSidebar, setShowSidebar] = useState(() => window.innerWidth >= 660); 
+  const [showSidebar, setShowSidebar] = useState(
+    () => window.innerWidth >= 660,
+  );
   const [isDarkMode, setIsDarkMode] = useState(false);
-  
+
   const [erLoading, setErLoading] = useState(false);
-  const [clickToPickData, setClickToPickData] = useState<ClickToPickData | null>(null);
+  const [clickToPickData, setClickToPickData] =
+    useState<ClickToPickData | null>(null);
   const [logs, setLogs] = useState<Array<LogEntry>>([]);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
-  const [flash, setFlash] = useState(false); 
-  const detectedTargets = useRef<Array<{pos: THREE.Vector3, markerId: number}>>([]); 
-  const [detectedCount, setDetectedCount] = useState(0); 
-  
+  const [flash, setFlash] = useState(false);
+  const detectedTargets = useRef<
+    Array<{ pos: THREE.Vector3; markerId: number }>
+  >([]);
+  const [detectedCount, setDetectedCount] = useState(0);
+
   const [isPickingUp, setIsPickingUp] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
 
-  const [selectedRobotId, setSelectedRobotId] = useState<string>(DEFAULT_ROBOT_ID);
-  const [gizmoStats, setGizmoStats] = useState<{pos: string, rot: string} | null>(null);
-  const [ikSolver, setIkSolver] = useState<IkSolverType>('pyroki');
+  const [selectedRobotId, setSelectedRobotId] =
+    useState<string>(DEFAULT_ROBOT_ID);
+  const [gizmoStats, setGizmoStats] = useState<{
+    pos: string;
+    rot: string;
+  } | null>(null);
+  const [ikSolver, setIkSolver] = useState<IkSolverType>("pyroki");
   const [pyrokiAvailable, setPyrokiAvailable] = useState(false);
   const [loadedRobots, setLoadedRobots] = useState<string[]>([]);
-  const [lastSolveStats, setLastSolveStats] = useState<IkSolveStats | null>(null);
+  const [lastSolveStats, setLastSolveStats] = useState<IkSolveStats | null>(
+    null,
+  );
 
   // Syncs active manipulator(s) with PyRoKi backend on-demand (supports 1 or N manipulators)
   const syncBackendScene = (robotIds: string[]) => {
-    fetch('/api/scene/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ robot_ids: robotIds })
+    fetch("/api/scene/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ robot_ids: robotIds }),
     })
       .then((r) => r.json())
       .then((data) => {
-        if (data.status === 'ready' && Array.isArray(data.loaded_robots)) {
+        if (data.status === "ready" && Array.isArray(data.loaded_robots)) {
           setLoadedRobots(data.loaded_robots);
         }
       })
@@ -145,10 +190,10 @@ export function App() {
   useEffect(() => {
     let active = true;
     const checkHealth = () => {
-      fetch('/api/health')
+      fetch("/api/health")
         .then((r) => r.json())
         .then((data) => {
-          if (active && data.status === 'ok') {
+          if (active && data.status === "ok") {
             setPyrokiAvailable(true);
             if (Array.isArray(data.loaded_robots)) {
               setLoadedRobots(data.loaded_robots);
@@ -174,10 +219,8 @@ export function App() {
     }
   };
 
-  const handleSelectRobot = (robotId: string) => {
-    if (robotId === selectedRobotId || !simRef.current || isLoading) return;
-    const spec = ROBOT_CONFIGS[robotId] || ROBOT_CONFIGS.franka_panda;
-    setSelectedRobotId(robotId);
+  const loadRobotModel = (spec: RobotSpec, targetSolver: IkSolverType) => {
+    if (!simRef.current) return;
     setIsLoading(true);
     setLoadingStatus(`Loading ${spec.name}...`);
     setLoadError(null);
@@ -188,21 +231,21 @@ export function App() {
     detectedTargets.current = [];
 
     // Ensure compatible solver
-    let targetSolver = ikSolver;
-    if (!spec.availableSolvers.includes(targetSolver)) {
-      targetSolver = spec.defaultSolver;
-      setIkSolver(targetSolver);
-    }
+    const resolvedSolver = spec.availableSolvers.includes(targetSolver)
+      ? targetSolver
+      : spec.defaultSolver;
+    setIkSolver(resolvedSolver);
 
     // Sync PyRoKi backend on-demand for active scene manipulator(s)
     syncBackendScene([spec.pyrokiRobotId]);
 
-    simRef.current.init(spec.id, spec.sceneFile, (msg) => {
-      if (isMounted.current) setLoadingStatus(msg);
-    })
+    simRef.current
+      .init(spec.id, spec.sceneFile, (msg) => {
+        if (isMounted.current) setLoadingStatus(msg);
+      })
       .then(() => {
         if (isMounted.current && simRef.current) {
-          simRef.current.setIkSolver(targetSolver);
+          simRef.current.setIkSolver(resolvedSolver);
           simRef.current.ikSys.onSolveCallback = (stats) => {
             if (isMounted.current) {
               setLastSolveStats(stats);
@@ -220,87 +263,90 @@ export function App() {
       });
   };
 
+  const handleSelectRobot = (robotId: string) => {
+    if (robotId === selectedRobotId || !simRef.current || isLoading) return;
+    const spec = ROBOT_CONFIGS[robotId] || ROBOT_CONFIGS.franka_panda;
+    setSelectedRobotId(robotId);
+    loadRobotModel(spec, ikSolver);
+  };
+
   // Deriving activeLog directly from the latest logs state ensures UI reactivity
-  const activeLog = expandedLogId ? logs.find(l => l.id === expandedLogId) : null;
+  const activeLog = expandedLogId
+    ? logs.find((l) => l.id === expandedLogId)
+    : null;
 
   useEffect(() => {
     isMounted.current = true;
     loadMujoco({
-      locateFile: (path: string) => path.endsWith('.wasm') ? "https://unpkg.com/mujoco-js@0.0.7/dist/mujoco_wasm.wasm" : path,
-      printErr: (text: string) => { 
+      locateFile: (path: string) =>
+        path.endsWith(".wasm")
+          ? "https://unpkg.com/mujoco-js@0.0.7/dist/mujoco_wasm.wasm"
+          : path,
+      printErr: (text: string) => {
         if (text.includes("Aborted") && isMounted.current) {
-            setLoadError(prev => prev ? prev : "Simulation crashed. Reload page."); 
+          setLoadError((prev) =>
+            prev ? prev : "Simulation crashed. Reload page.",
+          );
         }
-      }
-    }).then((inst: unknown) => { 
-      if (isMounted.current) { 
-        mujocoModuleRef.current = inst as MujocoModule; 
-        setMujocoReady(true); 
-      } 
-    }).catch((err: Error) => { 
-      if (isMounted.current) { 
-        setLoadError(err.message || "Failed to init spatial simulation"); 
-        setIsLoading(false); 
-      } 
-    });
-    return () => { isMounted.current = false; simRef.current?.dispose(); };
+      },
+    })
+      .then((inst: unknown) => {
+        if (isMounted.current) {
+          mujocoModuleRef.current = inst as MujocoModule;
+          setMujocoReady(true);
+        }
+      })
+      .catch((err: Error) => {
+        if (isMounted.current) {
+          setLoadError(err.message || "Failed to init spatial simulation");
+          setIsLoading(false);
+        }
+      });
+    return () => {
+      isMounted.current = false;
+      simRef.current?.dispose();
+    };
   }, []);
 
   useEffect(() => {
-      if (!mujocoReady || !containerRef.current || !mujocoModuleRef.current) return;
-      setIsLoading(true); 
-      setLoadError(null); 
-      setIsPaused(false);
-      
-      simRef.current?.dispose();
-      
-      try {
-          simRef.current = new MujocoSim(containerRef.current, mujocoModuleRef.current);
-          simRef.current.renderSys.setDarkMode(isDarkMode);
-          
-          // Sync PyRoKi backend on-demand for active scene manipulator(s)
-          const initialSpec = ROBOT_CONFIGS[selectedRobotId] || ROBOT_CONFIGS.franka_panda;
-          syncBackendScene([initialSpec.pyrokiRobotId]);
+    if (!mujocoReady || !containerRef.current || !mujocoModuleRef.current)
+      return;
+    setIsPaused(false);
 
-          simRef.current.init(selectedRobotId, "scene.xml", (msg) => {
-             if (isMounted.current) setLoadingStatus(msg);
-          })
-             .then(() => {
-                 if (isMounted.current && simRef.current) {
-                     simRef.current.setIkSolver(ikSolver);
-                     simRef.current.ikSys.onSolveCallback = (stats) => {
-                         if (isMounted.current) {
-                             setLastSolveStats(stats);
-                         }
-                     };
-                     simRef.current.setIkEnabled(false);
-                     setIsLoading(false);
-                 }
-             })
-             .catch(err => { 
-                 if (isMounted.current) { 
-                     setLoadError(err.message); 
-                     setIsLoading(false); 
-                 } 
-             });
-             
-      } catch (err: unknown) { 
-          if (isMounted.current) { setLoadError((err as Error).message); setIsLoading(false); } 
+    simRef.current?.dispose();
+
+    try {
+      const initialSpec =
+        ROBOT_CONFIGS[selectedRobotId] || ROBOT_CONFIGS.franka_panda;
+
+      simRef.current = new MujocoSim(
+        containerRef.current,
+        mujocoModuleRef.current,
+        initialSpec,
+      );
+      simRef.current.renderSys.setDarkMode(isDarkMode);
+
+      loadRobotModel(initialSpec, ikSolver);
+    } catch (err: unknown) {
+      if (isMounted.current) {
+        setLoadError((err as Error).message);
+        setIsLoading(false);
       }
+    }
   }, [mujocoReady]);
 
   // Effect to move camera when sidebar toggles
   useEffect(() => {
     if (isLoading || !simRef.current || erLoading) return;
-    
+
     // Standard view when sidebar is closed
     const standardPos = new THREE.Vector3(2.2, -1.2, 2.2);
     const standardTarget = new THREE.Vector3(0, 0, 0);
-    
+
     // Offset view to shift robot left when sidebar is open
     const offsetPos = new THREE.Vector3(2.35, -0.7, 2.2);
     const offsetTarget = new THREE.Vector3(0.15, 0.4, 0.05);
-    
+
     // Only offset camera on desktop/tablet (width >= 660px). On mobile, keep centered.
     if (showSidebar && window.innerWidth >= 660) {
       simRef.current.renderSys.moveCameraTo(offsetPos, offsetTarget, 1000);
@@ -310,20 +356,31 @@ export function App() {
   }, [showSidebar, isLoading, erLoading]);
 
   useEffect(() => {
-      if (isLoading) return;
-      let animId: number;
-      const uiLoop = () => {
-          if (simRef.current) {
-              const s = simRef.current.getGizmoStats();
-              setGizmoStats(s ? { 
-                  pos: `X: ${s.pos.x.toFixed(2)}, Y: ${s.pos.y.toFixed(2)}, Z: ${s.pos.z.toFixed(2)}`, 
-                  rot: `X: ${s.rot.x.toFixed(2)}, Y: ${s.rot.y.toFixed(2)}, Z: ${s.rot.z.toFixed(2)}` 
-              } : null);
+    if (isLoading) return;
+    let animId: number;
+    let lastPos = "";
+    let lastRot = "";
+    const uiLoop = () => {
+      if (simRef.current) {
+        const s = simRef.current.getGizmoStats();
+        if (s) {
+          const posStr = `X: ${s.pos.x.toFixed(2)}, Y: ${s.pos.y.toFixed(2)}, Z: ${s.pos.z.toFixed(2)}`;
+          const rotStr = `X: ${s.rot.x.toFixed(2)}, Y: ${s.rot.y.toFixed(2)}, Z: ${s.rot.z.toFixed(2)}`;
+          if (posStr !== lastPos || rotStr !== lastRot) {
+            lastPos = posStr;
+            lastRot = rotStr;
+            setGizmoStats({ pos: posStr, rot: rotStr });
           }
-          animId = requestAnimationFrame(uiLoop);
-      };
-      uiLoop();
-      return () => cancelAnimationFrame(animId);
+        } else if (lastPos !== "") {
+          lastPos = "";
+          lastRot = "";
+          setGizmoStats(null);
+        }
+      }
+      animId = requestAnimationFrame(uiLoop);
+    };
+    uiLoop();
+    return () => cancelAnimationFrame(animId);
   }, [isLoading]);
 
   const toggleDarkMode = () => {
@@ -334,164 +391,196 @@ export function App() {
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
-        if (simRef.current && !isLoading && !erLoading) {
-            const markerPos = simRef.current.renderSys.checkMarkerClick(e.clientX, e.clientY);
-            if (markerPos) {
-                simRef.current.moveIkTargetTo(markerPos, 2000);
-                simRef.current.setIkEnabled(true);
-            }
+      if (simRef.current && !isLoading && !erLoading) {
+        const markerPos = simRef.current.renderSys.checkMarkerClick(
+          e.clientX,
+          e.clientY,
+        );
+        if (markerPos) {
+          simRef.current.moveIkTargetTo(markerPos, 2000);
+          simRef.current.setIkEnabled(true);
         }
+      }
     };
-    window.addEventListener('click', handleClick);
-    return () => window.removeEventListener('click', handleClick);
+    window.addEventListener("click", handleClick);
+    return () => window.removeEventListener("click", handleClick);
   }, [isLoading, erLoading]);
 
-  const handleErSend = async (prompt: string, type: DetectType, temperature: number, enableThinking: boolean, modelId: string) => {
-      if (!simRef.current || erLoading) return;
-      setErLoading(true);
-      simRef.current.renderSys.clearErMarkers();
-      detectedTargets.current = []; 
-      setDetectedCount(0);
-      setIsPickingUp(false);
-      setPlaybackSpeed(1);
+  const handleErSend = async (
+    prompt: string,
+    type: DetectType,
+    temperature: number,
+    enableThinking: boolean,
+    modelId: string,
+  ) => {
+    if (!simRef.current || erLoading) return;
+    setErLoading(true);
+    simRef.current.renderSys.clearErMarkers();
+    detectedTargets.current = [];
+    setDetectedCount(0);
+    setIsPickingUp(false);
+    setPlaybackSpeed(1);
 
-      const savedState = simRef.current.renderSys.getCameraState();
-      const topPos = new THREE.Vector3(0, -0.01, 2.0); 
-      const target = new THREE.Vector3(0, 0, 0);
-      await simRef.current.renderSys.moveCameraTo(topPos, target, 1500);
-      await new Promise(r => setTimeout(r, 100)); 
+    const savedState = simRef.current.renderSys.getCameraState();
+    const topPos = new THREE.Vector3(0, -0.01, 2.0);
+    const target = new THREE.Vector3(0, 0, 0);
+    await simRef.current.renderSys.moveCameraTo(topPos, target, 1500);
+    await new Promise((r) => setTimeout(r, 100));
 
-      setFlash(true);
-      setTimeout(() => setFlash(false), 100);
-      
-      // Dynamic Resizing: Limit max dimension to 640px while preserving aspect ratio.
-      const canvas = simRef.current.renderSys.renderer.domElement;
-      const width = canvas.width;
-      const height = canvas.height;
-      const scaleFactor = Math.min(640 / width, 640 / height);
-      const snapshotWidth = Math.floor(width * scaleFactor);
-      const snapshotHeight = Math.floor(height * scaleFactor);
-      
-      // Serialization: Convert to PNG.
-      const imageBase64 = simRef.current.renderSys.getCanvasSnapshot(snapshotWidth, snapshotHeight, 'image/png');
-      // Payload Preparation: Strip data URI prefix.
-      const base64Data = imageBase64.replace('data:image/png;base64,', '');
+    setFlash(true);
+    setTimeout(() => setFlash(false), 100);
 
-      const parts = defaultPromptParts[type];
-      const subject = prompt.trim() || parts[1];
-      const textPrompt = `${parts[0]} ${subject}${parts[2]}`;
-      
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const config: any = {
-          temperature,
-          responseMimeType: "application/json",
-      };
+    // Dynamic Resizing: Limit max dimension to 640px while preserving aspect ratio.
+    const canvas = simRef.current.renderSys.renderer.domElement;
+    const width = canvas.width;
+    const height = canvas.height;
+    const scaleFactor = Math.min(640 / width, 640 / height);
+    const snapshotWidth = Math.floor(width * scaleFactor);
+    const snapshotHeight = Math.floor(height * scaleFactor);
 
-      if (!enableThinking) {
-          config.thinkingConfig = { thinkingBudget: 0 };
+    // Serialization: Convert to PNG.
+    const imageBase64 = simRef.current.renderSys.getCanvasSnapshot(
+      snapshotWidth,
+      snapshotHeight,
+      "image/png",
+    );
+    // Payload Preparation: Strip data URI prefix.
+    const base64Data = imageBase64.replace("data:image/png;base64,", "");
+
+    const parts = defaultPromptParts[type];
+    const subject = prompt.trim() || parts[1];
+    const textPrompt = `${parts[0]} ${subject}${parts[2]}`;
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const config: any = {
+      temperature,
+      responseMimeType: "application/json",
+    };
+
+    if (!enableThinking) {
+      config.thinkingConfig = { thinkingBudget: 0 };
+    }
+
+    const requestLogData = {
+      model: modelId,
+      contents: {
+        parts: [
+          { inlineData: { data: "<IMAGE>", mimeType: "image/png" } },
+          { text: textPrompt },
+        ],
+      },
+      config: config,
+    };
+
+    const logId = uuidv4();
+    const newLog: LogEntry = {
+      id: logId,
+      timestamp: new Date(),
+      imageSrc: imageBase64,
+      prompt,
+      fullPrompt: textPrompt,
+      type,
+      mode: "gemini",
+      status: "targeted",
+      result: null,
+      requestData: requestLogData,
+    };
+    setLogs((prev) => [newLog, ...prev]);
+
+    await simRef.current.renderSys.moveCameraTo(
+      savedState.position,
+      savedState.target,
+      1500,
+    );
+
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+      const response = await ai.models.generateContent({
+        model: modelId,
+        contents: {
+          parts: [
+            { inlineData: { mimeType: "image/png", data: base64Data } },
+            { text: textPrompt },
+          ],
+        },
+        // tslint:disable-next-line:no-any
+        config: config,
+      });
+
+      const text = response.text;
+      if (!text) throw new Error("No response text returned.");
+
+      let jsonText = text.replace(/```json|```/g, "").trim();
+      const firstBracket = jsonText.indexOf("[");
+      const lastBracket = jsonText.lastIndexOf("]");
+      if (firstBracket !== -1 && lastBracket !== -1) {
+        jsonText = jsonText.substring(firstBracket, lastBracket + 1);
       }
 
-      const requestLogData = {
-          model: modelId,
-          contents: {
-              parts: [
-                  { inlineData: { data: "<IMAGE>", mimeType: "image/png" } },
-                  { text: textPrompt }
-              ]
-          },
-          config: config
-      };
-
-      const logId = uuidv4();
-      const newLog: LogEntry = {
-          id: logId,
-          timestamp: new Date(),
-          imageSrc: imageBase64,
-          prompt,
-          fullPrompt: textPrompt,
-          type,
-          mode: 'gemini',
-          status: 'targeted',
-          result: null, 
-          requestData: requestLogData
-      };
-      setLogs(prev => [newLog, ...prev]);
-
-      await simRef.current.renderSys.moveCameraTo(savedState.position, savedState.target, 1500);
-
+      let result;
       try {
-          const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-          const response = await ai.models.generateContent({
-              model: modelId,
-              contents: {
-                  parts: [
-                      { inlineData: { mimeType: 'image/png', data: base64Data } },
-                      { text: textPrompt }
-                  ]
-              },
-              // tslint:disable-next-line:no-any
-              config: config
-          });
-
-          const text = response.text;
-          if (!text) throw new Error("No response text returned.");
-
-          let jsonText = text.replace(/```json|```/g, '').trim();
-          const firstBracket = jsonText.indexOf('[');
-          const lastBracket = jsonText.lastIndexOf(']');
-          if (firstBracket !== -1 && lastBracket !== -1) {
-              jsonText = jsonText.substring(firstBracket, lastBracket + 1);
-          }
-
-          let result;
-          try { result = JSON.parse(jsonText); } catch (e) { result = []; }
-
-          // Remove absolute duplicates
-          if (Array.isArray(result)) {
-              const seen = new Set();
-              result = result.filter((item: unknown) => {
-                  const serialized = JSON.stringify(item);
-                  if (seen.has(serialized)) return false;
-                  seen.add(serialized);
-                  return true;
-              });
-          }
-
-          setLogs(prev => prev.map(l => l.id === logId ? { ...l, status: 'targeted', result } : l));
-
-          if (Array.isArray(result)) {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              result.forEach((item: any) => {
-                  let center2d: {x: number, y: number} | null = null;
-                  if (item.box_2d) {
-                      const [ymin, xmin, ymax, xmax] = item.box_2d; 
-                      center2d = { x: (xmin + xmax) / 2, y: (ymin + ymax) / 2 };
-                  } else if (item.point) {
-                      const [y, x] = item.point;
-                      center2d = { x, y };
-                  }
-
-                  if (center2d) {
-                      const projection = simRef.current?.renderSys.project2DTo3D(center2d.x, center2d.y, topPos, target);
-                      if (projection) {
-                          const markerId = Date.now() + Math.random();
-                          simRef.current?.renderSys.addErMarker(projection.point, item.label, markerId);
-                          detectedTargets.current.push({ pos: projection.point, markerId });
-                      }
-                  }
-              });
-              setDetectedCount(detectedTargets.current.length);
-          }
-      } catch (error: unknown) {
-          console.error("Gemini API Error", error);
-          const errorMsg = (error as Error).message || "Unknown error";
-          setLogs(prev => prev.map(l => l.id === logId && l.result === null ? { ...l, status: 'failed', result: { error: errorMsg } } : l));
-      } finally {
-          setErLoading(false);
+        result = JSON.parse(jsonText);
+      } catch (e) {
+        result = [];
       }
+
+      // Remove absolute duplicates
+      if (Array.isArray(result)) {
+        const seen = new Set();
+        result = result.filter((item: unknown) => {
+          const serialized = JSON.stringify(item);
+          if (seen.has(serialized)) return false;
+          seen.add(serialized);
+          return true;
+        });
+      }
+
+      setLogs((prev) =>
+        prev.map((l) =>
+          l.id === logId ? { ...l, status: "targeted", result } : l,
+        ),
+      );
+
+      if (Array.isArray(result)) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        result.forEach((item: any) => {
+          const center2d = extractItemCenter2D(item);
+          if (center2d) {
+            const projection = simRef.current?.renderSys.project2DTo3D(
+              center2d.x,
+              center2d.y,
+              topPos,
+              target,
+            );
+            if (projection) {
+              const markerId = Date.now() + Math.random();
+              simRef.current?.renderSys.addErMarker(
+                projection.point,
+                item.label,
+                markerId,
+              );
+              detectedTargets.current.push({ pos: projection.point, markerId });
+            }
+          }
+        });
+        setDetectedCount(detectedTargets.current.length);
+      }
+    } catch (error: unknown) {
+      console.error("Gemini API Error", error);
+      const errorMsg = (error as Error).message || "Unknown error";
+      setLogs((prev) =>
+        prev.map((l) =>
+          l.id === logId && l.result === null
+            ? { ...l, status: "failed", result: { error: errorMsg } }
+            : l,
+        ),
+      );
+    } finally {
+      setErLoading(false);
+    }
   };
 
-  const handleClickToPick = async (selectedType: DetectType = 'Points') => {
+  const handleClickToPick = async (selectedType: DetectType = "Points") => {
     if (!simRef.current || erLoading || isPickingUp) return;
     setErLoading(true);
     simRef.current.renderSys.clearErMarkers();
@@ -506,7 +595,7 @@ export function App() {
 
     // Transition view to top-down
     await simRef.current.renderSys.moveCameraTo(topPos, target, 1500);
-    await new Promise(r => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 100));
 
     // Snapshot flash effect
     setFlash(true);
@@ -520,7 +609,11 @@ export function App() {
     const snapshotWidth = Math.floor(width * scaleFactor);
     const snapshotHeight = Math.floor(height * scaleFactor);
 
-    const imageBase64 = simRef.current.renderSys.getCanvasSnapshot(snapshotWidth, snapshotHeight, 'image/png');
+    const imageBase64 = simRef.current.renderSys.getCanvasSnapshot(
+      snapshotWidth,
+      snapshotHeight,
+      "image/png",
+    );
 
     setErLoading(false);
     setClickToPickData({
@@ -528,39 +621,49 @@ export function App() {
       savedState,
       topPos,
       target,
-      type: selectedType
+      type: selectedType,
     });
   };
 
-  const handleConfirmClickToPick = async (items: DetectedItem[], autoPickup = false) => {
+  const handleConfirmClickToPick = async (
+    items: DetectedItem[],
+    autoPickup = false,
+  ) => {
     if (!simRef.current || !clickToPickData) return;
     const { imageSrc, savedState, topPos, target } = clickToPickData;
     setClickToPickData(null);
     setErLoading(true);
 
     // Restore camera to original position
-    await simRef.current.renderSys.moveCameraTo(savedState.position, savedState.target, 1500);
+    await simRef.current.renderSys.moveCameraTo(
+      savedState.position,
+      savedState.target,
+      1500,
+    );
 
     const logId = uuidv4();
     const validTargets: DetectedItem[] = [];
 
     // Process each item (supporting both points and bounding boxes)
     items.forEach((item, index) => {
-      let center2d: { x: number; y: number } | null = null;
-      if (item.box_2d) {
-        const [ymin, xmin, ymax, xmax] = item.box_2d;
-        center2d = { x: (xmin + xmax) / 2, y: (ymin + ymax) / 2 };
-      } else if (item.point) {
-        const [y, x] = item.point;
-        center2d = { x, y };
-      }
+      const center2d = extractItemCenter2D(item);
 
       if (center2d) {
-        const projection = simRef.current?.renderSys.project2DTo3D(center2d.x, center2d.y, topPos, target);
+        const projection = simRef.current?.renderSys.project2DTo3D(
+          center2d.x,
+          center2d.y,
+          topPos,
+          target,
+        );
         if (projection) {
           const markerId = Date.now() + index + Math.random();
-          const label = item.label || (items.length > 1 ? `Target ${index + 1}` : "Target");
-          simRef.current?.renderSys.addErMarker(projection.point, label, markerId);
+          const label =
+            item.label || (items.length > 1 ? `Target ${index + 1}` : "Target");
+          simRef.current?.renderSys.addErMarker(
+            projection.point,
+            label,
+            markerId,
+          );
           detectedTargets.current.push({ pos: projection.point, markerId });
           validTargets.push(item);
         }
@@ -569,24 +672,29 @@ export function App() {
 
     setDetectedCount(detectedTargets.current.length);
 
-    const isBox = items.some(i => i.box_2d);
+    const isBox = items.some((i) => i.box_2d);
     // Record entry in picked items history
     const newLog: LogEntry = {
       id: logId,
       timestamp: new Date(),
       imageSrc,
-      prompt: isBox ? `Visual Box Selection (${items.length})` : `Direct Point Selection (${items.length})`,
+      prompt: isBox
+        ? `Visual Box Selection (${items.length})`
+        : `Direct Point Selection (${items.length})`,
       fullPrompt: `Direct Visual Click to Pick: ${JSON.stringify(items)}`,
       type: isBox ? "2D bounding boxes" : "Points",
       mode: "click-to-pick",
       status: "targeted",
-      result: validTargets.length > 0 ? validTargets : [{ error: "No 3D object at clicked coordinates" }],
+      result:
+        validTargets.length > 0
+          ? validTargets
+          : [{ error: "No 3D object at clicked coordinates" }],
       requestData: {
         model: "Click to Pick",
-        items
-      }
+        items,
+      },
     };
-    setLogs(prev => [newLog, ...prev]);
+    setLogs((prev) => [newLog, ...prev]);
     setErLoading(false);
 
     if (autoPickup && detectedTargets.current.length > 0) {
@@ -601,56 +709,66 @@ export function App() {
     }
     const { savedState } = clickToPickData;
     setClickToPickData(null);
-    await simRef.current.renderSys.moveCameraTo(savedState.position, savedState.target, 1500);
+    await simRef.current.renderSys.moveCameraTo(
+      savedState.position,
+      savedState.target,
+      1500,
+    );
   };
 
   const handlePickup = () => {
     if (simRef.current) {
-        // If already picking up, this button acts as a speed toggle
-        if (isPickingUp) {
-            let nextSpeed = 1;
-            if (playbackSpeed === 1) nextSpeed = 2;
-            else if (playbackSpeed === 2) nextSpeed = 5;
-            else if (playbackSpeed === 5) nextSpeed = 10;
-            else if (playbackSpeed === 10) nextSpeed = 20;
-            else if (playbackSpeed === 20) nextSpeed = 2; // Cycle back to 2x for continuous fast forward feeling
-            
-            setPlaybackSpeed(nextSpeed);
-            simRef.current.setSpeedMultiplier(nextSpeed);
-            return;
-        }
+      // If already picking up, this button acts as a speed toggle
+      if (isPickingUp) {
+        let nextSpeed = 1;
+        if (playbackSpeed === 1) nextSpeed = 2;
+        else if (playbackSpeed === 2) nextSpeed = 5;
+        else if (playbackSpeed === 5) nextSpeed = 10;
+        else if (playbackSpeed === 10) nextSpeed = 20;
+        else if (playbackSpeed === 20) nextSpeed = 2; // Cycle back to 2x for continuous fast forward feeling
 
-        // Otherwise start the pickup sequence
-        if (detectedTargets.current.length > 0) {
-            setIsPickingUp(true);
-            setPlaybackSpeed(1);
-            const positions = detectedTargets.current.map(t => t.pos);
-            const markerIds = detectedTargets.current.map(t => t.markerId);
-            
-            simRef.current.pickupItems(positions, markerIds, () => {
-                // On Finished
-                setIsPickingUp(false);
-                setPlaybackSpeed(1);
-                setDetectedCount(0); // Deactivates the button
-                detectedTargets.current = [];
-                simRef.current?.setSpeedMultiplier(1);
+        setPlaybackSpeed(nextSpeed);
+        simRef.current.setSpeedMultiplier(nextSpeed);
+        return;
+      }
 
-                // Mark recent targeted entry in Picked Items History as 'picked'
-                setLogs(prev => {
-                  const targetedIdx = prev.findIndex(l => l.status === 'targeted' || (!l.status && Array.isArray(l.result) && (l.result as unknown[]).length > 0));
-                  if (targetedIdx !== -1) {
-                    const updated = [...prev];
-                    updated[targetedIdx] = {
-                      ...updated[targetedIdx],
-                      status: 'picked',
-                      pickedAt: new Date()
-                    };
-                    return updated;
-                  }
-                  return prev;
-                });
-            });
-        }
+      // Otherwise start the pickup sequence
+      if (detectedTargets.current.length > 0) {
+        setIsPickingUp(true);
+        setPlaybackSpeed(1);
+        const positions = detectedTargets.current.map((t) => t.pos);
+        const markerIds = detectedTargets.current.map((t) => t.markerId);
+
+        simRef.current.pickupItems(positions, markerIds, () => {
+          // On Finished
+          setIsPickingUp(false);
+          setPlaybackSpeed(1);
+          setDetectedCount(0); // Deactivates the button
+          detectedTargets.current = [];
+          simRef.current?.setSpeedMultiplier(1);
+
+          // Mark recent targeted entry in Picked Items History as 'picked'
+          setLogs((prev) => {
+            const targetedIdx = prev.findIndex(
+              (l) =>
+                l.status === "targeted" ||
+                (!l.status &&
+                  Array.isArray(l.result) &&
+                  (l.result as unknown[]).length > 0),
+            );
+            if (targetedIdx !== -1) {
+              const updated = [...prev];
+              updated[targetedIdx] = {
+                ...updated[targetedIdx],
+                status: "picked",
+                pickedAt: new Date(),
+              };
+              return updated;
+            }
+            return prev;
+          });
+        });
+      }
     }
   };
 
@@ -664,10 +782,15 @@ export function App() {
   };
 
   return (
-    <div className={`w-full h-full relative overflow-hidden font-sans transition-colors duration-500 ${isDarkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-800'}`}>
+    <div
+      className={`w-full h-full relative overflow-hidden font-sans transition-colors duration-500 ${isDarkMode ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-800"}`}
+    >
       {/* 3D Container */}
-      <div ref={containerRef} className="w-full h-full absolute inset-0 bg-slate-200" />
-      
+      <div
+        ref={containerRef}
+        className="w-full h-full absolute inset-0 bg-slate-200"
+      />
+
       {/* Top Center Floating Robot Selector Pill */}
       {!loadError && (
         <RobotSelectorPill
@@ -692,64 +815,99 @@ export function App() {
           lastSolveStats={lastSolveStats}
         />
       )}
-      
+
       {/* Loading Screen */}
       {isLoading && (
-          <div className={`absolute inset-0 flex flex-col items-center justify-center z-50 backdrop-blur-md px-6 ${isDarkMode ? 'bg-slate-950/40' : 'bg-slate-50/20'}`}>
-              <div className="flex flex-col min-[660px]:flex-row gap-8 max-w-4xl w-full items-stretch">
-                  <div className={`glass-panel p-12 rounded-[3rem] flex-1 flex flex-col justify-center shadow-2xl transition-colors ${isDarkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/70 border-white/80'}`}>
-                    <h3 className={`text-sm font-bold uppercase tracking-widest mb-4 ${isDarkMode ? 'text-indigo-400' : 'text-indigo-600'}`}>System Overview</h3>
-                    <p className={`text-sm leading-relaxed mb-6 ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>
-                      This demo showcases multi-robot spatial perception and robotic manipulation in the browser. Target objects using <strong>Gemini Embodied Reasoning</strong> or directly via <strong>Click to Pick</strong> to calculate manipulation coordinates for <strong>Franka Emika Panda</strong> or <strong>Universal Robots UR5e</strong> with generalized PyRoKi IK.
-                    </p>
-                    <ul className={`text-[13px] space-y-3 list-disc list-inside ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                        <li>Real-time MuJoCo physics simulation in WebAssembly</li>
-                        <li>Multi-robot support: Franka Panda (7-DOF) & Universal Robots UR5e (6-DOF)</li>
-                        <li>Robotiq 2F-85 adaptive parallel gripper integration</li>
-                        <li>PyRoKi JAX differentiable Inverse Kinematics optimizer</li>
-                        <li>Click to Pick direct visual targeting and autonomous placement</li>
-                    </ul>
-                  </div>
+        <div
+          className={`absolute inset-0 flex flex-col items-center justify-center z-50 backdrop-blur-md px-6 ${isDarkMode ? "bg-slate-950/40" : "bg-slate-50/20"}`}
+        >
+          <div className="flex flex-col min-[660px]:flex-row gap-8 max-w-4xl w-full items-stretch">
+            <div
+              className={`glass-panel p-12 rounded-[3rem] flex-1 flex flex-col justify-center shadow-2xl transition-colors ${isDarkMode ? "bg-slate-900/70 border-white/10" : "bg-white/70 border-white/80"}`}
+            >
+              <h3
+                className={`text-sm font-bold uppercase tracking-widest mb-4 ${isDarkMode ? "text-indigo-400" : "text-indigo-600"}`}
+              >
+                System Overview
+              </h3>
+              <p
+                className={`text-sm leading-relaxed mb-6 ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}
+              >
+                This demo showcases multi-robot spatial perception and robotic
+                manipulation in the browser. Target objects using{" "}
+                <strong>Gemini Embodied Reasoning</strong> or directly via{" "}
+                <strong>Click to Pick</strong> to calculate manipulation
+                coordinates for <strong>Franka Emika Panda</strong> or{" "}
+                <strong>Universal Robots UR5e</strong> with generalized PyRoKi
+                IK.
+              </p>
+              <ul
+                className={`text-[13px] space-y-3 list-disc list-inside ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}
+              >
+                <li>Real-time MuJoCo physics simulation in WebAssembly</li>
+                <li>
+                  Multi-robot support: Franka Panda (7-DOF) & Universal Robots
+                  UR5e (6-DOF)
+                </li>
+                <li>Robotiq 2F-85 adaptive parallel gripper integration</li>
+                <li>PyRoKi JAX differentiable Inverse Kinematics optimizer</li>
+                <li>
+                  Click to Pick direct visual targeting and autonomous placement
+                </li>
+              </ul>
+            </div>
 
-                  <div className={`glass-panel p-10 rounded-[3rem] flex flex-col items-center justify-center shrink-0 min-[660px]:w-[260px] shadow-2xl transition-colors ${isDarkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/70 border-white/80'}`}>
-                      <div className="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-100/20 animate-pulse-soft mb-6">
-                        <Loader2 className="w-8 h-8 text-white animate-spin" />
-                      </div>
-                      <h2 className={`text-base font-bold text-center px-2 ${isDarkMode ? 'text-slate-100' : 'text-slate-800'}`}>{loadingStatus}</h2>
-                  </div>
+            <div
+              className={`glass-panel p-10 rounded-[3rem] flex flex-col items-center justify-center shrink-0 min-[660px]:w-[260px] shadow-2xl transition-colors ${isDarkMode ? "bg-slate-900/70 border-white/10" : "bg-white/70 border-white/80"}`}
+            >
+              <div className="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-100/20 animate-pulse-soft mb-6">
+                <Loader2 className="w-8 h-8 text-white animate-spin" />
               </div>
+              <h2
+                className={`text-base font-bold text-center px-2 ${isDarkMode ? "text-slate-100" : "text-slate-800"}`}
+              >
+                {loadingStatus}
+              </h2>
+            </div>
           </div>
+        </div>
       )}
-      
+
       {/* Flash Effect */}
-      {flash && <div className="absolute inset-0 bg-white z-[60] pointer-events-none opacity-50" />}
-      
+      {flash && (
+        <div className="absolute inset-0 bg-white z-[60] pointer-events-none opacity-50" />
+      )}
+
       {/* Error State */}
       {loadError && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/40 backdrop-blur-xl z-50">
-              <div className="glass-panel p-10 rounded-[2.5rem] border-red-100 max-w-md text-center">
-                  <div className="w-16 h-16 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6">
-                    <AlertCircle className="w-8 h-8" />
-                  </div>
-                  <h3 className="text-2xl text-slate-800 font-bold mb-2">Simulation Halted</h3>
-                  <p className="text-slate-500 mb-8 leading-relaxed">{loadError}</p>
-                  <button 
-                    onClick={() => window.location.reload()} 
-                    className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-black transition-all shadow-xl active:scale-95"
-                  >
-                    Restart System
-                  </button>
-              </div>
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/40 backdrop-blur-xl z-50">
+          <div className="glass-panel p-10 rounded-[2.5rem] border-red-100 max-w-md text-center">
+            <div className="w-16 h-16 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6">
+              <AlertCircle className="w-8 h-8" />
+            </div>
+            <h3 className="text-2xl text-slate-800 font-bold mb-2">
+              Simulation Halted
+            </h3>
+            <p className="text-slate-500 mb-8 leading-relaxed">{loadError}</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-black transition-all shadow-xl active:scale-95"
+            >
+              Restart System
+            </button>
           </div>
+        </div>
       )}
-      
+
       {/* Main UI Controls */}
       {!isLoading && !loadError && (
         <>
-          <Toolbar 
-            isPaused={isPaused} 
-            togglePause={() => setIsPaused(simRef.current?.togglePause() ?? false)} 
-            onReset={handleReset} 
+          <Toolbar
+            isPaused={isPaused}
+            togglePause={() =>
+              setIsPaused(simRef.current?.togglePause() ?? false)
+            }
+            onReset={handleReset}
             showSidebar={showSidebar}
             toggleSidebar={() => setShowSidebar(!showSidebar)}
             isDarkMode={isDarkMode}
@@ -757,8 +915,8 @@ export function App() {
             onClickToPick={handleClickToPick}
             isClickToPickActive={Boolean(clickToPickData || erLoading)}
           />
-          
-          <UnifiedSidebar 
+
+          <UnifiedSidebar
             isOpen={showSidebar}
             onClose={() => setShowSidebar(false)}
             onSend={handleErSend}
@@ -786,64 +944,110 @@ export function App() {
 
           {/* Expanded View Modal - Overlay everything */}
           {activeLog && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center min-[660px]:p-10 bg-slate-950/20 backdrop-blur-xl animate-in fade-in" onClick={() => setExpandedLogId(null)}>
-              <div className={`glass-panel overflow-hidden flex flex-col shadow-2xl transition-colors fixed top-4 bottom-4 left-4 right-4 rounded-[2.5rem] min-[660px]:relative min-[660px]:inset-auto min-[660px]:w-full min-[660px]:max-w-4xl min-[660px]:max-h-[85vh] ${isDarkMode ? 'bg-slate-900 border-white/10 text-slate-100' : 'bg-white border-white/80 text-slate-800'}`} onClick={e => e.stopPropagation()}>
-                 <div className={`p-6 border-b flex justify-between items-center shrink-0 ${isDarkMode ? 'border-white/5 bg-white/5' : 'border-slate-100 bg-white/40'}`}>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-xl font-bold">
-                          {activeLog.mode === 'click-to-pick' ? 'Direct Visual Pick' : 'Embodied Reasoning (AI)'}
-                        </h3>
-                        {activeLog.status === 'picked' ? (
-                          <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-tight">
-                            Picked
-                          </span>
-                        ) : (
-                          <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 uppercase tracking-tight">
-                            Targeted
-                          </span>
-                        )}
-                      </div>
-                      <p className={`text-xs font-medium ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                        {activeLog.timestamp.toLocaleString()} {activeLog.pickedAt ? `• Picked at ${activeLog.pickedAt.toLocaleTimeString()}` : ''}
+            <div
+              className="fixed inset-0 z-[100] flex items-center justify-center min-[660px]:p-10 bg-slate-950/20 backdrop-blur-xl animate-in fade-in"
+              onClick={() => setExpandedLogId(null)}
+            >
+              <div
+                className={`glass-panel overflow-hidden flex flex-col shadow-2xl transition-colors fixed top-4 bottom-4 left-4 right-4 rounded-[2.5rem] min-[660px]:relative min-[660px]:inset-auto min-[660px]:w-full min-[660px]:max-w-4xl min-[660px]:max-h-[85vh] ${isDarkMode ? "bg-slate-900 border-white/10 text-slate-100" : "bg-white border-white/80 text-slate-800"}`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div
+                  className={`p-6 border-b flex justify-between items-center shrink-0 ${isDarkMode ? "border-white/5 bg-white/5" : "border-slate-100 bg-white/40"}`}
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-xl font-bold">
+                        {activeLog.mode === "click-to-pick"
+                          ? "Direct Visual Pick"
+                          : "Embodied Reasoning (AI)"}
+                      </h3>
+                      {activeLog.status === "picked" ? (
+                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-tight">
+                          Picked
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 uppercase tracking-tight">
+                          Targeted
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      className={`text-xs font-medium ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}
+                    >
+                      {activeLog.timestamp.toLocaleString()}{" "}
+                      {activeLog.pickedAt
+                        ? `• Picked at ${activeLog.pickedAt.toLocaleTimeString()}`
+                        : ""}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setExpandedLogId(null)}
+                    className={`w-10 h-10 flex items-center justify-center rounded-full shadow-sm border transition-colors ${isDarkMode ? "bg-slate-800 border-white/10 text-slate-400 hover:text-slate-200" : "bg-white border-slate-100 text-slate-400 hover:text-slate-600"}`}
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="flex-1 flex max-[659px]:flex-col max-[659px]:overflow-y-auto custom-scrollbar min-[660px]:flex-row min-[660px]:overflow-hidden">
+                  <div
+                    className={`flex items-center justify-center border-b min-[660px]:border-b-0 min-[660px]:border-r min-[660px]:flex-1 min-[660px]:p-6 min-[660px]:overflow-hidden max-[659px]:shrink-0 max-[659px]:p-6 ${isDarkMode ? "bg-slate-950/50 border-white/5" : "bg-slate-50/30 border-slate-100"}`}
+                  >
+                    <div
+                      className={`relative rounded-2xl overflow-hidden shadow-lg border-2 flex items-center justify-center min-[660px]:w-auto min-[660px]:h-auto min-[660px]:max-w-full min-[660px]:max-h-full max-[659px]:w-full max-[659px]:h-auto ${isDarkMode ? "border-white/10 bg-black/20" : "border-white bg-black/5"}`}
+                    >
+                      <img
+                        src={activeLog.imageSrc}
+                        className={`block w-full h-auto min-[660px]:max-w-full min-[660px]:max-h-full`}
+                        alt="Detailed log"
+                      />
+                      <LogOverlay log={activeLog} />
+                    </div>
+                  </div>
+                  <div
+                    className={`min-[660px]:w-[320px] p-6 flex flex-col gap-5 min-[660px]:overflow-y-auto min-[660px]:custom-scrollbar ${isDarkMode ? "bg-white/5" : "bg-white/20"}`}
+                  >
+                    <div className="space-y-1">
+                      <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                        Target Selection
+                      </h4>
+                      <p className="text-sm font-bold leading-tight">
+                        {activeLog.prompt}
                       </p>
                     </div>
-                    <button onClick={() => setExpandedLogId(null)} className={`w-10 h-10 flex items-center justify-center rounded-full shadow-sm border transition-colors ${isDarkMode ? 'bg-slate-800 border-white/10 text-slate-400 hover:text-slate-200' : 'bg-white border-slate-100 text-slate-400 hover:text-slate-600'}`}>
-                      <X className="w-5 h-5" />
-                    </button>
-                 </div>
-                 <div className="flex-1 flex max-[659px]:flex-col max-[659px]:overflow-y-auto custom-scrollbar min-[660px]:flex-row min-[660px]:overflow-hidden">
-                    <div className={`flex items-center justify-center border-b min-[660px]:border-b-0 min-[660px]:border-r min-[660px]:flex-1 min-[660px]:p-6 min-[660px]:overflow-hidden max-[659px]:shrink-0 max-[659px]:p-6 ${isDarkMode ? 'bg-slate-950/50 border-white/5' : 'bg-slate-50/30 border-slate-100'}`}>
-                       <div className={`relative rounded-2xl overflow-hidden shadow-lg border-2 flex items-center justify-center min-[660px]:w-auto min-[660px]:h-auto min-[660px]:max-w-full min-[660px]:max-h-full max-[659px]:w-full max-[659px]:h-auto ${isDarkMode ? 'border-white/10 bg-black/20' : 'border-white bg-black/5'}`}>
-                          <img src={activeLog.imageSrc} className={`block w-full h-auto min-[660px]:max-w-full min-[660px]:max-h-full`} alt="Detailed log" />
-                          <LogOverlay log={activeLog} />
-                       </div>
+                    <div className="space-y-1">
+                      <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                        Metadata / Instructions
+                      </h4>
+                      <p
+                        className={`text-[10px] font-mono p-3 rounded-xl leading-relaxed border whitespace-pre-wrap ${isDarkMode ? "bg-slate-950 border-white/5 text-slate-400" : "bg-slate-50 border-slate-200/50 text-slate-500"}`}
+                      >
+                        {activeLog.fullPrompt}
+                      </p>
                     </div>
-                    <div className={`min-[660px]:w-[320px] p-6 flex flex-col gap-5 min-[660px]:overflow-y-auto min-[660px]:custom-scrollbar ${isDarkMode ? 'bg-white/5' : 'bg-white/20'}`}>
-                       <div className="space-y-1">
-                          <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Target Selection</h4>
-                          <p className="text-sm font-bold leading-tight">{activeLog.prompt}</p>
-                       </div>
-                       <div className="space-y-1">
-                          <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Metadata / Instructions</h4>
-                          <p className={`text-[10px] font-mono p-3 rounded-xl leading-relaxed border whitespace-pre-wrap ${isDarkMode ? 'bg-slate-950 border-white/5 text-slate-400' : 'bg-slate-50 border-slate-200/50 text-slate-500'}`}>{activeLog.fullPrompt}</p>
-                       </div>
-                       <div className="space-y-3 flex flex-col min-[660px]:flex-1 min-[660px]:min-h-0">
-                          <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Spatial Target Coordinates</h4>
-                          <div className={`p-3 rounded-xl font-mono text-[10px] border overflow-y-auto shadow-inner min-[660px]:flex-1 max-[659px]:h-96 ${isDarkMode ? 'bg-slate-950 border-white/5 text-indigo-400' : 'bg-slate-50/50 border-slate-100 text-indigo-600'}`}>
-                            {activeLog.result === null ? (
-                                <div className="h-full flex flex-col items-center justify-center gap-3 text-indigo-400 animate-pulse">
-                                    <Loader2 className="w-6 h-6 animate-spin" />
-                                    <span className="font-sans font-bold text-[8px] uppercase tracking-widest">Processing...</span>
-                                </div>
-                            ) : (
-                                <pre className="whitespace-pre-wrap break-all leading-relaxed">{JSON.stringify(activeLog.result, null, 2)}</pre>
-                            )}
+                    <div className="space-y-3 flex flex-col min-[660px]:flex-1 min-[660px]:min-h-0">
+                      <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                        Spatial Target Coordinates
+                      </h4>
+                      <div
+                        className={`p-3 rounded-xl font-mono text-[10px] border overflow-y-auto shadow-inner min-[660px]:flex-1 max-[659px]:h-96 ${isDarkMode ? "bg-slate-950 border-white/5 text-indigo-400" : "bg-slate-50/50 border-slate-100 text-indigo-600"}`}
+                      >
+                        {activeLog.result === null ? (
+                          <div className="h-full flex flex-col items-center justify-center gap-3 text-indigo-400 animate-pulse">
+                            <Loader2 className="w-6 h-6 animate-spin" />
+                            <span className="font-sans font-bold text-[8px] uppercase tracking-widest">
+                              Processing...
+                            </span>
                           </div>
-                       </div>
-                       <div className="min-[660px]:hidden h-8 shrink-0" />
+                        ) : (
+                          <pre className="whitespace-pre-wrap break-all leading-relaxed">
+                            {JSON.stringify(activeLog.result, null, 2)}
+                          </pre>
+                        )}
+                      </div>
                     </div>
-                 </div>
+                    <div className="min-[660px]:hidden h-8 shrink-0" />
+                  </div>
+                </div>
               </div>
             </div>
           )}

@@ -60,17 +60,21 @@ export function ClickToPickModal({
   const [hoverCoords, setHoverCoords] = useState<Point2D | null>(null);
 
   // Keyboard navigation
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+  const handleConfirmRef = useRef<(autoPickup?: boolean) => void>(() => {});
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onCancel();
+        onCancelRef.current();
       } else if (e.key === 'Enter') {
-        handleConfirmAction(false);
+        handleConfirmRef.current(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  });
+  }, []);
 
   const getNormCoords = (e: React.MouseEvent<HTMLImageElement | SVGSVGElement>): Point2D | null => {
     if (!imageRef.current) return null;
@@ -181,6 +185,7 @@ export function ClickToPickModal({
 
     onConfirm(items, autoPickup);
   };
+  handleConfirmRef.current = handleConfirmAction;
 
   const clearSelection = () => {
     setPoints([]);

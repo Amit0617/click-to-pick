@@ -99,6 +99,7 @@ export class IkSystem {
     this.dof = this.currentSpec.dof;
     this.qNeutral = [...this.currentSpec.homeJoints];
     this.lastRequestedTarget = null;
+    this.gripperSiteId = null;
 
     if (!this.currentSpec.availableSolvers.includes(this.solverType)) {
       this.solverType = this.currentSpec.defaultSolver;
@@ -138,7 +139,7 @@ export class IkSystem {
     }
   }
 
-  init(mjModel: MujocoModel, _isDouble: boolean, mjData?: MujocoData) {
+  init(mjModel: MujocoModel, mjData?: MujocoData) {
     this.kinematics?.dispose();
     this.kinematics = null;
     this.dlsSolver = null;

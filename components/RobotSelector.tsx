@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Cpu, Sparkles, CheckCircle2 } from "lucide-react";
+import { Cpu, Sparkles } from "lucide-react";
 import { IkSolveStats, IkSolverType } from "../IkSystem";
 import { ROBOT_CONFIGS, RobotSpec } from "../robots";
 
@@ -34,8 +34,6 @@ export function RobotSelector({
 }: RobotSelectorProps) {
   const robot: RobotSpec =
     ROBOT_CONFIGS[currentRobotId] || ROBOT_CONFIGS.franka_panda;
-  const supportsAnalytical = robot.availableSolvers.includes("analytical");
-  const supportsDls = robot.availableSolvers.includes("dls");
 
   const panelStyle = isDarkMode
     ? "bg-slate-900/80 border-white/10 text-slate-100 shadow-slate-900/20"
