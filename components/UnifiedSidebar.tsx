@@ -66,8 +66,6 @@ export function UnifiedSidebar({
   const [enableThinking, setEnableThinking] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
 
-  if (!isOpen) return null;
-
   const isClickToPick = targetMode === 'click-to-pick';
 
   const panelBase = isDarkMode 
@@ -84,7 +82,7 @@ export function UnifiedSidebar({
   const pickedCount = logs.filter(l => l.status === 'picked').length;
 
   return (
-    <div className={`absolute top-4 bottom-4 left-4 right-4 min-[660px]:left-auto min-[660px]:top-10 min-[660px]:right-10 min-[660px]:bottom-10 min-[660px]:w-96 glass-panel rounded-[2.5rem] flex flex-col z-40 overflow-hidden shadow-2xl transition-all border border-white/20 ${panelBase}`}>
+    <div className={`absolute top-4 bottom-4 left-4 right-4 min-[660px]:left-auto min-[660px]:top-10 min-[660px]:right-10 min-[660px]:bottom-10 min-[660px]:w-96 glass-panel rounded-[2.5rem] flex flex-col z-40 overflow-hidden shadow-2xl transition-all border border-white/20 ${panelBase} ${!isOpen ? 'hidden' : ''}`}>
       
       {/* Header with Mode Dropdown */}
       <div className={`p-6 border-b flex justify-between items-center ${headerBorder}`}>

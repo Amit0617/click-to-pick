@@ -16,6 +16,7 @@ export interface RobotSpec {
   menageriePath: string; // Directory in google-deepmind/mujoco_menagerie
   gripperMenageriePath?: string; // Optional gripper repository path
   gripperXmlFile?: string; // e.g. '2f85.xml'
+  gripperName: string;
   attachmentSiteName?: string; // e.g. 'attachment_site'
   sceneFile: string;
   pyrokiRobotId: string;
@@ -46,6 +47,7 @@ export const ROBOT_CONFIGS: Record<string, RobotSpec> = {
     dof: 7,
     jointNames: ['joint1', 'joint2', 'joint3', 'joint4', 'joint5', 'joint6', 'joint7'],
     menageriePath: 'franka_emika_panda',
+    gripperName: 'Panda Gripper',
     sceneFile: 'scene.xml',
     pyrokiRobotId: 'franka_panda',
     defaultSolver: 'pyroki',
@@ -75,6 +77,7 @@ export const ROBOT_CONFIGS: Record<string, RobotSpec> = {
     menageriePath: 'universal_robots_ur5e',
     gripperMenageriePath: 'robotiq_2f85',
     gripperXmlFile: '2f85.xml',
+    gripperName: 'Robotiq 2F-85',
     attachmentSiteName: 'attachment_site',
     sceneFile: 'scene.xml',
     pyrokiRobotId: 'ur5e',

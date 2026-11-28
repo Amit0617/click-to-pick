@@ -41,6 +41,7 @@ This project demonstrates both an **Embodied Reasoning AI loop** (via Google Gem
 ## File Structure & Responsibilities
 
 ### Core Application
+
 - **`index.tsx`**: Application bootstrap and React DOM root mounting.
 - **`App.tsx`**: Main controller component.
   - Initializes `MujocoSim`.
@@ -52,6 +53,7 @@ This project demonstrates both an **Embodied Reasoning AI loop** (via Google Gem
 - **`types.ts`**: TypeScript definitions (`LogEntry`, `DetectedItem`, `DetectType`, etc.).
 
 ### Simulation Engine
+
 - **`MujocoSim.ts`**: Central orchestrator.
   - Initializes the robot and environment model (`init`).
   - Executes physics stepping and render synchronization loop (`startLoop`).
@@ -63,19 +65,19 @@ This project demonstrates both an **Embodied Reasoning AI loop** (via Google Gem
 - **`RobotLoader.ts`**: Downloads and mounts MJCF XML models and textures into MuJoCo's in-memory virtual filesystem.
 
 ### Robotics & Kinematics
+
 - **`IkSystem.ts`**: Coordinates target end-effector poses and joint configurations.
 - **`FrankaAnalyticalIK.ts`**: Analytical geometric inverse kinematics solver for the 7-DOF Franka Panda.
 - **`SequenceAnimator.ts`**: State machine orchestrating pick-and-place trajectory interpolation.
 
 ### Interaction & UI Components
+
 - **`components/UnifiedSidebar.tsx`**: Primary interaction panel with mode dropdown (`Click to Pick`, `Gemini Robotics ER`, `Gemini 2.5 Flash`), format toggles (`Points` vs `Bounding Boxes`), and **Picked Items History**.
 - **`components/ClickToPickModal.tsx`**: Interactive snapshot modal for manual point placement and bounding box drawing with animated SVG reticles.
 - **`components/Toolbar.tsx`**: Floating controls for play/pause, reset, dark mode, and sidebar toggle.
 - **`components/RobotSelector.tsx`**: Robot status display and coordinates.
-- **`DragStateManager.ts`**: Mouse raycasting state manager.
 - **`SelectionManager.ts`**: Double-click object selection and highlighting.
 - **`rendering/GeomBuilder.ts`**: Factory mapping MuJoCo primitives (boxes, cylinders, spheres, capsules, meshes) into Three.js geometries.
 - **`Reflector.ts`**: Mirror floor reflection rendering.
 - **`CapsuleGeometry.ts`**: Custom Three.js geometry for capsule colliders.
-- **`MatMath.ts`**: Matrix and vector math helpers.
 - **`utils/StringUtils.ts`**: C++ null-terminated string decoder for WASM memory.

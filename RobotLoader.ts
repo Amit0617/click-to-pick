@@ -58,13 +58,12 @@ export class RobotLoader {
      * Main entry point. Downloads the main scene XML and recursively finds/downloads all dependencies.
      * If a gripper is specified, downloads its XML and referenced assets at loading time and attaches it.
      */
-    async load(robotId: string, sceneFile = 'scene.xml', onProgress?: (msg: string) => void): Promise<{ isDouble: boolean, isStacking: boolean }> {
+    async load(robotId: string, sceneFile = 'scene.xml', onProgress?: (msg: string) => void): Promise<{ isStacking: boolean }> {
         // 1. Clean up virtual filesystem from previous runs
         try { this.mujoco.FS.unmount('/working'); } catch (e) { /* ignore */ }
         try { this.mujoco.FS.mkdir('/working'); } catch (e) { /* ignore */ }
         try { this.mujoco.FS.mkdir('/working/assets'); } catch (e) { /* ignore */ }
 
-        const isDouble = false;
         const isStacking = true; // Stacking cube scene is the benchmark task environment
         
         const spec = ROBOT_CONFIGS[robotId] || ROBOT_CONFIGS.franka_panda;
@@ -136,7 +135,7 @@ export class RobotLoader {
                 this.mujoco.FS.writeFile(`/working/${fname}`, buffer);
             }
         }
-        return { isDouble, isStacking };
+        return { isStacking };
     }
 
     /**
