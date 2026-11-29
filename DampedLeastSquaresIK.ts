@@ -136,7 +136,9 @@ export class DampedLeastSquaresIK {
         let iterations = 0;
         let state = this.kinematics.evaluate(joints);
         let error = poseError(state.pose, target);
-        let cost = objective(error, o.positionWeight, o.rotationWeight);
+        let cost = task === 'position'
+            ? o.positionWeight * error.slice(0, 3).reduce((sum, x) => sum + x * x, 0)
+            : objective(error, o.positionWeight, o.rotationWeight);
 
         for (; iterations < o.maxIterations; iterations++) {
             const positionError = Math.hypot(error[0], error[1], error[2]);
