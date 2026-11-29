@@ -117,6 +117,19 @@ export class DampedLeastSquaresIK {
     }
 
     solve(target: IKPose, initialJoints: readonly number[]): DampedLeastSquaresResult {
+        return this.solveTask(target, initialJoints, 'pose');
+    }
+
+    /** Position-priority IK: orientation is measured for diagnostics but excluded from the objective. */
+    solvePosition(target: IKPose, initialJoints: readonly number[]): DampedLeastSquaresResult {
+        return this.solveTask(target, initialJoints, 'position');
+    }
+
+    private solveTask(
+        target: IKPose,
+        initialJoints: readonly number[],
+        task: 'position' | 'pose',
+    ): DampedLeastSquaresResult {
         const o = this.options;
         let joints = clampJoints([...initialJoints], o.lowerLimits, o.upperLimits);
         let damping = o.initialDamping;
@@ -128,17 +141,20 @@ export class DampedLeastSquaresIK {
         for (; iterations < o.maxIterations; iterations++) {
             const positionError = Math.hypot(error[0], error[1], error[2]);
             const rotationError = Math.hypot(error[3], error[4], error[5]);
-            if (positionError <= o.positionTolerance && rotationError <= o.rotationTolerance) break;
+            if (positionError <= o.positionTolerance && (task === 'position' || rotationError <= o.rotationTolerance)) break;
 
             const n = joints.length;
+            const taskRows = task === 'position' ? 3 : 6;
             if (!n || state.jacobian.length !== 6 || state.jacobian.some(row => row.length !== n)) break;
 
-            const weights = [o.positionWeight, o.positionWeight, o.positionWeight,
-                o.rotationWeight, o.rotationWeight, o.rotationWeight];
+            const weights = task === 'position'
+                ? [o.positionWeight, o.positionWeight, o.positionWeight]
+                : [o.positionWeight, o.positionWeight, o.positionWeight,
+                    o.rotationWeight, o.rotationWeight, o.rotationWeight];
             const normal = Array.from({ length: n }, () => Array(n).fill(0));
             const rhs = Array(n).fill(0);
 
-            for (let r = 0; r < 6; r++) {
+            for (let r = 0; r < taskRows; r++) {
                 for (let i = 0; i < n; i++) {
                     const ji = state.jacobian[r][i];
                     rhs[i] += weights[r] * ji * error[r];
@@ -164,7 +180,9 @@ export class DampedLeastSquaresIK {
             );
             const candidateState = this.kinematics.evaluate(candidate);
             const candidateError = poseError(candidateState.pose, target);
-            const candidateCost = objective(candidateError, o.positionWeight, o.rotationWeight);
+            const candidateCost = task === 'position'
+                ? o.positionWeight * candidateError.slice(0, 3).reduce((sum, x) => sum + x * x, 0)
+                : objective(candidateError, o.positionWeight, o.rotationWeight);
 
             if (Number.isFinite(candidateCost) && candidateCost < cost) {
                 joints = candidate;
@@ -182,7 +200,7 @@ export class DampedLeastSquaresIK {
         const rotationError = Math.hypot(error[3], error[4], error[5]);
         return {
             joints,
-            converged: positionError <= o.positionTolerance && rotationError <= o.rotationTolerance,
+            converged: positionError <= o.positionTolerance && (task === 'position' || rotationError <= o.rotationTolerance),
             iterations,
             positionError,
             rotationError,
