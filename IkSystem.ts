@@ -163,7 +163,7 @@ export class IkSystem {
       this.dlsSolver = new DampedLeastSquaresIK(this.kinematics, {
         lowerLimits: this.kinematics.lowerLimits,
         upperLimits: this.kinematics.upperLimits,
-        maxIterations: 35,
+        maxIterations: 80,
         positionTolerance: 0.001,
         rotationTolerance: 0.01,
       });
