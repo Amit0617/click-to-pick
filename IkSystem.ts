@@ -517,10 +517,18 @@ export class IkSystem {
     let selectedSeed = "";
     let bestScore = Infinity;
 
-    // UR5e benefits from target-facing-first and accepts its first converged
-    // full-pose solution. Panda is redundant and seed-sensitive: evaluate all
-    // seeds, then retain the converged solution closest to the live posture.
+    // UR5e: target-facing shoulder first; first full-pose success wins.
+    // Panda: preserve continuity whenever the live posture already solves the
+    // target. Only explore redundant configurations when the current posture
+    // fails, then choose the successful fallback closest to current joints.
+    let pandaCurrentAttempted = false;
     for (const seed of seeds) {
+      if (this.currentRobotId === "franka_panda" && seed.label !== "current" &&
+          !pandaCurrentAttempted) {
+        // Defensive: if current was filtered/deduplicated, don't skip fallback.
+        pandaCurrentAttempted = true;
+      }
+
       const result = this.dlsSolver.solve(target, seed.joints);
       attempts.push({
         seed: seed.label,
@@ -529,9 +537,15 @@ export class IkSystem {
         positionError: result.positionError,
         rotationError: result.rotationError,
       });
-      if (!result.converged) continue;
+      if (!result.converged) {
+        if (this.currentRobotId === "franka_panda" && seed.label === "current") {
+          pandaCurrentAttempted = true;
+        }
+        continue;
+      }
 
-      if (this.currentRobotId === "ur5e") {
+      if (this.currentRobotId === "ur5e" ||
+          (this.currentRobotId === "franka_panda" && seed.label === "current")) {
         best = result;
         selectedSeed = seed.label;
         break;
