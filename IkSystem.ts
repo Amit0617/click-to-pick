@@ -472,10 +472,11 @@ export class IkSystem {
 
     let best: ReturnType<DampedLeastSquaresIK["solve"]> | null = null;
     let selectedSeed = "";
+    let bestScore = Infinity;
 
-    // Seed order is deliberate: UR5e tries target-facing shoulder first,
-    // then current posture and warm-starts. Panda tries current posture first.
-    // First converged full-pose solution wins; later seeds are not evaluated.
+    // UR5e benefits from target-facing-first and accepts its first converged
+    // full-pose solution. Panda is redundant and seed-sensitive: evaluate all
+    // seeds, then retain the converged solution closest to the live posture.
     for (const seed of seeds) {
       const result = this.dlsSolver.solve(target, seed.joints);
       attempts.push({
@@ -486,9 +487,19 @@ export class IkSystem {
         rotationError: result.rotationError,
       });
       if (!result.converged) continue;
-      best = result;
-      selectedSeed = seed.label;
-      break;
+
+      if (this.currentRobotId === "ur5e") {
+        best = result;
+        selectedSeed = seed.label;
+        break;
+      }
+
+      const score = squaredDistance(result.joints, currentQ);
+      if (score < bestScore) {
+        best = result;
+        selectedSeed = seed.label;
+        bestScore = score;
+      }
     }
 
     this.lastSolveStats = {
