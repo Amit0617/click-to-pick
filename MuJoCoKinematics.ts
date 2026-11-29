@@ -47,6 +47,9 @@ export class MuJoCoKinematics implements IKKinematics {
         readonly siteId: number,
         joints: MuJoCoJointBinding[],
     ) {
+        if (typeof mujoco.mj_jacSite !== 'function') {
+            throw new Error('MuJoCo WASM binding does not expose mj_jacSite');
+        }
         if (siteId < 0 || siteId >= model.nsite) throw new Error('Invalid MuJoCo TCP site id');
         if (joints.length === 0) throw new Error('IK requires at least one actuated joint');
         this.joints = joints;
