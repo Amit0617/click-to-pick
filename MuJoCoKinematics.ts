@@ -1,9 +1,9 @@
 /**
  * MuJoCo implementation of the IKKinematics contract.
  *
- * Uses an isolated MjData so numerical differentiation never mutates the
- * live simulation state. The first implementation uses central differences;
- * an mj_jacSite implementation can replace it without changing the solver.
+ * Uses an isolated MjData and MuJoCo's native mj_jacSite API. The solver
+ * therefore uses the exact Jacobian of the loaded MJCF model, without finite
+ * differences or a second robot-description model.
  */
 import * as THREE from 'three';
 import { IKKinematics, IKPose } from './DampedLeastSquaresIK';
@@ -52,7 +52,8 @@ export class MuJoCoKinematics implements IKKinematics {
         private readonly liveData: MujocoData,
         readonly siteId: number,
         joints: MuJoCoJointBinding[],
-        private readonly finiteDifferenceStep = 1e-5,
+        // Kept in the constructor signature for backwards compatibility.
+        _finiteDifferenceStep = 1e-5,
     ) {
         if (siteId < 0 || siteId >= model.nsite) throw new Error('Invalid MuJoCo TCP site id');
         if (joints.length === 0) throw new Error('IK requires at least one actuated joint');
@@ -85,28 +86,27 @@ export class MuJoCoKinematics implements IKKinematics {
 
     evaluate(joints: readonly number[]) {
         const pose = this.forward(joints);
-        const n = joints.length;
+        const nv = this.model.nv;
+        const mjJacSite = this.mujoco.mj_jacSite;
+        if (typeof mjJacSite !== 'function') {
+            throw new Error('MuJoCo WASM binding does not expose mj_jacSite');
+        }
+
+        // MuJoCo writes 3 x nv translational and rotational Jacobians.
+        // Keep the full nv columns because the arm joints need not be
+        // contiguous in qvel; select configured columns by dofAddress.
+        const jacp = new Float64Array(3 * nv);
+        const jacr = new Float64Array(3 * nv);
+        mjJacSite(this.model, this.scratch, jacp, jacr, this.siteId);
+
+        const n = this.joints.length;
         const jacobian = Array.from({ length: 6 }, () => Array(n).fill(0));
-
         for (let col = 0; col < n; col++) {
-            const plus = [...joints];
-            const minus = [...joints];
-            plus[col] += this.finiteDifferenceStep;
-            minus[col] -= this.finiteDifferenceStep;
-            const pPose = this.forward(plus);
-            const mPose = this.forward(minus);
-
-            const linear = pPose.position.sub(mPose.position)
-                .multiplyScalar(0.5 / this.finiteDifferenceStep);
-            const angular = rotationDifference(mPose.quaternion, pPose.quaternion)
-                .multiplyScalar(0.5 / this.finiteDifferenceStep);
-
-            jacobian[0][col] = linear.x;
-            jacobian[1][col] = linear.y;
-            jacobian[2][col] = linear.z;
-            jacobian[3][col] = angular.x;
-            jacobian[4][col] = angular.y;
-            jacobian[5][col] = angular.z;
+            const dof = this.joints[col].dofAddress;
+            for (let row = 0; row < 3; row++) {
+                jacobian[row][col] = jacp[row * nv + dof];
+                jacobian[row + 3][col] = jacr[row * nv + dof];
+            }
         }
         return { pose, jacobian };
     }
