@@ -373,33 +373,46 @@ export class IkSystem {
     const seeds: Array<{ label: string; joints: number[] }> = [];
     const seen: number[][] = [];
     const rejectedSeeds: Array<{ label: string; reason: string }> = [];
+    const seedLimitTolerance = 0.01; // rad; absorb tiny simulator limit overshoots
     const add = (label: string, joints: number[]) => {
       if (joints.length !== currentQ.length) {
         rejectedSeeds.push({ label, reason: `joint-count ${joints.length} != ${currentQ.length}` });
         return;
       }
-      for (let i = 0; i < joints.length; i++) {
-        const q = joints[i];
+
+      // Project only tiny numerical/integration overshoots back onto the
+      // legal boundary. Never silently rescue a materially invalid posture.
+      const boundedJoints = [...joints];
+      const clamped: Array<{ joint: number; from: number; to: number }> = [];
+      for (let i = 0; i < boundedJoints.length; i++) {
+        const q = boundedJoints[i];
         const lower = this.kinematics?.lowerLimits[i] ?? -Infinity;
         const upper = this.kinematics?.upperLimits[i] ?? Infinity;
         if (!Number.isFinite(q)) {
           rejectedSeeds.push({ label, reason: `joint[${i}] non-finite: ${q}` });
           return;
         }
-        if (q < lower - 1e-6 || q > upper + 1e-6) {
+        if (q < lower - seedLimitTolerance || q > upper + seedLimitTolerance) {
           rejectedSeeds.push({
             label,
             reason: `joint[${i}]=${q.toFixed(5)} outside [${lower.toFixed(5)}, ${upper.toFixed(5)}]`,
           });
           return;
         }
+        const bounded = Math.max(lower, Math.min(upper, q));
+        if (bounded !== q) clamped.push({ joint: i, from: q, to: bounded });
+        boundedJoints[i] = bounded;
       }
-      if (seen.some((q) => squaredDistance(q, joints) < 1e-8)) {
-        rejectedSeeds.push({ label, reason: "duplicate configuration" });
+
+      if (seen.some((q) => squaredDistance(q, boundedJoints) < 1e-8)) {
+        rejectedSeeds.push({ label, reason: "duplicate configuration after limit projection" });
         return;
       }
-      seen.push([...joints]);
-      seeds.push({ label, joints: [...joints] });
+      seen.push([...boundedJoints]);
+      seeds.push({ label, joints: boundedJoints });
+      if (clamped.length) {
+        console.debug("[DLS IK] Projected seed onto joint limits", { seed: label, clamped });
+      }
     };
 
     if (this.currentRobotId === "ur5e") {
