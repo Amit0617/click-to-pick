@@ -372,14 +372,32 @@ export class IkSystem {
   ): Array<{ label: string; joints: number[] }> {
     const seeds: Array<{ label: string; joints: number[] }> = [];
     const seen: number[][] = [];
+    const rejectedSeeds: Array<{ label: string; reason: string }> = [];
     const add = (label: string, joints: number[]) => {
-      if (
-        joints.length !== currentQ.length ||
-        joints.some((q, i) => !Number.isFinite(q) ||
-          q < (this.kinematics?.lowerLimits[i] ?? -Infinity) - 1e-6 ||
-          q > (this.kinematics?.upperLimits[i] ?? Infinity) + 1e-6) ||
-        seen.some((q) => squaredDistance(q, joints) < 1e-8)
-      ) return;
+      if (joints.length !== currentQ.length) {
+        rejectedSeeds.push({ label, reason: `joint-count ${joints.length} != ${currentQ.length}` });
+        return;
+      }
+      for (let i = 0; i < joints.length; i++) {
+        const q = joints[i];
+        const lower = this.kinematics?.lowerLimits[i] ?? -Infinity;
+        const upper = this.kinematics?.upperLimits[i] ?? Infinity;
+        if (!Number.isFinite(q)) {
+          rejectedSeeds.push({ label, reason: `joint[${i}] non-finite: ${q}` });
+          return;
+        }
+        if (q < lower - 1e-6 || q > upper + 1e-6) {
+          rejectedSeeds.push({
+            label,
+            reason: `joint[${i}]=${q.toFixed(5)} outside [${lower.toFixed(5)}, ${upper.toFixed(5)}]`,
+          });
+          return;
+        }
+      }
+      if (seen.some((q) => squaredDistance(q, joints) < 1e-8)) {
+        rejectedSeeds.push({ label, reason: "duplicate configuration" });
+        return;
+      }
       seen.push([...joints]);
       seeds.push({ label, joints: [...joints] });
     };
@@ -448,6 +466,18 @@ export class IkSystem {
       perturb("shoulder-elbow-negative", [[0, -0.7], [3, -0.55]]);
       perturb("redundant-joint-positive", [[6, 1.0]]);
       perturb("redundant-joint-negative", [[6, -1.0]]);
+    }
+    if (this.currentRobotId === "franka_panda" && seeds.length <= 1) {
+      console.warn("[DLS IK] Panda seed generation collapsed", {
+        acceptedSeeds: seeds.map((seed) => seed.label),
+        rejectedSeeds,
+        currentQ: currentQ.map((q) => Number(q.toFixed(5))),
+        lowerLimits: this.kinematics?.lowerLimits,
+        upperLimits: this.kinematics?.upperLimits,
+        lastSuccessfulTargetDistance: this.lastSuccessfulDls
+          ? Number(this.lastSuccessfulDls.targetPosition.distanceTo(targetPosition).toFixed(5))
+          : null,
+      });
     }
     return seeds;
   }
