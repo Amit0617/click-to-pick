@@ -29,20 +29,14 @@ function quaternionFromSiteMatrix(matrix: ArrayLike<number>, offset: number): TH
     return new THREE.Quaternion().setFromRotationMatrix(transform).normalize();
 }
 
-function rotationDifference(from: THREE.Quaternion, to: THREE.Quaternion): THREE.Vector3 {
-    const q = to.clone().multiply(from.clone().invert()).normalize();
-    if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
-    const sinHalf = Math.hypot(q.x, q.y, q.z);
-    if (sinHalf < 1e-10) return new THREE.Vector3(2 * q.x, 2 * q.y, 2 * q.z);
-    return new THREE.Vector3(q.x, q.y, q.z)
-        .multiplyScalar(2 * Math.atan2(sinHalf, q.w) / sinHalf);
-}
 
 export class MuJoCoKinematics implements IKKinematics {
     readonly joints: MuJoCoJointBinding[];
     readonly lowerLimits: number[];
     readonly upperLimits: number[];
     private readonly scratch: MujocoData;
+    private readonly jacpBuffer: MujocoDoubleBuffer;
+    private readonly jacrBuffer: MujocoDoubleBuffer;
     private referenceQpos: Float64Array;
     private disposed = false;
 
@@ -52,8 +46,6 @@ export class MuJoCoKinematics implements IKKinematics {
         private readonly liveData: MujocoData,
         readonly siteId: number,
         joints: MuJoCoJointBinding[],
-        // Kept in the constructor signature for backwards compatibility.
-        _finiteDifferenceStep = 1e-5,
     ) {
         if (siteId < 0 || siteId >= model.nsite) throw new Error('Invalid MuJoCo TCP site id');
         if (joints.length === 0) throw new Error('IK requires at least one actuated joint');
@@ -61,6 +53,8 @@ export class MuJoCoKinematics implements IKKinematics {
         this.lowerLimits = joints.map(j => j.lowerLimit);
         this.upperLimits = joints.map(j => j.upperLimit);
         this.scratch = new mujoco.MjData(model);
+        this.jacpBuffer = new mujoco.DoubleBuffer(3 * model.nv);
+        this.jacrBuffer = new mujoco.DoubleBuffer(3 * model.nv);
         this.referenceQpos = new Float64Array(liveData.qpos);
     }
 
@@ -95,9 +89,9 @@ export class MuJoCoKinematics implements IKKinematics {
         // MuJoCo writes 3 x nv translational and rotational Jacobians.
         // Keep the full nv columns because the arm joints need not be
         // contiguous in qvel; select configured columns by dofAddress.
-        const jacp = new Float64Array(3 * nv);
-        const jacr = new Float64Array(3 * nv);
-        mjJacSite(this.model, this.scratch, jacp, jacr, this.siteId);
+        mjJacSite(this.model, this.scratch, this.jacpBuffer, this.jacrBuffer, this.siteId);
+        const jacp = this.jacpBuffer.GetView();
+        const jacr = this.jacrBuffer.GetView();
 
         const n = this.joints.length;
         const jacobian = Array.from({ length: 6 }, () => Array(n).fill(0));
@@ -122,6 +116,8 @@ export class MuJoCoKinematics implements IKKinematics {
         if (this.disposed) return;
         this.disposed = true;
         this.scratch.delete();
+        this.jacpBuffer.delete();
+        this.jacrBuffer.delete();
     }
 }
 
