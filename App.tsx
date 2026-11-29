@@ -4,17 +4,21 @@
 */
 
 import { GoogleGenAI } from "@google/genai";
-import { AlertCircle, Loader2, X } from 'lucide-react';
-import loadMujoco from 'mujoco_wasm';
-import { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
-import { v4 as uuidv4 } from 'uuid';
-import { MujocoSim } from './MujocoSim';
-import { ClickToPickModal } from './components/ClickToPickModal';
-import { RobotSelector } from './components/RobotSelector';
-import { Toolbar } from './components/Toolbar';
-import { UnifiedSidebar } from './components/UnifiedSidebar';
-import { DetectedItem, DetectType, LogEntry, MujocoModule } from './types';
+import { AlertCircle, Loader2, X } from "lucide-react";
+import loadMujoco from "mujoco_wasm";
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { v4 as uuidv4 } from "uuid";
+import { MujocoSim } from "./MujocoSim";
+import { ClickToPickModal } from "./components/ClickToPickModal";
+import { RobotSelector } from "./components/RobotSelector";
+import { Toolbar } from "./components/Toolbar";
+import { UnifiedSidebar } from "./components/UnifiedSidebar";
+import { DetectedItem, DetectType, LogEntry, MujocoModule } from "./types";
+
+// Top surface height used by top-down visual targeting for the standard cubes.
+// SequenceAnimator applies its existing 2 cm TCP lowering offset to this target.
+const PICK_TARGET_Z = 0.04;
 
 /**
  * Default prompt parts for different detection types.
@@ -479,6 +483,78 @@ export function App() {
     }
   };
 
+  /**
+   * Ground-truth mode bypasses visual selection and AI inference entirely.
+   * Cube origins come directly from MuJoCo's live world-space body positions.
+   */
+  const handleGroundTruth = () => {
+    if (!simRef.current || erLoading || isPickingUp) return;
+
+    setErLoading(true);
+    simRef.current.renderSys.clearErMarkers();
+    detectedTargets.current = [];
+    setDetectedCount(0);
+    setIsPickingUp(false);
+    setPlaybackSpeed(1);
+
+    const cubes = simRef.current.getGroundTruthCubePositions();
+    const imageSrc = simRef.current.renderSys.getCanvasSnapshot(
+      640,
+      640,
+      "image/png",
+    );
+
+    // Match the visual-target contract: MuJoCo supplies authoritative X/Y,
+    // while Z is the shared cube-top picking plane (not the body's center Z).
+    // The downstream SequenceAnimator still applies its normal 2 cm TCP offset.
+    const targets = cubes.map(({ name, position }, index) => {
+      const targetPosition = new THREE.Vector3(
+        position.x,
+        position.y,
+        PICK_TARGET_Z,
+      );
+      return {
+        name: name || `Cube ${index + 1}`,
+        bodyPosition: position,
+        targetPosition,
+      };
+    });
+    const items = targets.map(({ name, bodyPosition, targetPosition }) => ({
+      label: name,
+      position: [targetPosition.x, targetPosition.y, targetPosition.z],
+      bodyPosition: [bodyPosition.x, bodyPosition.y, bodyPosition.z],
+    }));
+
+    targets.forEach(({ name, targetPosition }, index) => {
+      const markerId = Date.now() + index + Math.random();
+      simRef.current?.renderSys.addErMarker(targetPosition, name, markerId);
+      detectedTargets.current.push({
+        pos: targetPosition,
+        markerId,
+      });
+    });
+
+    setDetectedCount(detectedTargets.current.length);
+    setLogs((prev) => [{
+      id: uuidv4(),
+      timestamp: new Date(),
+      imageSrc,
+      prompt: `Ground Truth (${cubes.length} cubes)`,
+      fullPrompt: `MuJoCo ground-truth cube positions: ${JSON.stringify(items)}`,
+      type: "Ground Truth",
+      mode: "ground-truth",
+      status: "targeted",
+      result: items,
+      requestData: {
+        model: "MuJoCo Ground Truth",
+        coordinateFrame: "world",
+        units: "meters",
+        items,
+      },
+    }, ...prev]);
+    setErLoading(false);
+  };
+
   const handleCancelClickToPick = async () => {
     if (!simRef.current || !clickToPickData) {
       setClickToPickData(null);
@@ -626,6 +702,7 @@ export function App() {
             onSend={handleErSend}
             onPickup={handlePickup}
             onClickToPick={handleClickToPick}
+            onGroundTruth={handleGroundTruth}
             isLoading={erLoading}
             hasDetectedItems={detectedCount > 0}
             logs={logs}
@@ -648,64 +725,112 @@ export function App() {
 
           {/* Expanded View Modal - Overlay everything */}
           {activeLog && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center min-[660px]:p-10 bg-slate-950/20 backdrop-blur-xl animate-in fade-in" onClick={() => setExpandedLogId(null)}>
-              <div className={`glass-panel overflow-hidden flex flex-col shadow-2xl transition-colors fixed top-4 bottom-4 left-4 right-4 rounded-[2.5rem] min-[660px]:relative min-[660px]:inset-auto min-[660px]:w-full min-[660px]:max-w-4xl min-[660px]:max-h-[85vh] ${isDarkMode ? 'bg-slate-900 border-white/10 text-slate-100' : 'bg-white border-white/80 text-slate-800'}`} onClick={e => e.stopPropagation()}>
-                 <div className={`p-6 border-b flex justify-between items-center shrink-0 ${isDarkMode ? 'border-white/5 bg-white/5' : 'border-slate-100 bg-white/40'}`}>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-xl font-bold">
-                          {activeLog.mode === 'click-to-pick' ? 'Direct Visual Pick' : 'Embodied Reasoning (AI)'}
-                        </h3>
-                        {activeLog.status === 'picked' ? (
-                          <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-tight">
-                            Picked
-                          </span>
-                        ) : (
-                          <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 uppercase tracking-tight">
-                            Targeted
-                          </span>
-                        )}
-                      </div>
-                      <p className={`text-xs font-medium ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                        {activeLog.timestamp.toLocaleString()} {activeLog.pickedAt ? `• Picked at ${activeLog.pickedAt.toLocaleTimeString()}` : ''}
+            <div
+              className="fixed inset-0 z-[100] flex items-center justify-center min-[660px]:p-10 bg-slate-950/20 backdrop-blur-xl animate-in fade-in"
+              onClick={() => setExpandedLogId(null)}
+            >
+              <div
+                className={`glass-panel overflow-hidden flex flex-col shadow-2xl transition-colors fixed top-4 bottom-4 left-4 right-4 rounded-[2.5rem] min-[660px]:relative min-[660px]:inset-auto min-[660px]:w-full min-[660px]:max-w-4xl min-[660px]:max-h-[85vh] ${isDarkMode ? "bg-slate-900 border-white/10 text-slate-100" : "bg-white border-white/80 text-slate-800"}`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div
+                  className={`p-6 border-b flex justify-between items-center shrink-0 ${isDarkMode ? "border-white/5 bg-white/5" : "border-slate-100 bg-white/40"}`}
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-xl font-bold">
+                        {activeLog.mode === "click-to-pick"
+                          ? "Direct Visual Pick"
+                          : activeLog.mode === "ground-truth"
+                            ? "Ground Truth (MuJoCo)"
+                            : "Embodied Reasoning (AI)"}
+                      </h3>
+                      {activeLog.status === "picked" ? (
+                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-tight">
+                          Picked
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 uppercase tracking-tight">
+                          Targeted
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      className={`text-xs font-medium ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}
+                    >
+                      {activeLog.timestamp.toLocaleString()}{" "}
+                      {activeLog.pickedAt
+                        ? `• Picked at ${activeLog.pickedAt.toLocaleTimeString()}`
+                        : ""}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setExpandedLogId(null)}
+                    className={`w-10 h-10 flex items-center justify-center rounded-full shadow-sm border transition-colors ${isDarkMode ? "bg-slate-800 border-white/10 text-slate-400 hover:text-slate-200" : "bg-white border-slate-100 text-slate-400 hover:text-slate-600"}`}
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="flex-1 flex max-[659px]:flex-col max-[659px]:overflow-y-auto custom-scrollbar min-[660px]:flex-row min-[660px]:overflow-hidden">
+                  <div
+                    className={`flex items-center justify-center border-b min-[660px]:border-b-0 min-[660px]:border-r min-[660px]:flex-1 min-[660px]:p-6 min-[660px]:overflow-hidden max-[659px]:shrink-0 max-[659px]:p-6 ${isDarkMode ? "bg-slate-950/50 border-white/5" : "bg-slate-50/30 border-slate-100"}`}
+                  >
+                    <div
+                      className={`relative rounded-2xl overflow-hidden shadow-lg border-2 flex items-center justify-center min-[660px]:w-auto min-[660px]:h-auto min-[660px]:max-w-full min-[660px]:max-h-full max-[659px]:w-full max-[659px]:h-auto ${isDarkMode ? "border-white/10 bg-black/20" : "border-white bg-black/5"}`}
+                    >
+                      <img
+                        src={activeLog.imageSrc}
+                        className={`block w-full h-auto min-[660px]:max-w-full min-[660px]:max-h-full`}
+                        alt="Detailed log"
+                      />
+                      <LogOverlay log={activeLog} />
+                    </div>
+                  </div>
+                  <div
+                    className={`min-[660px]:w-[320px] p-6 flex flex-col gap-5 min-[660px]:overflow-y-auto min-[660px]:custom-scrollbar ${isDarkMode ? "bg-white/5" : "bg-white/20"}`}
+                  >
+                    <div className="space-y-1">
+                      <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                        Target Selection
+                      </h4>
+                      <p className="text-sm font-bold leading-tight">
+                        {activeLog.prompt}
                       </p>
                     </div>
-                    <button onClick={() => setExpandedLogId(null)} className={`w-10 h-10 flex items-center justify-center rounded-full shadow-sm border transition-colors ${isDarkMode ? 'bg-slate-800 border-white/10 text-slate-400 hover:text-slate-200' : 'bg-white border-slate-100 text-slate-400 hover:text-slate-600'}`}>
-                      <X className="w-5 h-5" />
-                    </button>
-                 </div>
-                 <div className="flex-1 flex max-[659px]:flex-col max-[659px]:overflow-y-auto custom-scrollbar min-[660px]:flex-row min-[660px]:overflow-hidden">
-                    <div className={`flex items-center justify-center border-b min-[660px]:border-b-0 min-[660px]:border-r min-[660px]:flex-1 min-[660px]:p-6 min-[660px]:overflow-hidden max-[659px]:shrink-0 max-[659px]:p-6 ${isDarkMode ? 'bg-slate-950/50 border-white/5' : 'bg-slate-50/30 border-slate-100'}`}>
-                       <div className={`relative rounded-2xl overflow-hidden shadow-lg border-2 flex items-center justify-center min-[660px]:w-auto min-[660px]:h-auto min-[660px]:max-w-full min-[660px]:max-h-full max-[659px]:w-full max-[659px]:h-auto ${isDarkMode ? 'border-white/10 bg-black/20' : 'border-white bg-black/5'}`}>
-                          <img src={activeLog.imageSrc} className={`block w-full h-auto min-[660px]:max-w-full min-[660px]:max-h-full`} alt="Detailed log" />
-                          <LogOverlay log={activeLog} />
-                       </div>
+                    <div className="space-y-1">
+                      <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                        Metadata / Instructions
+                      </h4>
+                      <p
+                        className={`text-[10px] font-mono p-3 rounded-xl leading-relaxed border whitespace-pre-wrap ${isDarkMode ? "bg-slate-950 border-white/5 text-slate-400" : "bg-slate-50 border-slate-200/50 text-slate-500"}`}
+                      >
+                        {activeLog.fullPrompt}
+                      </p>
                     </div>
-                    <div className={`min-[660px]:w-[320px] p-6 flex flex-col gap-5 min-[660px]:overflow-y-auto min-[660px]:custom-scrollbar ${isDarkMode ? 'bg-white/5' : 'bg-white/20'}`}>
-                       <div className="space-y-1">
-                          <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Target Selection</h4>
-                          <p className="text-sm font-bold leading-tight">{activeLog.prompt}</p>
-                       </div>
-                       <div className="space-y-1">
-                          <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Metadata / Instructions</h4>
-                          <p className={`text-[10px] font-mono p-3 rounded-xl leading-relaxed border whitespace-pre-wrap ${isDarkMode ? 'bg-slate-950 border-white/5 text-slate-400' : 'bg-slate-50 border-slate-200/50 text-slate-500'}`}>{activeLog.fullPrompt}</p>
-                       </div>
-                       <div className="space-y-3 flex flex-col min-[660px]:flex-1 min-[660px]:min-h-0">
-                          <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Spatial Target Coordinates</h4>
-                          <div className={`p-3 rounded-xl font-mono text-[10px] border overflow-y-auto shadow-inner min-[660px]:flex-1 max-[659px]:h-96 ${isDarkMode ? 'bg-slate-950 border-white/5 text-indigo-400' : 'bg-slate-50/50 border-slate-100 text-indigo-600'}`}>
-                            {activeLog.result === null ? (
-                                <div className="h-full flex flex-col items-center justify-center gap-3 text-indigo-400 animate-pulse">
-                                    <Loader2 className="w-6 h-6 animate-spin" />
-                                    <span className="font-sans font-bold text-[8px] uppercase tracking-widest">Processing...</span>
-                                </div>
-                            ) : (
-                                <pre className="whitespace-pre-wrap break-all leading-relaxed">{JSON.stringify(activeLog.result, null, 2)}</pre>
-                            )}
+                    <div className="space-y-3 flex flex-col min-[660px]:flex-1 min-[660px]:min-h-0">
+                      <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                        Spatial Target Coordinates
+                      </h4>
+                      <div
+                        className={`p-3 rounded-xl font-mono text-[10px] border overflow-y-auto shadow-inner min-[660px]:flex-1 max-[659px]:h-96 ${isDarkMode ? "bg-slate-950 border-white/5 text-indigo-400" : "bg-slate-50/50 border-slate-100 text-indigo-600"}`}
+                      >
+                        {activeLog.result === null ? (
+                          <div className="h-full flex flex-col items-center justify-center gap-3 text-indigo-400 animate-pulse">
+                            <Loader2 className="w-6 h-6 animate-spin" />
+                            <span className="font-sans font-bold text-[8px] uppercase tracking-widest">
+                              Processing...
+                            </span>
                           </div>
-                       </div>
-                       <div className="min-[660px]:hidden h-8 shrink-0" />
+                        ) : (
+                          <pre className="whitespace-pre-wrap break-all leading-relaxed">
+                            {JSON.stringify(activeLog.result, null, 2)}
+                          </pre>
+                        )}
+                      </div>
                     </div>
-                 </div>
+                    <div className="min-[660px]:hidden h-8 shrink-0" />
+                  </div>
+                </div>
               </div>
             </div>
           )}

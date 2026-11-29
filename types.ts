@@ -19,7 +19,7 @@ export interface LogEntry {
   prompt: string;
   fullPrompt: string;
   type: string; // '2D bounding boxes' | 'Points'
-  mode?: 'click-to-pick' | 'gemini';
+  mode?: 'click-to-pick' | 'gemini' | 'ground-truth';
   status?: 'targeted' | 'picked' | 'failed';
   pickedAt?: Date;
   result: unknown; 
