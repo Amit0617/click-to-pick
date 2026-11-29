@@ -45,6 +45,7 @@ export interface MujocoModel {
   nsite: number;
   nu: number;
   njnt: number;
+  nv: number;
   name_siteadr: Int32Array;
   name_actuatoradr: Int32Array;
   name_bodyadr: Int32Array;
@@ -102,6 +103,7 @@ export interface MujocoModule {
   MjData: new (model: MujocoModel) => MujocoData;
   MjvOption: new () => { delete: () => void; [key: string]: unknown };
   mj_forward: (m: MujocoModel, d: MujocoData) => void;
+  mj_jacSite?: (m: MujocoModel, d: MujocoData, jacp: Float64Array, jacr: Float64Array, siteId: number) => void;
   mj_step: (m: MujocoModel, d: MujocoData) => void;
   mj_resetData: (m: MujocoModel, d: MujocoData) => void;
   mjtGeom: Record<string, number | {value: number}>;
