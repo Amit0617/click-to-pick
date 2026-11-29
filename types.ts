@@ -98,12 +98,19 @@ export interface MujocoData {
 /**
  * Minimal interface for the MuJoCo WASM Module.
  */
+export interface MujocoDoubleBuffer {
+  GetView: () => Float64Array;
+  delete: () => void;
+}
+
+/** Minimal interface for the MuJoCo WASM Module. */
 export interface MujocoModule {
+  DoubleBuffer: new (size: number) => MujocoDoubleBuffer;
   MjModel: { loadFromXML: (path: string) => MujocoModel; [key: string]: unknown };
   MjData: new (model: MujocoModel) => MujocoData;
   MjvOption: new () => { delete: () => void; [key: string]: unknown };
   mj_forward: (m: MujocoModel, d: MujocoData) => void;
-  mj_jacSite?: (m: MujocoModel, d: MujocoData, jacp: Float64Array, jacr: Float64Array, siteId: number) => void;
+  mj_jacSite?: (m: MujocoModel, d: MujocoData, jacp: MujocoDoubleBuffer, jacr: MujocoDoubleBuffer, siteId: number) => void;
   mj_step: (m: MujocoModel, d: MujocoData) => void;
   mj_resetData: (m: MujocoModel, d: MujocoData) => void;
   mjtGeom: Record<string, number | {value: number}>;
