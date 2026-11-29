@@ -58,7 +58,7 @@ export class IkSystem {
   private qNeutral!: number[];
   private kinematics: MuJoCoKinematics | null = null;
   private dlsSolver: DampedLeastSquaresIK | null = null;
-  private lastSuccessfulDlsJoints: number[] | null = null;
+  private lastSuccessfulDls: { joints: number[]; targetPosition: THREE.Vector3 } | null = null;
 
   // Joint 7 parameters for redundancy resolution in Franka analytical solver
   private readonly q7Min = -2.8973;
@@ -95,7 +95,7 @@ export class IkSystem {
     this.kinematics?.dispose();
     this.kinematics = null;
     this.dlsSolver = null;
-    this.lastSuccessfulDlsJoints = null;
+    this.lastSuccessfulDls = null;
     this.currentRobotId = robotId;
     this.currentSpec = ROBOT_CONFIGS[robotId] || ROBOT_CONFIGS.franka_panda;
     this.dof = this.currentSpec.dof;
@@ -145,7 +145,7 @@ export class IkSystem {
     this.kinematics?.dispose();
     this.kinematics = null;
     this.dlsSolver = null;
-    this.lastSuccessfulDlsJoints = null;
+    this.lastSuccessfulDls = null;
     if (!mjData || this.gripperSiteId === null) return;
     try {
       const joints = resolveMuJoCoJoints(
@@ -360,11 +360,14 @@ export class IkSystem {
   }
 
   /**
-   * Build deterministic alternate configurations for escaping a poor local
-   * basin. Perturb the shoulder and elbow first; wrist perturbations tend to
-   * change TCP orientation without materially improving reachability.
+   * Generate robot-specific position-IK seeds.
+   *
+   * UR5e: aim the shoulder toward the target azimuth, then explore elbow/wrist
+   * branches. Panda: perturb its redundant shoulder/elbow joints.
+   * A previous solution is only reused for a spatially nearby target.
    */
   private createDlsFallbackSeeds(
+    targetPosition: THREE.Vector3,
     currentQ: number[],
   ): Array<{ label: string; joints: number[] }> {
     const seeds: Array<{ label: string; joints: number[] }> = [];
@@ -372,44 +375,73 @@ export class IkSystem {
     const add = (label: string, joints: number[]) => {
       if (
         joints.length !== currentQ.length ||
+        joints.some((q, i) => !Number.isFinite(q) ||
+          q < (this.kinematics?.lowerLimits[i] ?? -Infinity) - 1e-6 ||
+          q > (this.kinematics?.upperLimits[i] ?? Infinity) + 1e-6) ||
         seen.some((q) => squaredDistance(q, joints) < 1e-8)
-      ) {
-        return;
-      }
+      ) return;
       seen.push([...joints]);
       seeds.push({ label, joints: [...joints] });
     };
 
-    if (this.lastSuccessfulDlsJoints) {
-      add("last-successful", this.lastSuccessfulDlsJoints);
+    // Warm-start only when the new target is close to the cached target.
+    if (
+      this.lastSuccessfulDls &&
+      this.lastSuccessfulDls.targetPosition.distanceTo(targetPosition) < 0.2
+    ) {
+      add("nearby-last-successful", this.lastSuccessfulDls.joints);
     }
-    add("home", this.currentSpec.homeJoints.slice(0, this.dof));
 
-    const elbowIndex = this.currentRobotId === "franka_panda" ? 3 : 2;
-    const perturb = (label: string, changes: Array<[number, number]>) => {
-      const seed = [...currentQ];
-      for (const [index, delta] of changes) {
-        if (index < seed.length) seed[index] += delta;
+    if (this.currentRobotId === "ur5e") {
+      // Menagerie UR5e base is world-aligned. Joint 0 is the shoulder-pan
+      // azimuth; try equivalent angles that respect its actual joint limits.
+      const azimuth = Math.atan2(targetPosition.y, targetPosition.x);
+      const lower = this.kinematics?.lowerLimits[0] ?? -2 * Math.PI;
+      const upper = this.kinematics?.upperLimits[0] ?? 2 * Math.PI;
+      const equivalents = [azimuth, azimuth + 2 * Math.PI, azimuth - 2 * Math.PI]
+        .filter((q) => q >= lower && q <= upper)
+        .sort((a, b) => Math.abs(a - currentQ[0]) - Math.abs(b - currentQ[0]));
+      for (const [index, shoulder] of equivalents.entries()) {
+        const seed = [...currentQ];
+        seed[0] = shoulder;
+        add(index === 0 ? "target-azimuth" : `target-azimuth-${index + 1}`, seed);
       }
-      add(label, seed);
-    };
 
-    perturb("shoulder-positive", [[0, 0.9]]);
-    perturb("shoulder-negative", [[0, -0.9]]);
-    perturb("elbow-positive", [[elbowIndex, 0.7]]);
-    perturb("elbow-negative", [[elbowIndex, -0.7]]);
-    perturb("shoulder-elbow-positive", [
-      [0, 0.7],
-      [elbowIndex, 0.55],
-    ]);
-    perturb("shoulder-elbow-negative", [
-      [0, -0.7],
-      [elbowIndex, -0.55],
-    ]);
+      // Explore the two common elbow branches and alternate wrist posture.
+      for (const delta of [1.0, -1.0, 1.8, -1.8]) {
+        const seed = [...currentQ];
+        seed[2] += delta;
+        add(`elbow-branch-${delta > 0 ? "positive" : "negative"}-${Math.abs(delta)}`, seed);
+      }
+      for (const delta of [1.2, -1.2]) {
+        const seed = [...currentQ];
+        seed[3] += delta;
+        add(`wrist-1-${delta > 0 ? "positive" : "negative"}`, seed);
+      }
+    } else {
+      add("home", this.currentSpec.homeJoints.slice(0, this.dof));
+      const perturb = (label: string, changes: Array<[number, number]>) => {
+        const seed = [...currentQ];
+        for (const [index, delta] of changes) {
+          if (index < seed.length) seed[index] += delta;
+        }
+        add(label, seed);
+      };
+      // Panda's extra DOF makes posture perturbations useful without
+      // requiring a particular shoulder azimuth branch.
+      for (const delta of [0.8, -0.8, 1.5, -1.5]) {
+        perturb(`shoulder-${delta > 0 ? "positive" : "negative"}-${Math.abs(delta)}`, [[0, delta]]);
+        perturb(`elbow-${delta > 0 ? "positive" : "negative"}-${Math.abs(delta)}`, [[3, delta]]);
+      }
+      perturb("shoulder-elbow-positive", [[0, 0.7], [3, 0.55]]);
+      perturb("shoulder-elbow-negative", [[0, -0.7], [3, -0.55]]);
+      perturb("redundant-joint-positive", [[6, 1.0]]);
+      perturb("redundant-joint-negative", [[6, -1.0]]);
+    }
     return seeds;
   }
 
-  /** Solves locally first, then retries from deterministic alternate seeds. */
+  /** Position-first IK with robot-specific deterministic seed strategies. */
   solveDls(
     pos: THREE.Vector3,
     quat: THREE.Quaternion,
@@ -418,26 +450,26 @@ export class IkSystem {
     if (!this.dlsSolver || !this.kinematics) return null;
     const start = performance.now();
     const target = { position: pos.clone(), quaternion: quat.clone().normalize() };
-    const primary = this.dlsSolver.solve(target, currentQ);
-    const attempts = [
-      {
-        seed: "current",
-        converged: primary.converged,
-        iterations: primary.iterations,
-        positionError: primary.positionError,
-        rotationError: primary.rotationError,
-      },
-    ];
+    const primary = this.dlsSolver.solvePosition(target, currentQ);
+    const attempts = [{
+      seed: "current",
+      converged: primary.converged,
+      iterations: primary.iterations,
+      positionError: primary.positionError,
+      rotationError: primary.rotationError,
+    }];
 
     let best = primary.converged ? primary : null;
     let selectedSeed = best ? "current" : "";
     let bestScore = best
-      ? best.cost + 0.02 * squaredDistance(best.joints, currentQ)
+      ? squaredDistance(best.joints, currentQ)
       : Infinity;
 
+    // Current configuration remains the cheap first attempt. Explore
+    // alternate branches only when it cannot reach the requested position.
     if (!best) {
-      for (const seed of this.createDlsFallbackSeeds(currentQ)) {
-        const result = this.dlsSolver.solve(target, seed.joints);
+      for (const seed of this.createDlsFallbackSeeds(pos, currentQ)) {
+        const result = this.dlsSolver.solvePosition(target, seed.joints);
         attempts.push({
           seed: seed.label,
           converged: result.converged,
@@ -445,16 +477,14 @@ export class IkSystem {
           positionError: result.positionError,
           rotationError: result.rotationError,
         });
-
         if (!result.converged) continue;
-        const score = result.cost + 0.02 * squaredDistance(result.joints, currentQ);
+
+        // Position has already passed the strict tolerance. Prefer continuity.
+        const score = squaredDistance(result.joints, currentQ);
         if (score < bestScore) {
           best = result;
           selectedSeed = seed.label;
           bestScore = score;
-        }
-        if (score < 1e-8 && squaredDistance(result.joints, currentQ) < 0.04) {
-          break;
         }
       }
     }
@@ -465,17 +495,23 @@ export class IkSystem {
       robotId: this.currentRobotId,
     };
     this.onSolveCallback?.(this.lastSolveStats);
+
     if (!best) {
-      console.debug("[DLS IK] All seed attempts failed", {
+      console.debug("[DLS IK] Position target not reached", {
+        robot: this.currentRobotId,
         target: [pos.x, pos.y, pos.z],
         attempts,
       });
       return null;
     }
 
-    this.lastSuccessfulDlsJoints = [...best.joints];
+    this.lastSuccessfulDls = {
+      joints: [...best.joints],
+      targetPosition: pos.clone(),
+    };
     if (attempts.length > 1) {
-      console.info("[DLS IK] Recovered with alternate seed", {
+      console.info("[DLS IK] Position reached using robot-specific seed", {
+        robot: this.currentRobotId,
         selected: selectedSeed,
         attempts,
       });
