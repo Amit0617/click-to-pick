@@ -19,6 +19,10 @@ import { UnifiedSidebar } from "./components/UnifiedSidebar";
 import { ROBOT_CONFIGS, DEFAULT_ROBOT_ID, RobotSpec } from "./robots";
 import { DetectedItem, DetectType, LogEntry, MujocoModule } from "./types";
 
+// Top surface height used by top-down visual targeting for the standard cubes.
+// SequenceAnimator applies its existing 2 cm TCP lowering offset to this target.
+const PICK_TARGET_Z = 0.04;
+
 /**
  * Default prompt parts for different detection types.
  */
@@ -702,6 +706,78 @@ export function App() {
     }
   };
 
+  /**
+   * Ground-truth mode bypasses visual selection and AI inference entirely.
+   * Cube origins come directly from MuJoCo's live world-space body positions.
+   */
+  const handleGroundTruth = () => {
+    if (!simRef.current || erLoading || isPickingUp) return;
+
+    setErLoading(true);
+    simRef.current.renderSys.clearErMarkers();
+    detectedTargets.current = [];
+    setDetectedCount(0);
+    setIsPickingUp(false);
+    setPlaybackSpeed(1);
+
+    const cubes = simRef.current.getGroundTruthCubePositions();
+    const imageSrc = simRef.current.renderSys.getCanvasSnapshot(
+      640,
+      640,
+      "image/png",
+    );
+
+    // Match the visual-target contract: MuJoCo supplies authoritative X/Y,
+    // while Z is the shared cube-top picking plane (not the body's center Z).
+    // The downstream SequenceAnimator still applies its normal 2 cm TCP offset.
+    const targets = cubes.map(({ name, position }, index) => {
+      const targetPosition = new THREE.Vector3(
+        position.x,
+        position.y,
+        PICK_TARGET_Z,
+      );
+      return {
+        name: name || `Cube ${index + 1}`,
+        bodyPosition: position,
+        targetPosition,
+      };
+    });
+    const items = targets.map(({ name, bodyPosition, targetPosition }) => ({
+      label: name,
+      position: [targetPosition.x, targetPosition.y, targetPosition.z],
+      bodyPosition: [bodyPosition.x, bodyPosition.y, bodyPosition.z],
+    }));
+
+    targets.forEach(({ name, targetPosition }, index) => {
+      const markerId = Date.now() + index + Math.random();
+      simRef.current?.renderSys.addErMarker(targetPosition, name, markerId);
+      detectedTargets.current.push({
+        pos: targetPosition,
+        markerId,
+      });
+    });
+
+    setDetectedCount(detectedTargets.current.length);
+    setLogs((prev) => [{
+      id: uuidv4(),
+      timestamp: new Date(),
+      imageSrc,
+      prompt: `Ground Truth (${cubes.length} cubes)`,
+      fullPrompt: `MuJoCo ground-truth cube positions: ${JSON.stringify(items)}`,
+      type: "Ground Truth",
+      mode: "ground-truth",
+      status: "targeted",
+      result: items,
+      requestData: {
+        model: "MuJoCo Ground Truth",
+        coordinateFrame: "world",
+        units: "meters",
+        items,
+      },
+    }, ...prev]);
+    setErLoading(false);
+  };
+
   const handleCancelClickToPick = async () => {
     if (!simRef.current || !clickToPickData) {
       setClickToPickData(null);
@@ -922,6 +998,7 @@ export function App() {
             onSend={handleErSend}
             onPickup={handlePickup}
             onClickToPick={handleClickToPick}
+            onGroundTruth={handleGroundTruth}
             isLoading={erLoading}
             hasDetectedItems={detectedCount > 0}
             logs={logs}
@@ -960,7 +1037,9 @@ export function App() {
                       <h3 className="text-xl font-bold">
                         {activeLog.mode === "click-to-pick"
                           ? "Direct Visual Pick"
-                          : "Embodied Reasoning (AI)"}
+                          : activeLog.mode === "ground-truth"
+                            ? "Ground Truth (MuJoCo)"
+                            : "Embodied Reasoning (AI)"}
                       </h3>
                       {activeLog.status === "picked" ? (
                         <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-tight">

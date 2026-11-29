@@ -30,6 +30,7 @@ interface UnifiedSidebarProps {
   onSend: (prompt: string, type: DetectType, temperature: number, enableThinking: boolean, modelId: string) => void;
   onPickup: () => void;
   onClickToPick?: (selectedType?: DetectType) => void;
+  onGroundTruth?: () => void;
   isLoading: boolean;
   hasDetectedItems: boolean;
   logs: LogEntry[];
@@ -50,6 +51,7 @@ export function UnifiedSidebar({
   onSend, 
   onPickup, 
   onClickToPick,
+  onGroundTruth,
   isLoading, 
   hasDetectedItems, 
   logs, 
@@ -67,6 +69,8 @@ export function UnifiedSidebar({
   const [showSettings, setShowSettings] = useState(false);
 
   const isClickToPick = targetMode === 'click-to-pick';
+  const isGroundTruth = targetMode === 'ground-truth';
+  const isAiMode = !isClickToPick && !isGroundTruth;
 
   const panelBase = isDarkMode 
     ? "bg-slate-900/80 border-white/10 text-slate-100 shadow-slate-950/40" 
@@ -94,6 +98,10 @@ export function UnifiedSidebar({
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
                   Visual Pick
                 </span>
+              ) : isGroundTruth ? (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                  Simulator Data
+                </span>
               ) : (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center gap-1">
                   <Sparkles className="w-2.5 h-2.5" /> AI Model
@@ -109,6 +117,7 @@ export function UnifiedSidebar({
                 className={`appearance-none w-full rounded-xl border px-3 py-2.5 pr-8 text-xs font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer ${inputBg} ${isDarkMode ? 'border-white/10' : 'border-slate-200/80'}`}
               >
                 <option value="click-to-pick">Click to Pick (Manual Visual)</option>
+                <option value="ground-truth">Ground Truth (MuJoCo)</option>
                 <option value="gemini-robotics-er-2-preview"> Gemini Robotics ER (AI Model)</option>
                 <option value="gemini-flash-latest">Gemini 2.5 Flash (AI Model)</option>
               </select>
@@ -130,7 +139,7 @@ export function UnifiedSidebar({
       <div className="flex-1 overflow-y-auto custom-scrollbar px-6 pt-3 pb-6 space-y-4">
         
         {/* Detection Type Selector: Boxes vs Points (available in both Click to Pick and Gemini) */}
-        <section className="space-y-1.5">
+        {!isGroundTruth && <section className="space-y-1.5">
           <div className="flex justify-between items-center px-1">
             <span className={`text-[10px] font-bold uppercase tracking-wider ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
               Target Format
@@ -167,7 +176,7 @@ export function UnifiedSidebar({
               );
             })}
           </div>
-        </section>
+        </section>}
 
         {/* Dynamic Panel Content depending on Mode */}
         {isClickToPick ? (
@@ -239,6 +248,38 @@ export function UnifiedSidebar({
                     <span>Pick Up Target(s)</span>
                   </>
                 )}
+              </button>
+            )}
+          </section>
+        ) : isGroundTruth ? (
+          <section className="space-y-3">
+            <div className={`p-3.5 rounded-2xl border ${isDarkMode ? 'bg-emerald-950/20 border-emerald-500/20' : 'bg-emerald-50/60 border-emerald-100'}`}>
+              <div className="flex items-start gap-2.5">
+                <Crosshair className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                <div className="text-xs space-y-1">
+                  <p className={`font-semibold ${isDarkMode ? 'text-emerald-200' : 'text-emerald-900'}`}>Ground-truth cube coordinates</p>
+                  <p className={`text-[11px] leading-relaxed ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>
+                    Uses each cube's MuJoCo world-space X/Y with the same fixed picking height as visual targeting. No image projection, manual selection, or AI inference.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={onGroundTruth}
+              disabled={isLoading || isPickingUp}
+              className={`w-full py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg active:scale-[0.98] ${isLoading || isPickingUp ? 'bg-slate-200 text-slate-400 cursor-not-allowed dark:bg-slate-800 dark:text-slate-600' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20'}`}
+            >
+              {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crosshair className="w-4 h-4" />}
+              <span>{isLoading ? 'Reading Coordinates...' : 'Load Ground Truth'}</span>
+            </button>
+            {(hasDetectedItems || isPickingUp) && (
+              <button
+                onClick={() => { onPickup(); if (window.innerWidth < 660) onClose(); }}
+                disabled={isLoading}
+                className={`w-full py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-xl active:scale-[0.98] ${isPickingUp ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-900 text-white hover:bg-black dark:bg-slate-100 dark:text-slate-900'}`}
+              >
+                {isPickingUp ? <FastForward className="w-4 h-4" /> : <Grab className="w-4 h-4" />}
+                <span>{isPickingUp ? `Fast Forward (${playbackSpeed}x)` : 'Pick Up Targets'}</span>
               </button>
             )}
           </section>
@@ -460,11 +501,13 @@ export function UnifiedSidebar({
                             {Array.isArray(itemResult) ? `${itemResult.length} item${itemResult.length > 1 ? 's' : ''}` : '0 items'}
                           </span>
                           <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded uppercase tracking-tighter ${
-                            log.mode === 'click-to-pick' 
+                            log.mode === 'click-to-pick'
                               ? (isDarkMode ? 'bg-indigo-500/10 text-indigo-400' : 'bg-indigo-50 text-indigo-600')
-                              : (isDarkMode ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-500')
+                              : log.mode === 'ground-truth'
+                                ? (isDarkMode ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600')
+                                : (isDarkMode ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-500')
                           }`}>
-                            {log.mode === 'click-to-pick' ? 'Direct Pick' : 'Gemini'}
+                            {log.mode === 'click-to-pick' ? 'Direct Pick' : log.mode === 'ground-truth' ? 'Ground Truth' : 'Gemini'}
                           </span>
                         </div>
                       )}

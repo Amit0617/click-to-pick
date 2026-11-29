@@ -356,6 +356,31 @@ export class MujocoSim {
     }
   }
 
+  /**
+   * Read cube body origins directly from the live MuJoCo state.
+   * These are simulator ground-truth world coordinates, not image projections.
+   */
+  getGroundTruthCubePositions(): Array<{ name: string; position: THREE.Vector3 }> {
+    if (!this.mjModel || !this.mjData) return [];
+
+    const cubes: Array<{ name: string; position: THREE.Vector3 }> = [];
+    for (let bodyId = 0; bodyId < this.mjModel.nbody; bodyId++) {
+      const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
+      if (!name.startsWith("cube")) continue;
+
+      const offset = bodyId * 3;
+      cubes.push({
+        name,
+        position: new THREE.Vector3(
+          this.mjData.xpos[offset],
+          this.mjData.xpos[offset + 1],
+          this.mjData.xpos[offset + 2],
+        ),
+      });
+    }
+    return cubes;
+  }
+
   pickupItems(
     positions: THREE.Vector3[],
     markerIds: number[],
