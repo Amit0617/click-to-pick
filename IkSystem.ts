@@ -360,7 +360,7 @@ export class IkSystem {
   }
 
   /**
-   * Generate robot-specific position-IK seeds.
+   * Generate robot-specific full-pose IK seeds.
    *
    * UR5e: aim the shoulder toward the target azimuth, then explore elbow/wrist
    * branches. Panda: perturb its redundant shoulder/elbow joints.
@@ -384,14 +384,6 @@ export class IkSystem {
       seeds.push({ label, joints: [...joints] });
     };
 
-    // Warm-start only when the new target is close to the cached target.
-    if (
-      this.lastSuccessfulDls &&
-      this.lastSuccessfulDls.targetPosition.distanceTo(targetPosition) < 0.2
-    ) {
-      add("nearby-last-successful", this.lastSuccessfulDls.joints);
-    }
-
     if (this.currentRobotId === "ur5e") {
       // Menagerie UR5e base is world-aligned. Joint 0 is the shoulder-pan
       // azimuth; try equivalent angles that respect its actual joint limits.
@@ -404,7 +396,18 @@ export class IkSystem {
       for (const [index, shoulder] of equivalents.entries()) {
         const seed = [...currentQ];
         seed[0] = shoulder;
-        add(index === 0 ? "target-azimuth" : `target-azimuth-${index + 1}`, seed);
+        add(index === 0 ? "target-facing-shoulder" : `target-facing-shoulder-${index + 1}`, seed);
+      }
+
+      // Try continuity only after attempting the target-facing shoulder seed.
+      add("current", currentQ);
+
+      // A nearby successful configuration is a useful third basin to try.
+      if (
+        this.lastSuccessfulDls &&
+        this.lastSuccessfulDls.targetPosition.distanceTo(targetPosition) < 0.2
+      ) {
+        add("nearby-last-successful", this.lastSuccessfulDls.joints);
       }
 
       // Explore the two common elbow branches and alternate wrist posture.
@@ -419,6 +422,14 @@ export class IkSystem {
         add(`wrist-1-${delta > 0 ? "positive" : "negative"}`, seed);
       }
     } else {
+      // Panda retains current-configuration-first behavior.
+      add("current", currentQ);
+      if (
+        this.lastSuccessfulDls &&
+        this.lastSuccessfulDls.targetPosition.distanceTo(targetPosition) < 0.2
+      ) {
+        add("nearby-last-successful", this.lastSuccessfulDls.joints);
+      }
       add("home", this.currentSpec.homeJoints.slice(0, this.dof));
       const perturb = (label: string, changes: Array<[number, number]>) => {
         const seed = [...currentQ];
@@ -441,7 +452,7 @@ export class IkSystem {
     return seeds;
   }
 
-  /** Position-first IK with robot-specific deterministic seed strategies. */
+  /** Full-pose IK with robot-specific deterministic seed strategies. */
   solveDls(
     pos: THREE.Vector3,
     quat: THREE.Quaternion,
@@ -450,43 +461,34 @@ export class IkSystem {
     if (!this.dlsSolver || !this.kinematics) return null;
     const start = performance.now();
     const target = { position: pos.clone(), quaternion: quat.clone().normalize() };
-    const primary = this.dlsSolver.solvePosition(target, currentQ);
-    const attempts = [{
-      seed: "current",
-      converged: primary.converged,
-      iterations: primary.iterations,
-      positionError: primary.positionError,
-      rotationError: primary.rotationError,
-    }];
+    const seeds = this.createDlsFallbackSeeds(pos, currentQ);
+    const attempts: Array<{
+      seed: string;
+      converged: boolean;
+      iterations: number;
+      positionError: number;
+      rotationError: number;
+    }> = [];
 
-    let best = primary.converged ? primary : null;
-    let selectedSeed = best ? "current" : "";
-    let bestScore = best
-      ? squaredDistance(best.joints, currentQ)
-      : Infinity;
+    let best: ReturnType<DampedLeastSquaresIK["solve"]> | null = null;
+    let selectedSeed = "";
 
-    // Current configuration remains the cheap first attempt. Explore
-    // alternate branches only when it cannot reach the requested position.
-    if (!best) {
-      for (const seed of this.createDlsFallbackSeeds(pos, currentQ)) {
-        const result = this.dlsSolver.solvePosition(target, seed.joints);
-        attempts.push({
-          seed: seed.label,
-          converged: result.converged,
-          iterations: result.iterations,
-          positionError: result.positionError,
-          rotationError: result.rotationError,
-        });
-        if (!result.converged) continue;
-
-        // Position has already passed the strict tolerance. Prefer continuity.
-        const score = squaredDistance(result.joints, currentQ);
-        if (score < bestScore) {
-          best = result;
-          selectedSeed = seed.label;
-          bestScore = score;
-        }
-      }
+    // Seed order is deliberate: UR5e tries target-facing shoulder first,
+    // then current posture and warm-starts. Panda tries current posture first.
+    // First converged full-pose solution wins; later seeds are not evaluated.
+    for (const seed of seeds) {
+      const result = this.dlsSolver.solve(target, seed.joints);
+      attempts.push({
+        seed: seed.label,
+        converged: result.converged,
+        iterations: result.iterations,
+        positionError: result.positionError,
+        rotationError: result.rotationError,
+      });
+      if (!result.converged) continue;
+      best = result;
+      selectedSeed = seed.label;
+      break;
     }
 
     this.lastSolveStats = {
@@ -497,7 +499,7 @@ export class IkSystem {
     this.onSolveCallback?.(this.lastSolveStats);
 
     if (!best) {
-      console.debug("[DLS IK] Position target not reached", {
+      console.debug("[DLS IK] Full-pose target not reached", {
         robot: this.currentRobotId,
         target: [pos.x, pos.y, pos.z],
         attempts,
@@ -510,7 +512,7 @@ export class IkSystem {
       targetPosition: pos.clone(),
     };
     if (attempts.length > 1) {
-      console.info("[DLS IK] Position reached using robot-specific seed", {
+      console.info("[DLS IK] Full-pose solution found using robot-specific seed", {
         robot: this.currentRobotId,
         selected: selectedSeed,
         attempts,
