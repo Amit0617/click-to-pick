@@ -19,7 +19,7 @@ export interface LogEntry {
   prompt: string;
   fullPrompt: string;
   type: string; // '2D bounding boxes' | 'Points'
-  mode?: 'click-to-pick' | 'gemini';
+  mode?: 'click-to-pick' | 'gemini' | 'ground-truth';
   status?: 'targeted' | 'picked' | 'failed';
   pickedAt?: Date;
   result: unknown; 
@@ -45,11 +45,17 @@ export interface MujocoModel {
   nsite: number;
   nu: number;
   njnt: number;
+  nv: number;
   name_siteadr: Int32Array;
   name_actuatoradr: Int32Array;
   name_bodyadr: Int32Array;
   names: Int8Array;
   jnt_qposadr: Int32Array;
+  jnt_dofadr: Int32Array;
+  jnt_type: Int32Array;
+  jnt_limited: Int32Array;
+  jnt_range: Float64Array;
+  name_jntadr: Int32Array;
   actuator_trnid: Int32Array;
   geom_group: Int32Array;
   geom_type: Int32Array;
@@ -92,11 +98,19 @@ export interface MujocoData {
 /**
  * Minimal interface for the MuJoCo WASM Module.
  */
+export interface MujocoDoubleBuffer {
+  GetView: () => Float64Array;
+  delete: () => void;
+}
+
+/** Minimal interface for the MuJoCo WASM Module. */
 export interface MujocoModule {
+  DoubleBuffer: new (size: number) => MujocoDoubleBuffer;
   MjModel: { loadFromXML: (path: string) => MujocoModel; [key: string]: unknown };
   MjData: new (model: MujocoModel) => MujocoData;
   MjvOption: new () => { delete: () => void; [key: string]: unknown };
   mj_forward: (m: MujocoModel, d: MujocoData) => void;
+  mj_jacSite?: (m: MujocoModel, d: MujocoData, jacp: MujocoDoubleBuffer, jacr: MujocoDoubleBuffer, siteId: number) => void;
   mj_step: (m: MujocoModel, d: MujocoData) => void;
   mj_resetData: (m: MujocoModel, d: MujocoData) => void;
   mjtGeom: Record<string, number | {value: number}>;

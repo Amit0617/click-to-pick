@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Bot, ChevronDown, Check, Sparkles, Cpu, Layers } from 'lucide-react';
+import { Bot, ChevronDown, Check, Cpu, Layers } from 'lucide-react';
 import { ROBOT_CONFIGS, RobotSpec } from '../robots';
 
 interface RobotSelectorPillProps {
@@ -185,7 +185,7 @@ export function RobotSelectorPill({
                       <span>Reach: {robot.specs.reach}</span>
                       <span>·</span>
                       <span className="text-indigo-500 dark:text-indigo-400 font-medium">
-                        {robot.id === 'ur5e' ? 'Robotiq 2F-85' : 'Panda Gripper'}
+                        {robot.gripperName}
                       </span>
                     </div>
                   </div>
@@ -195,11 +195,9 @@ export function RobotSelectorPill({
           </div>
 
           <div className="p-2 pt-2 text-[10px] text-slate-400 dark:text-slate-500 text-center">
-            {activeRobot.id === 'ur5e' ? (
-              <span>Solves with PyRoKi JAX optimization engine</span>
-            ) : (
-              <span>Supports PyRoKi JAX and Analytical 7-DOF IK</span>
-            )}
+            <span>
+              Supports {activeRobot.availableSolvers.map(s => s === 'pyroki' ? 'PyRoKi' : s === 'dls' ? 'DLS' : 'Analytical').join(', ')} IK
+            </span>
           </div>
         </div>
       )}
