@@ -471,14 +471,24 @@ export class MujocoSim {
     onFailed?: (reason: string) => void,
   ) {
     if (!this.mjData || positions.length === 0) {
-      onFailed?.("Simulation is not initialized or no target positions were supplied");
+      const reason = "Simulation is not initialized or no target positions were supplied";
+      this.lastExecutionError = reason;
+      try {
+        onFailed?.(reason);
+      } catch (error) {
+        console.error("[PickAndPlace] Failure callback failed", error);
+      }
       return;
     }
     // Do not let a second request replace the active animator/tree batch.
     if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running) {
       const reason = "A pick-and-place batch is already running";
       console.warn("[PickAndPlace] Ignoring request:", reason);
-      onFailed?.(reason);
+      try {
+        onFailed?.(reason);
+      } catch (error) {
+        console.error("[PickAndPlace] Failure callback failed", error);
+      }
       return;
     }
 
@@ -507,6 +517,7 @@ export class MujocoSim {
       this.lastExecutionError = null;
       return true;
     } catch (error) {
+      this.lastExecutionError = error instanceof Error ? error.message : String(error);
       console.error("[BehaviorTree] Invalid workflow definition", error);
       return false;
     }
@@ -525,10 +536,13 @@ export class MujocoSim {
 
     try {
       this.lastExecutionError = null;
-      this.behaviorTreeRunner.tick(0);
+      const initialState = this.behaviorTreeRunner.tick(0);
       this.setIkEnabled(false);
-      return this.behaviorTreeRunner.isRunning ||
-        this.behaviorTreeRunner.state === State.SUCCEEDED;
+      if (initialState === State.FAILED) {
+        this.lastExecutionError ??= "The workflow's initial action failed";
+        return false;
+      }
+      return this.behaviorTreeRunner.isRunning || initialState === State.SUCCEEDED;
     } catch (error) {
       this.lastExecutionError = error instanceof Error ? error.message : String(error);
       this.motionController.cancel();
