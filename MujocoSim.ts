@@ -10,6 +10,9 @@ import { RenderSystem } from "./RenderSystem";
 import { RobotLoader } from "./RobotLoader";
 import { SelectionManager } from "./SelectionManager";
 import { SequenceAnimator } from "./SequenceAnimator";
+import { BehaviorTreeRunner } from "./behavior/BehaviorTreeRunner";
+import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
+import { State } from "mistreevous";
 import { MujocoData, MujocoModel, MujocoModule } from "./types";
 import { getName } from "./utils/StringUtils";
 
@@ -28,6 +31,7 @@ export class MujocoSim {
   dragStateManager: DragStateManager;
   selectionManager: SelectionManager;
   sequenceAnimator: SequenceAnimator;
+  behaviorTreeRunner: BehaviorTreeRunner;
 
   frameId: number | null = null;
   paused = false;
@@ -78,6 +82,15 @@ export class MujocoSim {
     this.renderSys.scene.add(this.ikSys.control as unknown as THREE.Object3D);
 
     this.sequenceAnimator = new SequenceAnimator();
+
+    // The behavior tree currently orchestrates the legacy batch executor.
+    // Motion primitives will be extracted incrementally without changing IK.
+    this.behaviorTreeRunner = new BehaviorTreeRunner(
+      DEFAULT_PICK_AND_PLACE_TREE,
+      {
+        ExecutePickAndPlaceBatch: () => this.executeLegacyPickAndPlaceBatch(),
+      },
+    );
 
     this.renderSys.initLights(this.dragStateManager);
   }
@@ -254,14 +267,17 @@ export class MujocoSim {
       }
 
       if (!this.paused) {
-        if (this.sequenceAnimator.running) {
-          this.sequenceAnimator.update(
-            (1 / 60) * this.speedMultiplier,
-            this.ikSys.target,
-            this.mjData,
-            this.gripperActuatorId,
-            this.ikSys,
-          );
+        if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running) {
+          if (this.sequenceAnimator.running) {
+            this.sequenceAnimator.update(
+              (1 / 60) * this.speedMultiplier,
+              this.ikSys.target,
+              this.mjData,
+              this.gripperActuatorId,
+              this.ikSys,
+            );
+          }
+          this.behaviorTreeRunner.tick((1 / 60) * this.speedMultiplier);
           this.setIkEnabled(false);
         } else {
           this.syncIkState();
@@ -389,20 +405,47 @@ export class MujocoSim {
     markerIds: number[],
     onFinished?: () => void,
   ) {
-    if (this.sequenceAnimator && this.mjData) {
-      this.ikSys.syncToSite(this.mjData);
-      this.sequenceAnimator.start(
-        this.ikSys.target,
-        this.mjData,
-        this.ikSys,
-        { positions, markerIds },
-        (markerId) => {
-          this.renderSys.removeMarkerById(markerId);
-        },
-        onFinished,
-      );
-      this.setIkEnabled(false);
-    }
+    if (!this.mjData || positions.length === 0) return;
+
+    this.pendingPickAndPlace = { positions, markerIds, onFinished };
+    this.ikSys.syncToSite(this.mjData);
+    this.behaviorTreeRunner.reset();
+    this.behaviorTreeRunner.tick(0);
+    this.setIkEnabled(false);
+  }
+
+  private pendingPickAndPlace: {
+    positions: THREE.Vector3[];
+    markerIds: number[];
+    onFinished?: () => void;
+  } | null = null;
+
+  private executeLegacyPickAndPlaceBatch(): Promise<State> {
+    const batch = this.pendingPickAndPlace;
+    if (!batch || !this.mjData) return Promise.resolve(State.FAILED);
+
+    this.pendingPickAndPlace = null;
+    this.sequenceAnimator.start(
+      this.ikSys.target,
+      this.mjData,
+      this.ikSys,
+      { positions: batch.positions, markerIds: batch.markerIds },
+      (markerId) => this.renderSys.removeMarkerById(markerId),
+      () => {
+        batch.onFinished?.();
+        resolveBatch();
+      },
+    );
+
+    if (!this.sequenceAnimator.running) return Promise.resolve(State.FAILED);
+
+    let resolveBatch!: (state: State) => void;
+    const completion = new Promise<State>((resolve) => {
+      resolveBatch = resolve;
+    });
+    // Rebind completion after start: start is synchronous, completion must be
+    // created before the callback can run (the animator completes asynchronously).
+    return completion;
   }
 
   reset() {
@@ -410,6 +453,8 @@ export class MujocoSim {
     this.renderSys.clearErMarkers();
     this.gizmoAnim.active = false;
     this.sequenceAnimator.reset();
+    this.behaviorTreeRunner.reset();
+    this.pendingPickAndPlace = null;
     this.mujoco.mj_resetData(this.mjModel, this.mjData);
     this.setInitialPose();
     this.randomizeCubes();
