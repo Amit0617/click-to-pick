@@ -1,31 +1,14 @@
 /**
- * Default single-target pick-and-place behavior.
+ * Transitional default scenario.
  *
- * This is intentionally a behavior definition, not a robotics implementation.
- * The agent supplied to BehaviorTreeRunner provides the action functions.
- * Each motion action should be non-blocking and return RUNNING until its
- * interpolation/IK operation has completed.
+ * The legacy animator is intentionally wrapped as one asynchronous leaf while
+ * its internal motion phases are extracted into independent behavior actions.
  */
 export const DEFAULT_PICK_AND_PLACE_TREE = `root {
-  sequence {
-    action [MoveAboveTarget]
-    action [MoveToPreGrasp]
-    action [OpenGripper]
-    action [MoveToGrasp]
-    wait [500]
-    action [CloseGripper]
-    wait [500]
-    action [LiftTarget]
-    action [MoveToDropoff]
-    action [MoveToRelease]
-    action [OpenGripper]
-    wait [500]
-    action [RetreatFromDropoff]
-    action [CompleteTarget]
-  }
+  action [ExecutePickAndPlaceBatch]
 }`;
 
-/** Stable action identifiers for editor palettes and validation. */
+/** Action identifiers reserved for the extracted robotics action library. */
 export const PICK_AND_PLACE_ACTIONS = [
   "MoveAboveTarget",
   "MoveToPreGrasp",
