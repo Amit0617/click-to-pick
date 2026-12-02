@@ -455,16 +455,20 @@ export class MujocoSim {
             console.error("[PickAndPlace] Completion callback failed", error);
           }
         },
+        (reason) => {
+          console.error("[PickAndPlace] Sequence failed", reason);
+          finish(State.FAILED);
+        },
+        (step, name, target) => {
+          console.debug("[PickAndPlace] Step started", {
+            step,
+            name,
+            target: target.toArray().map((value) => Number(value.toFixed(4))),
+          });
+        },
       );
 
-      if (!this.sequenceAnimator.running) {
-        finish(State.FAILED);
-        try {
-          batch.onFinished?.();
-        } catch (error) {
-          console.error("[PickAndPlace] Failure callback failed", error);
-        }
-      }
+      if (!this.sequenceAnimator.running) finish(State.FAILED);
     });
   }
 
