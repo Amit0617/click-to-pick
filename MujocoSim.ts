@@ -710,8 +710,13 @@ export class MujocoSim {
 
   dispose() {
     if (this.frameId) cancelAnimationFrame(this.frameId);
+    this.sequenceAnimator.reset();
     this.motionController.cancel();
     this.gripperController.cancel();
+    this.cancelActiveBatch?.();
+    this.cancelActiveBatch = null;
+    this.pendingPickAndPlace = null;
+    this.behaviorTreeRunner.reset();
     this.dragStateManager.dispose();
     this.selectionManager.dispose();
     this.renderSys.dispose();
