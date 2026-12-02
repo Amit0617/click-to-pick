@@ -23,6 +23,7 @@ type ActiveMotion = {
  */
 export class RobotMotionController {
   private active: ActiveMotion | null = null;
+  lastError: string | null = null;
 
   constructor(
     private readonly ikSystem: IkSystem,
@@ -40,9 +41,19 @@ export class RobotMotionController {
     data: MujocoData | null,
     options: { cylindrical?: boolean } = {},
   ): Promise<State> {
-    if (!data || this.active || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    if (!data) {
+      this.lastError = "Simulation data is unavailable";
       return Promise.resolve(State.FAILED);
     }
+    if (this.active) {
+      this.lastError = "Another Cartesian motion is already active";
+      return Promise.resolve(State.FAILED);
+    }
+    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+      this.lastError = "Motion duration must be a positive finite number";
+      return Promise.resolve(State.FAILED);
+    }
+    this.lastError = null;
 
     const startPosition = this.target.position.clone();
     const startQuaternion = this.target.quaternion.clone();
@@ -57,7 +68,10 @@ export class RobotMotionController {
     this.target.position.copy(startPosition);
     this.target.quaternion.copy(startQuaternion);
     this.target.updateMatrixWorld(true);
-    if (!solution) return Promise.resolve(State.FAILED);
+    if (!solution) {
+      this.lastError = "IK could not find a solution for the requested pose";
+      return Promise.resolve(State.FAILED);
+    }
 
     return new Promise<State>((resolve) => {
       this.active = {
@@ -120,6 +134,7 @@ export class RobotMotionController {
       this.target.position.copy(motion.targetPosition);
       this.target.quaternion.copy(motion.targetQuaternion);
       this.active = null;
+      this.lastError = null;
       motion.resolve(State.SUCCEEDED);
     }
   }
@@ -128,6 +143,7 @@ export class RobotMotionController {
     const motion = this.active;
     if (!motion) return;
     this.active = null;
+    this.lastError = "Cartesian motion was cancelled";
     motion.resolve(State.FAILED);
   }
 }
