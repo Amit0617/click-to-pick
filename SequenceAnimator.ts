@@ -131,7 +131,10 @@ export class SequenceAnimator {
         if (!this.running && !this.onFailed) return;
         this.running = false;
         const callback = this.onFailed;
+        this.onPickupComplete = undefined;
+        this.onFinished = undefined;
         this.onFailed = undefined;
+        this.onStepStarted = undefined;
         callback?.(reason);
     }
 
