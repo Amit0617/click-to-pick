@@ -1,9 +1,7 @@
 /**
- * Transitional default scenario.
- *
- * The existing animator remains the regression baseline for the full task.
- * New workflows can instead compose the reusable action primitives exposed
- * by MujocoSim's behavior-tree agent.
+ * Compatibility workflow for callers that explicitly need the legacy animator.
+ * The public pickupItems() path now builds an object-aware behavior tree using
+ * the same planner and reusable motion/gripper/wait actions.
  */
 export const DEFAULT_PICK_AND_PLACE_TREE = `root {
   action [ExecutePickAndPlaceBatch]
@@ -27,6 +25,7 @@ export const PICK_AND_PLACE_ACTIONS = [
   "MoveToPose",
   "OpenGripper",
   "CloseGripper",
+  "Wait",
   "ExecutePickAndPlaceBatch",
 ] as const;
 
@@ -45,6 +44,7 @@ export const ROBOT_ACTION_CATALOG = [
       { name: "roll", type: "number", unit: "rad", default: 3.14159 },
       { name: "pitch", type: "number", unit: "rad", default: 0 },
       { name: "yaw", type: "number", unit: "rad", default: 0 },
+      { name: "cylindrical", type: "boolean", default: false },
     ],
   },
   {
@@ -58,6 +58,12 @@ export const ROBOT_ACTION_CATALOG = [
     category: "end-effector",
     description: "Command the gripper closed and hold the command for a duration.",
     arguments: [{ name: "duration", type: "number", unit: "s", default: 0.5 }],
+  },
+  {
+    name: "Wait",
+    category: "timing",
+    description: "Wait for a duration measured in simulation time.",
+    arguments: [{ name: "duration", type: "number", unit: "s", required: true }],
   },
   {
     name: "ExecutePickAndPlaceBatch",
