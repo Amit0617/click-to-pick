@@ -1,5 +1,5 @@
 import { BehaviourTree, State } from "mistreevous";
-import type { BehaviourTreeOptions } from "mistreevous";
+import type { Agent, BehaviourTreeOptions } from "mistreevous";
 
 export type BehaviourTreeStateListener =
   NonNullable<BehaviourTreeOptions["onNodeStateChange"]>;
@@ -17,7 +17,7 @@ export class BehaviorTreeRunner {
 
   constructor(
     definition: string,
-    agent: object,
+    agent: Agent,
     onNodeStateChange?: BehaviourTreeStateListener,
   ) {
     this.tree = new BehaviourTree(definition, agent, {
