@@ -108,6 +108,7 @@ export class MujocoSim {
         CloseGripper: (duration = 0.5) =>
           this.gripperController.close(duration, this.mjData, this.gripperActuatorId),
       },
+      (event) => console.debug("[BehaviorTree] Node state changed", event),
     );
 
     this.renderSys.initLights(this.dragStateManager);
@@ -439,9 +440,64 @@ export class MujocoSim {
 
     this.pendingPickAndPlace = { positions, markerIds, onFinished };
     this.ikSys.syncToSite(this.mjData);
-    this.behaviorTreeRunner.reset();
+    // The public pickup API always uses the regression-baseline workflow.
+    this.behaviorTreeRunner.load(DEFAULT_PICK_AND_PLACE_TREE);
     this.behaviorTreeRunner.tick(0);
     this.setIkEnabled(false);
+  }
+
+  /** Load an MDSL workflow for editor-driven execution. */
+  loadBehaviorTree(definition: string): boolean {
+    if (
+      this.behaviorTreeRunner.isRunning ||
+      this.sequenceAnimator.running ||
+      this.motionController.isMoving ||
+      this.gripperController.isActive
+    ) {
+      return false;
+    }
+
+    try {
+      this.behaviorTreeRunner.load(definition);
+      return true;
+    } catch (error) {
+      console.error("[BehaviorTree] Invalid workflow definition", error);
+      return false;
+    }
+  }
+
+  /** Start the currently loaded workflow. Actions advance in the simulation loop. */
+  startBehaviorTree(): boolean {
+    if (
+      this.behaviorTreeRunner.isRunning ||
+      this.sequenceAnimator.running ||
+      this.motionController.isMoving ||
+      this.gripperController.isActive
+    ) {
+      return false;
+    }
+
+    try {
+      this.behaviorTreeRunner.tick(0);
+      this.setIkEnabled(false);
+      return this.behaviorTreeRunner.isRunning ||
+        this.behaviorTreeRunner.state === State.SUCCEEDED;
+    } catch (error) {
+      console.error("[BehaviorTree] Failed to start workflow", error);
+      return false;
+    }
+  }
+
+  /** Cancel the active workflow and any asynchronous robot actions. */
+  stopBehaviorTree(): void {
+    this.sequenceAnimator.stop();
+    this.motionController.cancel();
+    this.gripperController.cancel();
+    this.cancelActiveBatch?.();
+    this.cancelActiveBatch = null;
+    this.pendingPickAndPlace = null;
+    this.behaviorTreeRunner.reset();
+    this.syncIkState();
   }
 
   private pendingPickAndPlace: {
