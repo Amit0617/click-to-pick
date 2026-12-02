@@ -527,7 +527,13 @@ export class MujocoSim {
       return;
     }
     // Do not let a second request replace the active animator/tree batch.
-    if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running) {
+    if (
+      this.behaviorTreeRunner.isRunning ||
+      this.sequenceAnimator.running ||
+      this.motionController.isMoving ||
+      this.gripperController.isActive ||
+      this.waitController.isWaiting
+    ) {
       const reason = "A pick-and-place batch is already running";
       console.warn("[PickAndPlace] Ignoring request:", reason);
       try {
@@ -541,7 +547,8 @@ export class MujocoSim {
     if (this.trayBodyId < 0) {
       const reason = "No tray or stacking base was found in the MuJoCo scene";
       this.lastExecutionError = reason;
-      onFailed?.(reason);
+      try { onFailed?.(reason); }
+      catch (error) { console.error("[PickAndPlace] Failure callback failed", error); }
       return;
     }
 
@@ -642,6 +649,7 @@ export class MujocoSim {
         : null,
       motionActive: this.motionController.isMoving,
       gripperActive: this.gripperController.isActive,
+      waitActive: this.waitController.isWaiting,
       error: this.lastExecutionError ??
         this.motionController.lastError ??
         this.gripperController.lastError,
