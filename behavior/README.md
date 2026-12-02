@@ -17,6 +17,7 @@ objects, IK solving, or actuator commands.
 - `RobotMotionController` uses the existing `IkSystem.solve()` and advances
   joint/visual interpolation from the simulation loop.
 - `GripperController` owns timed gripper actuator commands.
+- `PickAndPlacePlanner` resolves grasp-plane and tray/drop-off targets independently of execution, and is shared by the legacy animator while the behavior-tree workflow is migrated.
 - The animator now reports setup and IK failures instead of silently
   continuing with unchanged joint targets.
 
@@ -55,8 +56,7 @@ grasp/drop poses.
 
 ## Next migration steps
 
-1. Extract object/tray target resolution and stacking placement from
-   `SequenceAnimator` into planning services.
+1. Extend `PickAndPlacePlanner` with robot/scene-specific grasp and placement strategies; the current cube/tray geometry has been extracted from `SequenceAnimator`.
 2. Build a complete object-aware workflow from primitive actions and compare
    its behavior against the current default task.
 3. Add gripper calibration and orientation arguments to the action schema.
