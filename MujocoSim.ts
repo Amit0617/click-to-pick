@@ -128,6 +128,12 @@ export class MujocoSim {
           this.gripperController.open(duration, this.mjData, this.gripperActuatorId),
         CloseGripper: (duration = 0.5) =>
           this.gripperController.close(duration, this.mjData, this.gripperActuatorId),
+        MoveToHome: (duration = 2) =>
+          this.motionController.moveToJoints(
+            [1.707, -1.754, 0.003, -2.702, 0.003, 0.951, 2.49],
+            duration,
+            this.mjData,
+          ),
         Wait: (duration: number) => this.waitController.wait(duration),
         CompleteTarget: (markerId: number) => {
           if (markerId >= 0) this.renderSys.removeMarkerById(markerId);
