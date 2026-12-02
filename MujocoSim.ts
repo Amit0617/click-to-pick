@@ -563,6 +563,7 @@ export class MujocoSim {
 
     this.lastExecutionError = null;
     this.activeScenarioCallbacks = { onFinished, onFailed };
+    this.ikSys.syncToSite(this.mjData);
     const trayOffset = this.trayBodyId * 3;
     const trayPosition = new THREE.Vector3(
       this.mjData.xpos[trayOffset],
@@ -578,7 +579,6 @@ export class MujocoSim {
         markerIds,
         initialHeight: this.ikSys.target.position.z,
       });
-      this.ikSys.syncToSite(this.mjData);
       this.behaviorTreeRunner.load(definition);
       if (!this.startBehaviorTree()) {
         const reason = this.lastExecutionError ?? "Unable to start pick-and-place scenario";
