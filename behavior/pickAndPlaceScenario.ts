@@ -7,6 +7,7 @@ export interface PickAndPlaceScenarioOptions {
   isStacking: boolean;
   droppedCount?: number;
   markerIds?: number[];
+  initialHeight?: number;
 }
 
 const number = (value: number): string => {
@@ -31,17 +32,21 @@ export function buildPickAndPlaceScenario(options: PickAndPlaceScenarioOptions):
       position, options.trayPosition, options.isStacking,
       (options.droppedCount ?? 0) + index, true,
     );
-    const move = (x: number, y: number, z: number, duration: number) =>
-      action("MoveToPose", [number(x), number(y), number(z), number(duration * multiplier)]);
+    const move = (x: number, y: number, z: number, duration: number, cylindrical = false) =>
+      action("MoveToPose", [
+        number(x), number(y), number(z), number(duration * multiplier),
+        number(Math.PI), "0", "0", String(cylindrical),
+      ]);
 
     nodes.push("sequence {");
+    nodes.push(`  ${move(plan.cube.x, plan.cube.y, options.initialHeight ?? 0.45, 2, true)}`);
     nodes.push(`  ${move(plan.cube.x, plan.cube.y, plan.cube.z + 0.2, 2)}`);
     nodes.push(`  ${action("OpenGripper", [number(0.5 * multiplier)])}`);
     nodes.push(`  ${move(plan.cube.x, plan.cube.y, plan.cube.z, 4)}`);
     nodes.push(`  ${action("CloseGripper", [number(0.5 * multiplier)])}`);
     nodes.push(`  ${action("Wait", [number(1 * multiplier)])}`);
     nodes.push(`  ${move(plan.cube.x, plan.cube.y, plan.cube.z + 0.2, 2)}`);
-    nodes.push(`  ${move(plan.drop.x, plan.drop.y, plan.hoverZ, 8)}`);
+    nodes.push(`  ${move(plan.drop.x, plan.drop.y, plan.hoverZ, 8, true)}`);
     nodes.push(`  ${move(plan.drop.x, plan.drop.y, plan.dropZ, 2)}`);
     nodes.push(`  ${action("OpenGripper", [number(0.5 * multiplier)])}`);
     nodes.push(`  ${action("Wait", [number(1 * multiplier)])}`);
@@ -51,7 +56,7 @@ export function buildPickAndPlaceScenario(options: PickAndPlaceScenarioOptions):
   });
 
   nodes.push("sequence {");
-  nodes.push(`  ${action("MoveToPose", ["0", "0", "0.45", "2"])}`);
+  nodes.push(`  ${action("MoveToPose", ["0", "0", "0.45", "2", number(Math.PI), "0", "0", "true"])}`);
   nodes.push(`  ${action("OpenGripper", ["0.5"])}`);
   nodes.push(`  ${action("CompleteBatch")}`);
   nodes.push("}");
