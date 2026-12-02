@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { IkSystem } from './IkSystem';
 import { MujocoData, MujocoModel } from './types';
+import { resolvePickAndPlaceTargets } from './behavior/PickAndPlacePlanner';
 
 /**
  * SequenceAnimator
@@ -217,62 +218,34 @@ export class SequenceAnimator {
          this.startJoints = [];
          for(let i=0; i<7; i++) this.startJoints.push(mjData.qpos[i]);
          
-         // Get current cube position
-         const cPos = new THREE.Vector3();
+         // Resolve grasp and drop-off geometry through the shared task planner.
+         const rawCubePosition = new THREE.Vector3();
          if (this.useLivePosition && this.curCubeIdx < this.cubeIds.length) {
-             // Default mode: Look up physics body position
              const cId = this.cubeIds[this.curCubeIdx];
-             cPos.set(mjData.xpos[cId*3], mjData.xpos[cId*3+1], mjData.xpos[cId*3+2]);
+             rawCubePosition.set(mjData.xpos[cId*3], mjData.xpos[cId*3+1], mjData.xpos[cId*3+2]);
          } else if (!this.useLivePosition && this.curCubeIdx < this.targetPositions.length) {
-             // Blind mode: Use provided coordinate
-             cPos.copy(this.targetPositions[this.curCubeIdx]);
-             // Adjust Z: The provided position is likely the surface hit (e.g. top of cube, Z=0.04).
-             // The robot TCP (Tool Center Point) needs to be slightly lower to grasp the object securely.
-             // We lower it by 2cm.
-             cPos.z -= 0.02;
+             rawCubePosition.copy(this.targetPositions[this.curCubeIdx]);
          }
 
-         // Get tray position
-         const tPos = new THREE.Vector3(mjData.xpos[this.trayId*3], mjData.xpos[this.trayId*3+1], mjData.xpos[this.trayId*3+2]);
-         
+         const trayPosition = new THREE.Vector3(
+             mjData.xpos[this.trayId*3],
+             mjData.xpos[this.trayId*3+1],
+             mjData.xpos[this.trayId*3+2],
+         );
+         const plan = resolvePickAndPlaceTargets(
+             rawCubePosition,
+             trayPosition,
+             this.isStacking,
+             this.droppedCount,
+             !this.useLivePosition,
+         );
+         const cPos = plan.cube;
+         const dropPos = plan.drop;
+         const hoverZ = plan.hoverZ;
+         const dropZ = plan.dropZ;
+
          // Default gripper orientation (pointing down)
          const downQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0));
-         
-         // Calculate drop-off position (higher if stacking)
-         const dropPos = tPos.clone();
-         let hoverZ = tPos.z + 0.2; 
-         let dropZ = tPos.z + 0.05;
-         
-         if (this.isStacking) {
-             // 3x3 Grid Logic (on the floor of the tray)
-             // Capacity per layer: 9 cubes (3 rows x 3 cols)
-             // layerIdx: vertical layer (0, 1, 2...)
-             // posInLayer: 0-8
-             
-             const layerIdx = Math.floor(this.droppedCount / 9);
-             const posInLayer = this.droppedCount % 9;
-             
-             const row = Math.floor(posInLayer / 3); // 0, 1, 2 (Moves in X direction of tray local frame?)
-             const col = posInLayer % 3;             // 0, 1, 2 (Moves in Y direction)
-             
-             // Offsets: Center is 0,0. Cube size ~0.02 + padding 0.02 -> 0.04 spacing?
-             // Using 0.06 spacing for clearance.
-             // (row - 1) gives -1, 0, 1
-             
-             const xOffset = (row - 1) * 0.06;
-             const yOffset = (col - 1) * 0.06;
-             
-             dropPos.x += xOffset;
-             dropPos.y += yOffset;
-             
-             // Base (0.005) + Cube Half (0.02) + Layer * Cube Height (0.04)
-             // Plus a small drop offset (0.02) to release slightly above previous cube/floor
-             // +0.04 buffer for stacking logic as per original code
-             dropZ = 0.005 + 0.02 + (layerIdx * 0.04) + 0.02 + 0.04; 
-             
-             hoverZ = dropZ + 0.1; 
-             dropPos.z = dropZ; 
-         }
          
          // Speed multiplier
          const mul = this.isStacking ? 0.8 : 2.0;
