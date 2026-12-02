@@ -22,16 +22,16 @@ objects, IK solving, or actuator commands.
 
 ## Primitive action interface
 
-The current primitive action signatures are:
+The current primitive action signatures are. `MoveToPose` keeps its first four arguments backward-compatible; orientation arguments are optional:
 
 | Action | Arguments | Result |
 |---|---|---|
-| `MoveToPose` | `x, y, z, durationSeconds` | Promise resolving to SUCCEEDED/FAILED |
+| `MoveToPose` | `x, y, z, durationSeconds, roll, pitch, yaw` | Promise resolving to SUCCEEDED/FAILED |
 | `OpenGripper` | `durationSeconds` | Promise resolving to SUCCEEDED/FAILED |
 | `CloseGripper` | `durationSeconds` | Promise resolving to SUCCEEDED/FAILED |
 | `ExecutePickAndPlaceBatch` | none | Runs the legacy complete task |
 
-The motion action uses a fixed downward TCP orientation for now. It fails if
+The motion action accepts an optional TCP orientation as XYZ Euler angles in radians; omitted angles default to the existing downward orientation (`roll = π`, `pitch = 0`, `yaw = 0`). It fails if
 there is no MuJoCo data, another motion is active, the duration is invalid, or
 IK cannot find a pose solution. The gripper actions fail if the actuator is
 missing or another timed gripper action is active.
@@ -70,3 +70,10 @@ Mistreevous `step()` advances behavior-tree nodes; it does not advance MuJoCo
 physics. Long-running actions return promises that resolve to
 `State.SUCCEEDED` or `State.FAILED`. Their controllers are advanced by the
 simulation loop independently of the tree.
+
+
+## Editor-draft safety
+
+Loading a new MDSL definition constructs the replacement tree before swapping
+it in. If parsing or validation throws, the previously loaded tree remains
+intact rather than being reset by an invalid draft.
