@@ -11,6 +11,8 @@ import { RobotLoader } from "./RobotLoader";
 import { SelectionManager } from "./SelectionManager";
 import { SequenceAnimator } from "./SequenceAnimator";
 import { BehaviorTreeRunner } from "./behavior/BehaviorTreeRunner";
+import { RobotMotionController } from "./behavior/RobotMotionController";
+import { GripperController } from "./behavior/GripperController";
 import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
 import { State } from "mistreevous";
 import { MujocoData, MujocoModel, MujocoModule } from "./types";
@@ -32,6 +34,8 @@ export class MujocoSim {
   selectionManager: SelectionManager;
   sequenceAnimator: SequenceAnimator;
   behaviorTreeRunner: BehaviorTreeRunner;
+  motionController: RobotMotionController;
+  gripperController: GripperController;
 
   frameId: number | null = null;
   paused = false;
@@ -82,13 +86,27 @@ export class MujocoSim {
     this.renderSys.scene.add(this.ikSys.control as unknown as THREE.Object3D);
 
     this.sequenceAnimator = new SequenceAnimator();
+    this.motionController = new RobotMotionController(this.ikSys, this.ikSys.target);
+    this.gripperController = new GripperController();
 
-    // The behavior tree currently orchestrates the legacy batch executor.
-    // Motion primitives will be extracted incrementally without changing IK.
+    // Both the compatibility batch action and reusable primitives are exposed
+    // to scenarios. The default tree still uses the proven legacy batch while
+    // new trees can compose MoveToPose/OpenGripper/CloseGripper independently.
     this.behaviorTreeRunner = new BehaviorTreeRunner(
       DEFAULT_PICK_AND_PLACE_TREE,
       {
         ExecutePickAndPlaceBatch: () => this.executeLegacyPickAndPlaceBatch(),
+        MoveToPose: (x: number, y: number, z: number, duration = 1) =>
+          this.motionController.moveToPose(
+            new THREE.Vector3(x, y, z),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0)),
+            duration,
+            this.mjData,
+          ),
+        OpenGripper: (duration = 0.5) =>
+          this.gripperController.open(duration, this.mjData, this.gripperActuatorId),
+        CloseGripper: (duration = 0.5) =>
+          this.gripperController.close(duration, this.mjData, this.gripperActuatorId),
       },
     );
 
@@ -268,16 +286,23 @@ export class MujocoSim {
 
       if (!this.paused) {
         if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running) {
+          const actionDelta = (1 / 60) * this.speedMultiplier;
           if (this.sequenceAnimator.running) {
             this.sequenceAnimator.update(
-              (1 / 60) * this.speedMultiplier,
+              actionDelta,
               this.ikSys.target,
               this.mjData,
               this.gripperActuatorId,
               this.ikSys,
             );
           }
-          this.behaviorTreeRunner.tick((1 / 60) * this.speedMultiplier);
+          if (this.motionController.isMoving) {
+            this.motionController.update(actionDelta, this.mjData);
+          }
+          if (this.gripperController.isActive) {
+            this.gripperController.update(actionDelta, this.mjData, this.gripperActuatorId);
+          }
+          this.behaviorTreeRunner.tick(actionDelta);
           this.setIkEnabled(false);
         } else {
           this.syncIkState();
@@ -477,6 +502,8 @@ export class MujocoSim {
     this.renderSys.clearErMarkers();
     this.gizmoAnim.active = false;
     this.sequenceAnimator.reset();
+    this.motionController.cancel();
+    this.gripperController.cancel();
     this.cancelActiveBatch?.();
     this.cancelActiveBatch = null;
     this.behaviorTreeRunner.reset();
@@ -534,6 +561,8 @@ export class MujocoSim {
 
   dispose() {
     if (this.frameId) cancelAnimationFrame(this.frameId);
+    this.motionController.cancel();
+    this.gripperController.cancel();
     this.dragStateManager.dispose();
     this.selectionManager.dispose();
     this.renderSys.dispose();
