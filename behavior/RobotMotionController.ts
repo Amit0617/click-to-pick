@@ -36,9 +36,9 @@ export class RobotMotionController {
   moveToPose(
     position: THREE.Vector3,
     orientation: THREE.Quaternion,
-    durationSeconds = 1,
-    options: { cylindrical?: boolean } = {},
+    durationSeconds: number,
     data: MujocoData | null,
+    options: { cylindrical?: boolean } = {},
   ): Promise<State> {
     if (!data || this.active || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
       return Promise.resolve(State.FAILED);
