@@ -60,6 +60,12 @@ export const ROBOT_ACTION_CATALOG = [
     arguments: [{ name: "duration", type: "number", unit: "s", default: 0.5 }],
   },
   {
+    name: "MoveToHome",
+    category: "motion",
+    description: "Move to the configured robot home joint pose without solving IK.",
+    arguments: [{ name: "duration", type: "number", unit: "s", default: 2 }],
+  },
+  {
     name: "Wait",
     category: "timing",
     description: "Wait for a duration measured in simulation time.",
