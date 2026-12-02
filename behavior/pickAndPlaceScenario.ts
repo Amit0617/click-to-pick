@@ -56,7 +56,7 @@ export function buildPickAndPlaceScenario(options: PickAndPlaceScenarioOptions):
   });
 
   nodes.push("sequence {");
-  nodes.push(`  ${action("MoveToPose", ["0", "0", "0.45", "2", number(Math.PI), "0", "0", "true"])}`);
+  nodes.push(`  ${action("MoveToHome", ["2"])}`);
   nodes.push(`  ${action("OpenGripper", ["0.5"])}`);
   nodes.push(`  ${action("CompleteBatch")}`);
   nodes.push("}");
