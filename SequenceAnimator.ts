@@ -48,6 +48,8 @@ export class SequenceAnimator {
     private onPickupComplete?: (id: number) => void;
     // Callback to notify app when the entire sequence is finished
     private onFinished?: () => void;
+    private onFailed?: (reason: string) => void;
+    private onStepStarted?: (step: number, name: string, target: THREE.Vector3) => void;
 
     constructor() {
         this.names = ["Move over Cube", "Hover", "Open", "Lower", "Wait", "Grasp", "Wait", "Lift", "Move to Tray", "Lower", "Wait", "Release", "Wait", "Lift", "Return Home"];
@@ -71,10 +73,14 @@ export class SequenceAnimator {
     start(ikTarget: THREE.Object3D, mjData: MujocoData, ikSystem: IkSystem, 
           targets?: { positions: THREE.Vector3[], markerIds: number[] } | number[], 
           onPickupComplete?: (id: number) => void,
-          onFinished?: () => void) {
-        
+          onFinished?: () => void,
+          onFailed?: (reason: string) => void,
+          onStepStarted?: (step: number, name: string, target: THREE.Vector3) => void) {
+
         this.onPickupComplete = onPickupComplete;
         this.onFinished = onFinished;
+        this.onFailed = onFailed;
+        this.onStepStarted = onStepStarted;
         
         if (targets && !Array.isArray(targets) && 'positions' in targets) {
              // Static Positions Mode (ER/Blind)
@@ -93,11 +99,20 @@ export class SequenceAnimator {
         }
 
         // If `init` was called, `trayId` is set. 
-        if (this.trayId === -1) return; // No drop zone
+        if (this.trayId === -1) {
+            this.fail("No drop zone found in the MuJoCo scene");
+            return;
+        }
 
         // Safety check
-        if (this.useLivePosition && this.cubeIds.length === 0) return;
-        if (!this.useLivePosition && this.targetPositions.length === 0) return;
+        if (this.useLivePosition && this.cubeIds.length === 0) {
+            this.fail("No live cube targets were supplied");
+            return;
+        }
+        if (!this.useLivePosition && this.targetPositions.length === 0) {
+            this.fail("No explicit cube targets were supplied");
+            return;
+        }
         
         this.running = true; 
         this.step = 0; 
@@ -110,6 +125,14 @@ export class SequenceAnimator {
 
     stop() {
         this.running = false;
+    }
+
+    private fail(reason: string) {
+        if (!this.running && !this.onFailed) return;
+        this.running = false;
+        const callback = this.onFailed;
+        this.onFailed = undefined;
+        callback?.(reason);
     }
 
     // Full reset (e.g. when simulation resets)
@@ -318,6 +341,8 @@ export class SequenceAnimator {
                 this.step = 0;
                 this.curCubeIdx = 0;
                 if (this.onFinished) this.onFinished();
+                this.onFinished = undefined;
+                this.onFailed = undefined;
                 return; // Exit to avoid running IK solver again for invalid step
          }
          
@@ -327,10 +352,16 @@ export class SequenceAnimator {
              if (sol) {
                  this.targetJoints = sol;
              } else {
-                 // If no solution, just stay put (safety)
-                 this.targetJoints = [...this.startJoints];
-                 console.warn(`IK failed for step ${this.step}`);
+                 // Do not silently advance a task after an unreachable target.
+                 // Restore the visual target and fail the sequence so the
+                 // behavior tree can select a recovery/fallback branch.
+                 ikTarget.position.copy(this.startPos);
+                 ikTarget.quaternion.copy(this.startQuat);
+                 this.fail(`IK failed for step ${this.step}: ${this.names[this.step] ?? "Unknown step"}`);
+                 return;
              }
          }
+
+         this.onStepStarted?.(this.step, this.names[this.step] ?? `Step ${this.step}`, this.targetPos.clone());
     }
 }
