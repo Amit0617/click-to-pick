@@ -452,7 +452,14 @@ export class MujocoSim {
         },
       );
 
-      if (!this.sequenceAnimator.running) finish(State.FAILED);
+      if (!this.sequenceAnimator.running) {
+        finish(State.FAILED);
+        try {
+          batch.onFinished?.();
+        } catch (error) {
+          console.error("[PickAndPlace] Failure callback failed", error);
+        }
+      }
     });
   }
 
