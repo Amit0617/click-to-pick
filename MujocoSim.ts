@@ -170,6 +170,7 @@ export class MujocoSim {
     if (this.mjModel) {
       this.isStacking = isStacking;
       this.trayBodyId = -1;
+      this.droppedCount = 0;
       for (let bodyId = 0; bodyId < this.mjModel.nbody; bodyId++) {
         const bodyName = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
         if (bodyName === "stack_base" || (!isStacking && bodyName === "tray")) {
@@ -588,7 +589,8 @@ export class MujocoSim {
       this.behaviorTreeRunner.isRunning ||
       this.sequenceAnimator.running ||
       this.motionController.isMoving ||
-      this.gripperController.isActive
+      this.gripperController.isActive ||
+      this.waitController.isWaiting
     ) {
       return false;
     }
@@ -610,7 +612,8 @@ export class MujocoSim {
       this.behaviorTreeRunner.isRunning ||
       this.sequenceAnimator.running ||
       this.motionController.isMoving ||
-      this.gripperController.isActive
+      this.gripperController.isActive ||
+      this.waitController.isWaiting
     ) {
       return false;
     }
