@@ -396,19 +396,18 @@ export class MujocoSim {
 
   private syncIkState() {
     const shouldCalculate = this.userIkEnabled;
+    const actionRunning =
+      this.behaviorTreeRunner.isRunning ||
+      this.sequenceAnimator.running ||
+      this.motionController.isMoving;
     const shouldShowGizmo =
       this.userIkEnabled &&
       !this.gizmoAnim.active &&
-      !this.sequenceAnimator.running;
+      !actionRunning;
 
     this.ikSys.setCalculating(shouldCalculate);
     this.ikSys.setGizmoVisible(shouldShowGizmo);
-
-    if (this.sequenceAnimator.running) {
-      this.ikSys.setTargetVisible(true);
-    } else if (shouldCalculate) {
-      this.ikSys.setTargetVisible(true);
-    }
+    this.ikSys.setTargetVisible(shouldCalculate || actionRunning);
   }
 
   moveIkTargetTo(pos: THREE.Vector3, duration = 0) {
