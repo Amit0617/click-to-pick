@@ -94,6 +94,8 @@ export class RobotMotionController {
     targetJoints: number[],
     durationSeconds: number,
     data: MujocoData | null,
+    targetPosition?: THREE.Vector3,
+    targetQuaternion?: THREE.Quaternion,
   ): Promise<State> {
     if (!data) {
       this.lastError = "Simulation data is unavailable";
@@ -119,9 +121,9 @@ export class RobotMotionController {
     return new Promise<State>((resolve) => {
       this.active = {
         startPosition,
-        targetPosition: startPosition.clone(),
+        targetPosition: targetPosition?.clone() ?? startPosition.clone(),
         startQuaternion,
-        targetQuaternion: startQuaternion.clone(),
+        targetQuaternion: targetQuaternion?.clone() ?? startQuaternion.clone(),
         startJoints,
         targetJoints: [...targetJoints],
         elapsed: 0,
