@@ -16,6 +16,7 @@ type ActiveCommand = {
  */
 export class GripperController {
   private active: ActiveCommand | null = null;
+  lastError: string | null = null;
 
   constructor(
     private readonly openValue = 255,
@@ -40,17 +41,24 @@ export class GripperController {
     data: MujocoData | null,
     actuatorId: number,
   ): Promise<State> {
-    if (
-      !data ||
-      actuatorId < 0 ||
-      actuatorId >= data.ctrl.length ||
-      this.active ||
-      !Number.isFinite(durationSeconds) ||
-      durationSeconds <= 0
-    ) {
+    if (!data) {
+      this.lastError = "Simulation data is unavailable";
+      return Promise.resolve(State.FAILED);
+    }
+    if (actuatorId < 0 || actuatorId >= data.ctrl.length) {
+      this.lastError = "No valid gripper actuator is configured";
+      return Promise.resolve(State.FAILED);
+    }
+    if (this.active) {
+      this.lastError = "Another gripper command is already active";
+      return Promise.resolve(State.FAILED);
+    }
+    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+      this.lastError = "Gripper duration must be a positive finite number";
       return Promise.resolve(State.FAILED);
     }
 
+    this.lastError = null;
     return new Promise<State>((resolve) => {
       this.active = { value, remaining: durationSeconds, resolve };
       data.ctrl[actuatorId] = value;
@@ -66,6 +74,7 @@ export class GripperController {
 
     if (command.remaining <= 0) {
       this.active = null;
+      this.lastError = null;
       command.resolve(State.SUCCEEDED);
     }
   }
@@ -74,6 +83,7 @@ export class GripperController {
     const command = this.active;
     if (!command) return;
     this.active = null;
+    this.lastError = "Gripper command was cancelled";
     command.resolve(State.FAILED);
   }
 }
