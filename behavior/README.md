@@ -17,8 +17,9 @@ objects, IK solving, or actuator commands.
 - The scenario builder uses `PickAndPlacePlanner`, shared with the legacy
   `SequenceAnimator`, so stacking coordinates and grasp-height compensation
   stay consistent.
-- The behavior-tree agent exposes `MoveToPose`, `OpenGripper`,
-  `CloseGripper`, and simulation-time `Wait` actions.
+- The behavior-tree agent exposes Cartesian `MoveToPose`, explicit
+  joint-space `MoveToHome`, `OpenGripper`, `CloseGripper`, and
+  simulation-time `Wait` actions.
 - `RobotMotionController` uses the existing `IkSystem.solve()` and advances
   joint/visual interpolation from the simulation loop.
 - `GripperController` owns timed gripper actuator commands.
@@ -33,6 +34,7 @@ The current primitive action signatures are. `MoveToPose` keeps its first four a
 | Action | Arguments | Result |
 |---|---|---|
 | `MoveToPose` | `x, y, z, durationSeconds, roll, pitch, yaw, cylindrical` | Promise resolving to SUCCEEDED/FAILED |
+| `MoveToHome` | `durationSeconds` | Interpolates to the configured seven-joint home pose |
 | `OpenGripper` | `durationSeconds` | Promise resolving to SUCCEEDED/FAILED |
 | `CloseGripper` | `durationSeconds` | Promise resolving to SUCCEEDED/FAILED |
 | `Wait` | `durationSeconds` | Promise resolving after simulation time elapses |
@@ -40,7 +42,7 @@ The current primitive action signatures are. `MoveToPose` keeps its first four a
 | `CompleteBatch` | none | Invokes the batch completion callback |
 | `ExecutePickAndPlaceBatch` | none | Legacy compatibility action |
 
-The motion action accepts an optional TCP orientation as XYZ Euler angles in radians; omitted angles default to the existing downward orientation (`roll = π`, `pitch = 0`, `yaw = 0`). The final `cylindrical` argument enables cylindrical interpolation for long workspace transits. It fails if
+The Cartesian motion action accepts an optional TCP orientation as XYZ Euler angles in radians; omitted angles default to the existing downward orientation (`roll = π`, `pitch = 0`, `yaw = 0`). The final `cylindrical` argument enables cylindrical interpolation for long workspace transits. `MoveToHome` deliberately uses the configured joint target rather than IK, matching the legacy animator's home behavior. Motion fails if
 there is no MuJoCo data, another motion is active, the duration is invalid, or
 IK cannot find a pose solution. The gripper actions fail if the actuator is
 missing or another timed gripper action is active.
