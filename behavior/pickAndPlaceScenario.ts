@@ -1,0 +1,60 @@
+import * as THREE from "three";
+import { resolvePickAndPlaceTargets } from "./PickAndPlacePlanner";
+
+export interface PickAndPlaceScenarioOptions {
+  positions: THREE.Vector3[];
+  trayPosition: THREE.Vector3;
+  isStacking: boolean;
+  droppedCount?: number;
+  markerIds?: number[];
+}
+
+const number = (value: number): string => {
+  if (!Number.isFinite(value)) throw new Error("Scenario contains a non-finite coordinate");
+  return Number(value.toFixed(6)).toString();
+};
+
+const action = (name: string, args: Array<number | string> = []): string =>
+  `action [${name}${args.length ? `, ${args.join(", ")}` : ""}]`;
+
+/**
+ * Build an object-aware pick-and-place behavior tree from target positions.
+ * Geometry comes from the same planner used by the legacy SequenceAnimator.
+ */
+export function buildPickAndPlaceScenario(options: PickAndPlaceScenarioOptions): string {
+  if (options.positions.length === 0) throw new Error("At least one pick target is required");
+
+  const multiplier = options.isStacking ? 0.8 : 2;
+  const nodes: string[] = [];
+  options.positions.forEach((position, index) => {
+    const plan = resolvePickAndPlaceTargets(
+      position, options.trayPosition, options.isStacking,
+      (options.droppedCount ?? 0) + index, true,
+    );
+    const move = (x: number, y: number, z: number, duration: number) =>
+      action("MoveToPose", [number(x), number(y), number(z), number(duration * multiplier)]);
+
+    nodes.push("sequence {");
+    nodes.push(`  ${move(plan.cube.x, plan.cube.y, plan.cube.z + 0.2, 2)}`);
+    nodes.push(`  ${action("OpenGripper", [number(0.5 * multiplier)])}`);
+    nodes.push(`  ${move(plan.cube.x, plan.cube.y, plan.cube.z, 4)}`);
+    nodes.push(`  ${action("CloseGripper", [number(0.5 * multiplier)])}`);
+    nodes.push(`  ${action("Wait", [number(1 * multiplier)])}`);
+    nodes.push(`  ${move(plan.cube.x, plan.cube.y, plan.cube.z + 0.2, 2)}`);
+    nodes.push(`  ${move(plan.drop.x, plan.drop.y, plan.hoverZ, 8)}`);
+    nodes.push(`  ${move(plan.drop.x, plan.drop.y, plan.dropZ, 2)}`);
+    nodes.push(`  ${action("OpenGripper", [number(0.5 * multiplier)])}`);
+    nodes.push(`  ${action("Wait", [number(1 * multiplier)])}`);
+    nodes.push(`  ${move(plan.drop.x, plan.drop.y, plan.hoverZ, 2)}`);
+    nodes.push(`  ${action("CompleteTarget", [String(options.markerIds?.[index] ?? -1)])}`);
+    nodes.push("}");
+  });
+
+  nodes.push("sequence {");
+  nodes.push(`  ${action("MoveToPose", ["0", "0", "0.45", "2"])}`);
+  nodes.push(`  ${action("OpenGripper", ["0.5"])}`);
+  nodes.push(`  ${action("CompleteBatch")}`);
+  nodes.push("}");
+
+  return `root {\n  sequence {\n${nodes.map((node) => `    ${node.replace(/\n/g, "\n    ")}`).join("\n")}\n  }\n}`;
+}
