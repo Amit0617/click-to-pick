@@ -121,7 +121,7 @@ export function UnifiedSidebar({
                 <option value="click-to-pick">Click to Pick (Manual Visual)</option>
                 <option value="ground-truth">Ground Truth (MuJoCo)</option>
                 <option value="gemini-robotics-er-2-preview"> Gemini Robotics ER (AI Model)</option>
-                <option value="gemini-flash-latest">Gemini 2.5 Flash (AI Model)</option>
+                <option value="gemini-flash-latest">Gemini Flash (AI Model)</option>
               </select>
               <ChevronDown className={`absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`} />
             </div>
