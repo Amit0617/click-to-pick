@@ -43,6 +43,7 @@ export class MujocoSim {
   speedMultiplier = 1;
 
   private userIkEnabled = false;
+  private lastExecutionError: string | null = null;
   private firstIkEnable = true; // Track first enable to enforce default rotation
 
   // Gizmo Interpolation State
@@ -432,13 +433,19 @@ export class MujocoSim {
     onFinished?: () => void,
     onFailed?: (reason: string) => void,
   ) {
-    if (!this.mjData || positions.length === 0) return;
+    if (!this.mjData || positions.length === 0) {
+      onFailed?.("Simulation is not initialized or no target positions were supplied");
+      return;
+    }
     // Do not let a second request replace the active animator/tree batch.
     if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running) {
-      console.warn("[PickAndPlace] Ignoring request: a batch is already running");
+      const reason = "A pick-and-place batch is already running";
+      console.warn("[PickAndPlace] Ignoring request:", reason);
+      onFailed?.(reason);
       return;
     }
 
+    this.lastExecutionError = null;
     this.pendingPickAndPlace = { positions, markerIds, onFinished, onFailed };
     this.ikSys.syncToSite(this.mjData);
     // The public pickup API always uses the regression-baseline workflow.
@@ -460,6 +467,7 @@ export class MujocoSim {
 
     try {
       this.behaviorTreeRunner.load(definition);
+      this.lastExecutionError = null;
       return true;
     } catch (error) {
       console.error("[BehaviorTree] Invalid workflow definition", error);
@@ -479,14 +487,38 @@ export class MujocoSim {
     }
 
     try {
+      this.lastExecutionError = null;
       this.behaviorTreeRunner.tick(0);
       this.setIkEnabled(false);
       return this.behaviorTreeRunner.isRunning ||
         this.behaviorTreeRunner.state === State.SUCCEEDED;
     } catch (error) {
+      this.lastExecutionError = error instanceof Error ? error.message : String(error);
+      this.motionController.cancel();
+      this.gripperController.cancel();
+      this.sequenceAnimator.reset();
+      this.behaviorTreeRunner.reset();
       console.error("[BehaviorTree] Failed to start workflow", error);
       return false;
     }
+  }
+
+  /** Snapshot for the future execution/diagnostics panel. */
+  getExecutionSnapshot() {
+    return {
+      state: this.behaviorTreeRunner.state,
+      isRunning: this.behaviorTreeRunner.isRunning,
+      nodes: this.behaviorTreeRunner.getNodeDetails(),
+      legacyStep: this.sequenceAnimator.running
+        ? {
+            index: this.sequenceAnimator.step,
+            name: this.sequenceAnimator.names[this.sequenceAnimator.step] ?? "Unknown step",
+          }
+        : null,
+      motionActive: this.motionController.isMoving,
+      gripperActive: this.gripperController.isActive,
+      error: this.lastExecutionError,
+    };
   }
 
   /** Cancel the active workflow and any asynchronous robot actions. */
@@ -539,6 +571,7 @@ export class MujocoSim {
           }
         },
         (reason) => {
+          this.lastExecutionError = reason;
           console.error("[PickAndPlace] Sequence failed", reason);
           finish(State.FAILED);
           try {
