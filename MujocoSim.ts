@@ -13,6 +13,8 @@ import { SequenceAnimator } from "./SequenceAnimator";
 import { BehaviorTreeRunner } from "./behavior/BehaviorTreeRunner";
 import { RobotMotionController } from "./behavior/RobotMotionController";
 import { GripperController } from "./behavior/GripperController";
+import { WaitController } from "./behavior/WaitController";
+import { buildPickAndPlaceScenario } from "./behavior/pickAndPlaceScenario";
 import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
 import { State } from "mistreevous";
 import { MujocoData, MujocoModel, MujocoModule } from "./types";
@@ -36,6 +38,7 @@ export class MujocoSim {
   behaviorTreeRunner: BehaviorTreeRunner;
   motionController: RobotMotionController;
   gripperController: GripperController;
+  waitController: WaitController;
 
   frameId: number | null = null;
   paused = false;
@@ -45,6 +48,10 @@ export class MujocoSim {
   private userIkEnabled = false;
   private lastExecutionError: string | null = null;
   private firstIkEnable = true; // Track first enable to enforce default rotation
+  private isStacking = false;
+  private trayBodyId = -1;
+  private droppedCount = 0;
+  private activeScenarioCallbacks: { onFinished?: () => void; onFailed?: (reason: string) => void } | null = null;
 
   // Gizmo Interpolation State
   private gizmoAnim = {
@@ -89,6 +96,7 @@ export class MujocoSim {
     this.sequenceAnimator = new SequenceAnimator();
     this.motionController = new RobotMotionController(this.ikSys, this.ikSys.target);
     this.gripperController = new GripperController();
+    this.waitController = new WaitController();
 
     // Both the compatibility batch action and reusable primitives are exposed
     // to scenarios. The default tree still uses the proven legacy batch while
@@ -118,6 +126,19 @@ export class MujocoSim {
           this.gripperController.open(duration, this.mjData, this.gripperActuatorId),
         CloseGripper: (duration = 0.5) =>
           this.gripperController.close(duration, this.mjData, this.gripperActuatorId),
+        Wait: (duration: number) => this.waitController.wait(duration),
+        CompleteTarget: (markerId: number) => {
+          if (markerId >= 0) this.renderSys.removeMarkerById(markerId);
+          this.droppedCount++;
+          return State.SUCCEEDED;
+        },
+        CompleteBatch: () => {
+          const callbacks = this.activeScenarioCallbacks;
+          this.activeScenarioCallbacks = null;
+          try { callbacks?.onFinished?.(); }
+          catch (error) { console.error("[PickAndPlace] Completion callback failed", error); }
+          return State.SUCCEEDED;
+        },
       },
       (event) => console.debug("[BehaviorTree] Node state changed", event),
     );
@@ -145,6 +166,14 @@ export class MujocoSim {
         }
 
     if (this.mjModel) {
+      this.isStacking = isStacking;
+      this.trayBodyId = -1;
+      for (let bodyId = 0; bodyId < this.mjModel.nbody; bodyId++) {
+        const bodyName = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
+        if (bodyName === "stack_base" || (!isStacking && bodyName === "tray")) {
+          this.trayBodyId = bodyId;
+        }
+      }
       this.ikSys.gripperSiteId = -1;
       this.gripperActuatorId = -1;
       for (let i = 0; i < this.mjModel.nsite; i++) {
@@ -301,7 +330,8 @@ export class MujocoSim {
           this.behaviorTreeRunner.isRunning ||
           this.sequenceAnimator.running ||
           this.motionController.isMoving ||
-          this.gripperController.isActive
+          this.gripperController.isActive ||
+          this.waitController.isWaiting
         ) {
           const actionDelta = (1 / 60) * this.speedMultiplier;
           if (this.sequenceAnimator.running) {
@@ -319,6 +349,7 @@ export class MujocoSim {
           if (this.gripperController.isActive) {
             this.gripperController.update(actionDelta, this.mjData, this.gripperActuatorId);
           }
+          if (this.waitController.isWaiting) this.waitController.update(actionDelta);
 
           if (this.behaviorTreeRunner.isRunning) {
             try {
@@ -328,6 +359,7 @@ export class MujocoSim {
                 // continuing to command the robot in the background.
                 this.motionController.cancel();
                 this.gripperController.cancel();
+                this.waitController.cancel();
                 if (this.sequenceAnimator.running) this.sequenceAnimator.stop();
                 this.cancelActiveBatch?.();
                 this.cancelActiveBatch = null;
@@ -337,6 +369,7 @@ export class MujocoSim {
                     this.motionController.lastError ??
                     this.gripperController.lastError ??
                     "Behavior tree execution failed";
+                  this.failActiveScenario(this.lastExecutionError);
                 }
               }
             } catch (error) {
@@ -344,10 +377,12 @@ export class MujocoSim {
                 error instanceof Error ? error.message : String(error);
               this.motionController.cancel();
               this.gripperController.cancel();
+              this.waitController.cancel();
               this.sequenceAnimator.stop();
               this.cancelActiveBatch?.();
               this.cancelActiveBatch = null;
               this.pendingPickAndPlace = null;
+              this.failActiveScenario(this.lastExecutionError);
               this.behaviorTreeRunner.reset();
               console.error("[BehaviorTree] Runtime error", error);
             }
@@ -501,13 +536,40 @@ export class MujocoSim {
       return;
     }
 
+    if (this.trayBodyId < 0) {
+      const reason = "No tray or stacking base was found in the MuJoCo scene";
+      this.lastExecutionError = reason;
+      onFailed?.(reason);
+      return;
+    }
+
     this.lastExecutionError = null;
-    this.pendingPickAndPlace = { positions, markerIds, onFinished, onFailed };
-    this.ikSys.syncToSite(this.mjData);
-    // The public pickup API always uses the regression-baseline workflow.
-    this.behaviorTreeRunner.load(DEFAULT_PICK_AND_PLACE_TREE);
-    this.behaviorTreeRunner.tick(0);
-    this.setIkEnabled(false);
+    this.activeScenarioCallbacks = { onFinished, onFailed };
+    const trayOffset = this.trayBodyId * 3;
+    const trayPosition = new THREE.Vector3(
+      this.mjData.xpos[trayOffset],
+      this.mjData.xpos[trayOffset + 1],
+      this.mjData.xpos[trayOffset + 2],
+    );
+    try {
+      const definition = buildPickAndPlaceScenario({
+        positions,
+        trayPosition,
+        isStacking: this.isStacking,
+        droppedCount: this.droppedCount,
+        markerIds,
+      });
+      this.ikSys.syncToSite(this.mjData);
+      this.behaviorTreeRunner.load(definition);
+      if (!this.startBehaviorTree()) {
+        const reason = this.lastExecutionError ?? "Unable to start pick-and-place scenario";
+        this.failActiveScenario(reason);
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.lastExecutionError = reason;
+      this.failActiveScenario(reason);
+    }
   }
 
   /** Load an MDSL workflow for editor-driven execution. */
@@ -588,11 +650,20 @@ export class MujocoSim {
     this.sequenceAnimator.reset();
     this.motionController.cancel();
     this.gripperController.cancel();
+    this.waitController.cancel();
+    this.failActiveScenario("Workflow cancelled");
     this.cancelActiveBatch?.();
     this.cancelActiveBatch = null;
     this.pendingPickAndPlace = null;
     this.behaviorTreeRunner.reset();
     this.syncIkState();
+  }
+
+  private failActiveScenario(reason: string): void {
+    const callbacks = this.activeScenarioCallbacks;
+    this.activeScenarioCallbacks = null;
+    try { callbacks?.onFailed?.(reason); }
+    catch (error) { console.error("[PickAndPlace] Failure callback failed", error); }
   }
 
   private pendingPickAndPlace: {
@@ -663,6 +734,9 @@ export class MujocoSim {
     this.sequenceAnimator.reset();
     this.motionController.cancel();
     this.gripperController.cancel();
+    this.waitController.cancel();
+    this.failActiveScenario("Simulation reset");
+    this.droppedCount = 0;
     this.cancelActiveBatch?.();
     this.cancelActiveBatch = null;
     this.behaviorTreeRunner.reset();
@@ -723,6 +797,8 @@ export class MujocoSim {
     this.sequenceAnimator.reset();
     this.motionController.cancel();
     this.gripperController.cancel();
+    this.waitController.cancel();
+    this.failActiveScenario("Simulation disposed");
     this.cancelActiveBatch?.();
     this.cancelActiveBatch = null;
     this.pendingPickAndPlace = null;
