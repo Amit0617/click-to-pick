@@ -1,25 +1,65 @@
 /**
  * Transitional default scenario.
  *
- * The legacy animator is intentionally wrapped as one asynchronous leaf while
- * its internal motion phases are extracted into independent behavior actions.
+ * The existing animator remains the regression baseline for the full task.
+ * New workflows can instead compose the reusable action primitives exposed
+ * by MujocoSim's behavior-tree agent.
  */
 export const DEFAULT_PICK_AND_PLACE_TREE = `root {
   action [ExecutePickAndPlaceBatch]
 }`;
 
-/** Action identifiers reserved for the extracted robotics action library. */
+/**
+ * A small diagnostic workflow demonstrating the primitive action interface.
+ * It is intentionally not the default pick-and-place task: it does not include
+ * object-aware grasp planning, collision checking, or drop-off placement.
+ */
+export const PRIMITIVE_ACTION_EXAMPLE_TREE = `root {
+  sequence {
+    action [MoveToPose, 0.35, 0.0, 0.45, 1.5]
+    action [OpenGripper, 0.5]
+    action [MoveToPose, 0.35, 0.0, 0.30, 0.8]
+    action [CloseGripper, 0.5]
+  }
+}`;
+
 export const PICK_AND_PLACE_ACTIONS = [
-  "MoveAboveTarget",
-  "MoveToPreGrasp",
+  "MoveToPose",
   "OpenGripper",
-  "MoveToGrasp",
   "CloseGripper",
-  "LiftTarget",
-  "MoveToDropoff",
-  "MoveToRelease",
-  "RetreatFromDropoff",
-  "CompleteTarget",
+  "ExecutePickAndPlaceBatch",
 ] as const;
 
 export type PickAndPlaceAction = (typeof PICK_AND_PLACE_ACTIONS)[number];
+
+export const ROBOT_ACTION_CATALOG = [
+  {
+    name: "MoveToPose",
+    category: "motion",
+    description: "Move the TCP to a Cartesian position using the active IK solver.",
+    arguments: [
+      { name: "x", type: "number", unit: "m", required: true },
+      { name: "y", type: "number", unit: "m", required: true },
+      { name: "z", type: "number", unit: "m", required: true },
+      { name: "duration", type: "number", unit: "s", default: 1 },
+    ],
+  },
+  {
+    name: "OpenGripper",
+    category: "end-effector",
+    description: "Command the gripper open and hold the command for a duration.",
+    arguments: [{ name: "duration", type: "number", unit: "s", default: 0.5 }],
+  },
+  {
+    name: "CloseGripper",
+    category: "end-effector",
+    description: "Command the gripper closed and hold the command for a duration.",
+    arguments: [{ name: "duration", type: "number", unit: "s", default: 0.5 }],
+  },
+  {
+    name: "ExecutePickAndPlaceBatch",
+    category: "compatibility",
+    description: "Run the existing complete pick-and-place sequence.",
+    arguments: [],
+  },
+] as const;
