@@ -10,10 +10,15 @@ objects, IK solving, or actuator commands.
   inspecting node state, and resetting the tree.
 - `MujocoSim.loadBehaviorTree()`, `startBehaviorTree()`, and
   `stopBehaviorTree()` expose workflow lifecycle controls.
-- The default public `pickupItems()` path always loads the regression-baseline
-  workflow, which delegates to the existing `SequenceAnimator`.
-- The behavior-tree agent also exposes `MoveToPose`, `OpenGripper`, and
-  `CloseGripper` actions for independently composed workflows.
+- The public `pickupItems()` path now builds an object-aware behavior tree
+  from the supplied targets and current tray/stacking configuration.
+- `pickAndPlaceScenario.ts` expands each target into approach, open, lower,
+  grasp, wait, lift, transfer, release, retreat, and completion actions.
+- The scenario builder uses `PickAndPlacePlanner`, shared with the legacy
+  `SequenceAnimator`, so stacking coordinates and grasp-height compensation
+  stay consistent.
+- The behavior-tree agent exposes `MoveToPose`, `OpenGripper`,
+  `CloseGripper`, and simulation-time `Wait` actions.
 - `RobotMotionController` uses the existing `IkSystem.solve()` and advances
   joint/visual interpolation from the simulation loop.
 - `GripperController` owns timed gripper actuator commands.
@@ -27,20 +32,23 @@ The current primitive action signatures are. `MoveToPose` keeps its first four a
 
 | Action | Arguments | Result |
 |---|---|---|
-| `MoveToPose` | `x, y, z, durationSeconds, roll, pitch, yaw` | Promise resolving to SUCCEEDED/FAILED |
+| `MoveToPose` | `x, y, z, durationSeconds, roll, pitch, yaw, cylindrical` | Promise resolving to SUCCEEDED/FAILED |
 | `OpenGripper` | `durationSeconds` | Promise resolving to SUCCEEDED/FAILED |
 | `CloseGripper` | `durationSeconds` | Promise resolving to SUCCEEDED/FAILED |
-| `ExecutePickAndPlaceBatch` | none | Runs the legacy complete task |
+| `Wait` | `durationSeconds` | Promise resolving after simulation time elapses |
+| `CompleteTarget` | `markerId` | Removes the completed target marker and advances stacking count |
+| `CompleteBatch` | none | Invokes the batch completion callback |
+| `ExecutePickAndPlaceBatch` | none | Legacy compatibility action |
 
-The motion action accepts an optional TCP orientation as XYZ Euler angles in radians; omitted angles default to the existing downward orientation (`roll = π`, `pitch = 0`, `yaw = 0`). It fails if
+The motion action accepts an optional TCP orientation as XYZ Euler angles in radians; omitted angles default to the existing downward orientation (`roll = π`, `pitch = 0`, `yaw = 0`). The final `cylindrical` argument enables cylindrical interpolation for long workspace transits. It fails if
 there is no MuJoCo data, another motion is active, the duration is invalid, or
 IK cannot find a pose solution. The gripper actions fail if the actuator is
 missing or another timed gripper action is active.
 
 See `PRIMITIVE_ACTION_EXAMPLE_TREE` in `defaultPickAndPlace.ts` for a small
-MDSL example. It is a diagnostic example, not a safe object-aware grasp
-workflow: it does not perform collision checking or calculate object-specific
-grasp/drop poses.
+MDSL example. It remains a diagnostic example, not a complete object-aware
+workflow. The generated default scenario uses target-specific grasp/drop poses,
+but it does not perform collision checking or verify grasp success.
 
 ## Failure and cancellation semantics
 
@@ -56,12 +64,11 @@ grasp/drop poses.
 
 ## Next migration steps
 
-1. Extend `PickAndPlacePlanner` with robot/scene-specific grasp and placement strategies; the current cube/tray geometry has been extracted from `SequenceAnimator`.
-2. Build a complete object-aware workflow from primitive actions and compare
-   its behavior against the current default task.
-3. Add gripper calibration and orientation arguments to the action schema.
-4. Add structured execution history and failure/recovery nodes.
-5. Build the IDE editor against the action catalog and serialized MDSL/JSON
+1. Add grasp verification and recovery branches (the current workflow assumes
+   the close-gripper action successfully grasps the cube).
+2. Add collision-aware path planning and robot-specific motion calibration.
+3. Add structured execution history, per-object metrics, and failure details.
+4. Build the IDE editor against the action catalog and serialized MDSL/JSON
    workflow format once the runtime contract is stable.
 
 ## Runtime semantics
