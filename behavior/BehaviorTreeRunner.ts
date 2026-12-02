@@ -33,8 +33,11 @@ export class BehaviorTreeRunner {
 
   /** Replace the loaded workflow. Active actions must be cancelled by the caller first. */
   load(definition: string): void {
+    // Parse and validate the replacement before disturbing the active tree.
+    // A malformed editor draft must not destroy the last valid workflow.
+    const replacement = this.createTree(definition);
     this.tree.reset();
-    this.tree = this.createTree(definition);
+    this.tree = replacement;
   }
 
   /** Advance the tree once using the simulation's elapsed time in seconds. */
