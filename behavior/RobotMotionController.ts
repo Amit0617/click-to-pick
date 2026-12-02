@@ -56,6 +56,7 @@ export class RobotMotionController {
     // visible start pose so interpolation begins without a one-frame jump.
     this.target.position.copy(startPosition);
     this.target.quaternion.copy(startQuaternion);
+    this.target.updateMatrixWorld(true);
     if (!solution) return Promise.resolve(State.FAILED);
 
     return new Promise<State>((resolve) => {
