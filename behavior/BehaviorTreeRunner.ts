@@ -10,22 +10,31 @@ type MistreevousAgent = ConstructorParameters<typeof BehaviourTree>[1];
  * Thin adapter around Mistreevous.
  *
  * The runner deliberately knows nothing about MuJoCo, Three.js, IK, or grippers.
- * Robotics actions are supplied by the caller as an agent object. Long-running
- * actions should return State.RUNNING until their operation completes.
+ * Robotics actions are supplied by the caller as an agent object.
  */
 export class BehaviorTreeRunner {
-  private readonly tree: BehaviourTree;
+  private tree: BehaviourTree;
   private deltaSeconds = 1 / 60;
 
   constructor(
     definition: string,
-    agent: object,
-    onNodeStateChange?: BehaviourTreeStateListener,
+    private readonly agent: object,
+    private readonly onNodeStateChange?: BehaviourTreeStateListener,
   ) {
-    this.tree = new BehaviourTree(definition, agent as MistreevousAgent, {
+    this.tree = this.createTree(definition);
+  }
+
+  private createTree(definition: string): BehaviourTree {
+    return new BehaviourTree(definition, this.agent as MistreevousAgent, {
       getDeltaTime: () => this.deltaSeconds,
-      onNodeStateChange,
+      onNodeStateChange: this.onNodeStateChange,
     });
+  }
+
+  /** Replace the loaded workflow. Active actions must be cancelled by the caller first. */
+  load(definition: string): void {
+    this.tree.reset();
+    this.tree = this.createTree(definition);
   }
 
   /** Advance the tree once using the simulation's elapsed time in seconds. */
@@ -43,15 +52,11 @@ export class BehaviorTreeRunner {
     return this.tree.isRunning();
   }
 
-  /** Node-level state is exposed for the execution/diagnostics panel. */
   getNodeDetails() {
     return this.tree.getTreeNodeDetails();
   }
 
-  /**
-   * Reset Mistreevous state only. Action implementations remain responsible
-   * for cancelling any external motion or asynchronous work they started.
-   */
+  /** Resets tree state only; active robotics operations must also be cancelled. */
   reset(): void {
     this.tree.reset();
   }
