@@ -287,7 +287,12 @@ export class MujocoSim {
       }
 
       if (!this.paused) {
-        if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running) {
+        if (
+          this.behaviorTreeRunner.isRunning ||
+          this.sequenceAnimator.running ||
+          this.motionController.isMoving ||
+          this.gripperController.isActive
+        ) {
           const actionDelta = (1 / 60) * this.speedMultiplier;
           if (this.sequenceAnimator.running) {
             this.sequenceAnimator.update(
@@ -304,7 +309,39 @@ export class MujocoSim {
           if (this.gripperController.isActive) {
             this.gripperController.update(actionDelta, this.mjData, this.gripperActuatorId);
           }
-          this.behaviorTreeRunner.tick(actionDelta);
+
+          if (this.behaviorTreeRunner.isRunning) {
+            try {
+              const treeState = this.behaviorTreeRunner.tick(actionDelta);
+              if (treeState === State.FAILED || treeState === State.SUCCEEDED) {
+                // A terminal tree must not leave a parallel/abandoned action
+                // continuing to command the robot in the background.
+                this.motionController.cancel();
+                this.gripperController.cancel();
+                if (this.sequenceAnimator.running) this.sequenceAnimator.stop();
+                this.cancelActiveBatch?.();
+                this.cancelActiveBatch = null;
+                this.pendingPickAndPlace = null;
+                if (treeState === State.FAILED) {
+                  this.lastExecutionError ??=
+                    this.motionController.lastError ??
+                    this.gripperController.lastError ??
+                    "Behavior tree execution failed";
+                }
+              }
+            } catch (error) {
+              this.lastExecutionError =
+                error instanceof Error ? error.message : String(error);
+              this.motionController.cancel();
+              this.gripperController.cancel();
+              this.sequenceAnimator.stop();
+              this.cancelActiveBatch?.();
+              this.cancelActiveBatch = null;
+              this.pendingPickAndPlace = null;
+              this.behaviorTreeRunner.reset();
+              console.error("[BehaviorTree] Runtime error", error);
+            }
+          }
           this.setIkEnabled(false);
         } else {
           this.syncIkState();
@@ -598,6 +635,7 @@ export class MujocoSim {
   reset() {
     if (!this.mjModel || !this.mjData) return;
     this.renderSys.clearErMarkers();
+    this.lastExecutionError = null;
     this.gizmoAnim.active = false;
     this.sequenceAnimator.reset();
     this.motionController.cancel();
