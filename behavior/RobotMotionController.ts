@@ -89,6 +89,49 @@ export class RobotMotionController {
     });
   }
 
+  /** Move directly to a known joint configuration without invoking IK. */
+  moveToJoints(
+    targetJoints: number[],
+    durationSeconds: number,
+    data: MujocoData | null,
+  ): Promise<State> {
+    if (!data) {
+      this.lastError = "Simulation data is unavailable";
+      return Promise.resolve(State.FAILED);
+    }
+    if (this.active) {
+      this.lastError = "Another Cartesian motion is already active";
+      return Promise.resolve(State.FAILED);
+    }
+    if (targetJoints.length !== 7 || targetJoints.some((joint) => !Number.isFinite(joint))) {
+      this.lastError = "A joint-space target must contain seven finite values";
+      return Promise.resolve(State.FAILED);
+    }
+    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+      this.lastError = "Motion duration must be a positive finite number";
+      return Promise.resolve(State.FAILED);
+    }
+
+    this.lastError = null;
+    const startPosition = this.target.position.clone();
+    const startQuaternion = this.target.quaternion.clone();
+    const startJoints = Array.from(data.qpos.slice(0, 7));
+    return new Promise<State>((resolve) => {
+      this.active = {
+        startPosition,
+        targetPosition: startPosition.clone(),
+        startQuaternion,
+        targetQuaternion: startQuaternion.clone(),
+        startJoints,
+        targetJoints: [...targetJoints],
+        elapsed: 0,
+        duration: durationSeconds,
+        cylindrical: false,
+        resolve,
+      };
+    });
+  }
+
   update(deltaSeconds: number, data: MujocoData): void {
     const motion = this.active;
     if (!motion) return;
