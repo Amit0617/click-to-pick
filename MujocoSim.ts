@@ -517,7 +517,9 @@ export class MujocoSim {
         : null,
       motionActive: this.motionController.isMoving,
       gripperActive: this.gripperController.isActive,
-      error: this.lastExecutionError,
+      error: this.lastExecutionError ??
+        this.motionController.lastError ??
+        this.gripperController.lastError,
     };
   }
 
