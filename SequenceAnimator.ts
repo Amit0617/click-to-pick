@@ -142,6 +142,10 @@ export class SequenceAnimator {
         this.curCubeIdx = 0;
         this.droppedCount = 0;
         this.gripperVal = 0;
+        this.onPickupComplete = undefined;
+        this.onFinished = undefined;
+        this.onFailed = undefined;
+        this.onStepStarted = undefined;
     }
 
     // Called every frame to smoothly move the joints towards destination
