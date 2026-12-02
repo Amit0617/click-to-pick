@@ -425,27 +425,21 @@ export class MujocoSim {
     if (!batch || !this.mjData) return Promise.resolve(State.FAILED);
 
     this.pendingPickAndPlace = null;
-    this.sequenceAnimator.start(
-      this.ikSys.target,
-      this.mjData,
-      this.ikSys,
-      { positions: batch.positions, markerIds: batch.markerIds },
-      (markerId) => this.renderSys.removeMarkerById(markerId),
-      () => {
-        batch.onFinished?.();
-        resolveBatch();
-      },
-    );
+    return new Promise<State>((resolve) => {
+      this.sequenceAnimator.start(
+        this.ikSys.target,
+        this.mjData!,
+        this.ikSys,
+        { positions: batch.positions, markerIds: batch.markerIds },
+        (markerId) => this.renderSys.removeMarkerById(markerId),
+        () => {
+          batch.onFinished?.();
+          resolve(State.SUCCEEDED);
+        },
+      );
 
-    if (!this.sequenceAnimator.running) return Promise.resolve(State.FAILED);
-
-    let resolveBatch!: (state: State) => void;
-    const completion = new Promise<State>((resolve) => {
-      resolveBatch = resolve;
+      if (!this.sequenceAnimator.running) resolve(State.FAILED);
     });
-    // Rebind completion after start: start is synchronous, completion must be
-    // created before the callback can run (the animator completes asynchronously).
-    return completion;
   }
 
   reset() {
