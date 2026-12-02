@@ -97,10 +97,20 @@ export class MujocoSim {
       DEFAULT_PICK_AND_PLACE_TREE,
       {
         ExecutePickAndPlaceBatch: () => this.executeLegacyPickAndPlaceBatch(),
-        MoveToPose: (x: number, y: number, z: number, duration = 1) =>
+        MoveToPose: (
+          x: number,
+          y: number,
+          z: number,
+          duration = 1,
+          roll = Math.PI,
+          pitch = 0,
+          yaw = 0,
+        ) =>
           this.motionController.moveToPose(
             new THREE.Vector3(x, y, z),
-            new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0)),
+            new THREE.Quaternion().setFromEuler(
+              new THREE.Euler(roll, pitch, yaw, "XYZ"),
+            ),
             duration,
             this.mjData,
           ),
