@@ -36,12 +36,15 @@ export const ROBOT_ACTION_CATALOG = [
   {
     name: "MoveToPose",
     category: "motion",
-    description: "Move the TCP to a Cartesian position using the active IK solver.",
+    description: "Move the TCP to a Cartesian pose using the active IK solver.",
     arguments: [
       { name: "x", type: "number", unit: "m", required: true },
       { name: "y", type: "number", unit: "m", required: true },
       { name: "z", type: "number", unit: "m", required: true },
       { name: "duration", type: "number", unit: "s", default: 1 },
+      { name: "roll", type: "number", unit: "rad", default: 3.14159 },
+      { name: "pitch", type: "number", unit: "rad", default: 0 },
+      { name: "yaw", type: "number", unit: "rad", default: 0 },
     ],
   },
   {
