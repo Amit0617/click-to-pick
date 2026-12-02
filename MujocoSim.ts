@@ -560,6 +560,7 @@ export class MujocoSim {
         isStacking: this.isStacking,
         droppedCount: this.droppedCount,
         markerIds,
+        initialHeight: this.ikSys.target.position.z,
       });
       this.ikSys.syncToSite(this.mjData);
       this.behaviorTreeRunner.load(definition);
