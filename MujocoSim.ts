@@ -113,6 +113,7 @@ export class MujocoSim {
           roll = Math.PI,
           pitch = 0,
           yaw = 0,
+          cylindrical = false,
         ) =>
           this.motionController.moveToPose(
             new THREE.Vector3(x, y, z),
@@ -121,6 +122,7 @@ export class MujocoSim {
             ),
             duration,
             this.mjData,
+            { cylindrical },
           ),
         OpenGripper: (duration = 0.5) =>
           this.gripperController.open(duration, this.mjData, this.gripperActuatorId),
