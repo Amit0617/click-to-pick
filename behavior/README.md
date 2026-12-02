@@ -1,53 +1,72 @@
 # Behavior-tree execution
 
-Click-to-Pick uses Mistreevous as the behavior-tree runtime. The runtime is
+Click-to-Pick uses Mistreevous as its behavior-tree runtime. The runtime is
 kept behind `BehaviorTreeRunner`; it does not own MuJoCo state, Three.js
 objects, IK solving, or actuator commands.
 
-## Current status
+## Current implementation
 
-- Mistreevous is installed as the behavior-tree runtime.
-- `BehaviorTreeRunner` provides a small adapter for stepping, inspecting, and
-  resetting a tree.
-- `DEFAULT_PICK_AND_PLACE_TREE` captures the intended high-level action order.
-- The existing `SequenceAnimator` remains the active execution path for now.
-  This is deliberate: replacing the working motion pipeline before its
-  primitives have been separated would risk regressions in IK and grasping.
+- `BehaviorTreeRunner` supports loading MDSL definitions, stepping the tree,
+  inspecting node state, and resetting the tree.
+- `MujocoSim.loadBehaviorTree()`, `startBehaviorTree()`, and
+  `stopBehaviorTree()` expose workflow lifecycle controls.
+- The default public `pickupItems()` path always loads the regression-baseline
+  workflow, which delegates to the existing `SequenceAnimator`.
+- The behavior-tree agent also exposes `MoveToPose`, `OpenGripper`, and
+  `CloseGripper` actions for independently composed workflows.
+- `RobotMotionController` uses the existing `IkSystem.solve()` and advances
+  joint/visual interpolation from the simulation loop.
+- `GripperController` owns timed gripper actuator commands.
+- The animator now reports setup and IK failures instead of silently
+  continuing with unchanged joint targets.
 
-## Action contract
+## Primitive action interface
 
-The tree's agent/blackboard supplies action functions such as
-`MoveAboveTarget`, `MoveToGrasp`, and `CloseGripper`.
+The current primitive action signatures are:
 
-An action should be non-blocking. It should initiate an operation once, return
-`State.RUNNING` while that operation is in progress, then return
-`State.SUCCEEDED` or `State.FAILED` when it completes. For asynchronous work,
-Mistreevous also supports a Promise resolving to a terminal state.
+| Action | Arguments | Result |
+|---|---|---|
+| `MoveToPose` | `x, y, z, durationSeconds` | Promise resolving to SUCCEEDED/FAILED |
+| `OpenGripper` | `durationSeconds` | Promise resolving to SUCCEEDED/FAILED |
+| `CloseGripper` | `durationSeconds` | Promise resolving to SUCCEEDED/FAILED |
+| `ExecutePickAndPlaceBatch` | none | Runs the legacy complete task |
 
-Actions should delegate to reusable robotics capabilities rather than
-reimplementing them. In particular, IK remains in `IkSystem`, and the existing
-joint interpolation and actuator behavior should be extracted into reusable
-motion/action services before the legacy animator is retired.
+The motion action uses a fixed downward TCP orientation for now. It fails if
+there is no MuJoCo data, another motion is active, the duration is invalid, or
+IK cannot find a pose solution. The gripper actions fail if the actuator is
+missing or another timed gripper action is active.
 
-## Planned migration
+See `PRIMITIVE_ACTION_EXAMPLE_TREE` in `defaultPickAndPlace.ts` for a small
+MDSL example. It is a diagnostic example, not a safe object-aware grasp
+workflow: it does not perform collision checking or calculate object-specific
+grasp/drop poses.
 
-1. Keep current pick-and-place behavior as the regression baseline.
-2. Extract target resolution (live body IDs vs. supplied 3D positions), tray
-   placement, pose planning, joint interpolation, and gripper commands from
-   `SequenceAnimator` into independently callable services/actions.
-3. Implement the blackboard/agent that binds the action identifiers in
-   `DEFAULT_PICK_AND_PLACE_TREE` to those services.
-4. Tick the tree from the simulation loop only while simulation execution is
-   advancing; expose node state changes to the diagnostics console.
-5. Move the default workflow to a scenario/configuration and add repeat,
-   retry, and recovery branches only after the straight-line behavior matches
-   the current baseline.
-6. Add an editor after the runtime contract and serialized scenario format are
-   stable. The editor should edit tree definitions, not own execution logic.
+## Failure and cancellation semantics
 
-## Important runtime semantics
+- An IK failure in `SequenceAnimator` stops the legacy sequence and resolves
+  the behavior-tree action as FAILED.
+- Motion and gripper actions resolve only after their simulation-time updates
+  complete.
+- `stopBehaviorTree()` and simulation reset cancel active operations and
+  resolve their pending actions as FAILED.
+- Mistreevous tree reset alone does not cancel external robot motion; the
+  `MujocoSim` lifecycle methods perform both operations.
+- The simulation loop advances actions only while the simulation is unpaused.
 
-Mistreevous `step()` advances the tree; it does not advance MuJoCo physics.
-Long-running robotics actions must report their own completion state. Resetting
-the tree resets tree-node state only; action implementations must also cancel
-or safely settle any motion they started.
+## Next migration steps
+
+1. Extract object/tray target resolution and stacking placement from
+   `SequenceAnimator` into planning services.
+2. Build a complete object-aware workflow from primitive actions and compare
+   its behavior against the current default task.
+3. Add gripper calibration and orientation arguments to the action schema.
+4. Add structured execution history and failure/recovery nodes.
+5. Build the IDE editor against the action catalog and serialized MDSL/JSON
+   workflow format once the runtime contract is stable.
+
+## Runtime semantics
+
+Mistreevous `step()` advances behavior-tree nodes; it does not advance MuJoCo
+physics. Long-running actions return promises that resolve to
+`State.SUCCEEDED` or `State.FAILED`. Their controllers are advanced by the
+simulation loop independently of the tree.
