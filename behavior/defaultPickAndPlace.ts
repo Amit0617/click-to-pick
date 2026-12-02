@@ -23,6 +23,7 @@ export const PRIMITIVE_ACTION_EXAMPLE_TREE = `root {
 
 export const PICK_AND_PLACE_ACTIONS = [
   "MoveToPose",
+  "MoveToHome",
   "OpenGripper",
   "CloseGripper",
   "Wait",
