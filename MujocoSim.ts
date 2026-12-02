@@ -430,6 +430,7 @@ export class MujocoSim {
     positions: THREE.Vector3[],
     markerIds: number[],
     onFinished?: () => void,
+    onFailed?: (reason: string) => void,
   ) {
     if (!this.mjData || positions.length === 0) return;
     // Do not let a second request replace the active animator/tree batch.
@@ -438,7 +439,7 @@ export class MujocoSim {
       return;
     }
 
-    this.pendingPickAndPlace = { positions, markerIds, onFinished };
+    this.pendingPickAndPlace = { positions, markerIds, onFinished, onFailed };
     this.ikSys.syncToSite(this.mjData);
     // The public pickup API always uses the regression-baseline workflow.
     this.behaviorTreeRunner.load(DEFAULT_PICK_AND_PLACE_TREE);
@@ -490,7 +491,7 @@ export class MujocoSim {
 
   /** Cancel the active workflow and any asynchronous robot actions. */
   stopBehaviorTree(): void {
-    this.sequenceAnimator.stop();
+    this.sequenceAnimator.reset();
     this.motionController.cancel();
     this.gripperController.cancel();
     this.cancelActiveBatch?.();
@@ -504,6 +505,7 @@ export class MujocoSim {
     positions: THREE.Vector3[];
     markerIds: number[];
     onFinished?: () => void;
+    onFailed?: (reason: string) => void;
   } | null = null;
   private cancelActiveBatch: (() => void) | null = null;
 
@@ -539,6 +541,11 @@ export class MujocoSim {
         (reason) => {
           console.error("[PickAndPlace] Sequence failed", reason);
           finish(State.FAILED);
+          try {
+            batch.onFailed?.(reason);
+          } catch (error) {
+            console.error("[PickAndPlace] Failure callback failed", error);
+          }
         },
         (step, name, target) => {
           console.debug("[PickAndPlace] Step started", {
