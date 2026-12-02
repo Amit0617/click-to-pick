@@ -406,6 +406,11 @@ export class MujocoSim {
     onFinished?: () => void,
   ) {
     if (!this.mjData || positions.length === 0) return;
+    // Do not let a second request replace the active animator/tree batch.
+    if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running) {
+      console.warn("[PickAndPlace] Ignoring request: a batch is already running");
+      return;
+    }
 
     this.pendingPickAndPlace = { positions, markerIds, onFinished };
     this.ikSys.syncToSite(this.mjData);
