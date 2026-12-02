@@ -133,6 +133,8 @@ export class MujocoSim {
             [1.707, -1.754, 0.003, -2.702, 0.003, 0.951, 2.49],
             duration,
             this.mjData,
+            new THREE.Vector3(0, 0, 0.45),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0)),
           ),
         Wait: (duration: number) => this.waitController.wait(duration),
         CompleteTarget: (markerId: number) => {
