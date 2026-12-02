@@ -14,6 +14,9 @@ importers:
       '@mujoco/mujoco':
         specifier: ^4.1.0
         version: 4.1.0
+      mistreevous:
+        specifier: ^4.3.1
+        version: 4.3.1
       lucide-react:
         specifier: ^0.552.0
         version: 0.552.0(react@19.2.5)
@@ -47,6 +50,11 @@ importers:
         version: 6.4.2(@types/node@22.19.17)
 
 packages:
+  lotto-draw@1.0.2:
+    resolution: {tarball: https://registry.npmjs.org/lotto-draw/-/lotto-draw-1.0.2.tgz}
+
+  mistreevous@4.3.1:
+    resolution: {tarball: https://registry.npmjs.org/mistreevous/-/mistreevous-4.3.1.tgz}
 
   '@babel/code-frame@7.29.0':
     resolution: {integrity: sha512-9NhCeYjq9+3uxgdtp20LSiJXJvN0FeCtNGpJxuMFZ1Kv3cWUNb6DOhJwUvcVCzKGR66cw4njwM6hrJLqgOwbcw==}
@@ -1058,6 +1066,12 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
+  lotto-draw@1.0.2: {}
+
+  mistreevous@4.3.1:
+    dependencies:
+      lotto-draw: 1.0.2
+
 
   '@babel/code-frame@7.29.0':
     dependencies:
