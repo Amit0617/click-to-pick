@@ -1,8 +1,10 @@
 import { BehaviourTree, State } from "mistreevous";
-import type { Agent, BehaviourTreeOptions } from "mistreevous";
+import type { BehaviourTreeOptions } from "mistreevous";
 
 export type BehaviourTreeStateListener =
   NonNullable<BehaviourTreeOptions["onNodeStateChange"]>;
+
+type MistreevousAgent = ConstructorParameters<typeof BehaviourTree>[1];
 
 /**
  * Thin adapter around Mistreevous.
@@ -17,10 +19,10 @@ export class BehaviorTreeRunner {
 
   constructor(
     definition: string,
-    agent: Agent,
+    agent: object,
     onNodeStateChange?: BehaviourTreeStateListener,
   ) {
-    this.tree = new BehaviourTree(definition, agent, {
+    this.tree = new BehaviourTree(definition, agent as MistreevousAgent, {
       getDeltaTime: () => this.deltaSeconds,
       onNodeStateChange,
     });
