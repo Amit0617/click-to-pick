@@ -611,6 +611,22 @@ export function App() {
                   }
                   return prev;
                 });
+            }, (reason) => {
+                // Keep the detected targets available so the user can retry.
+                setIsPickingUp(false);
+                setPlaybackSpeed(1);
+                simRef.current?.setSpeedMultiplier(1);
+                console.error("[PickAndPlace] Execution failed:", reason);
+                setLogs(prev => {
+                  const targetedIdx = prev.findIndex(l => l.status === 'targeted' || (!l.status && Array.isArray(l.result) && (l.result as unknown[]).length > 0));
+                  if (targetedIdx === -1) return prev;
+                  const updated = [...prev];
+                  updated[targetedIdx] = {
+                    ...updated[targetedIdx],
+                    status: 'failed'
+                  };
+                  return updated;
+                });
             });
         }
     }
