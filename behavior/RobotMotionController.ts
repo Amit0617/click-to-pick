@@ -52,11 +52,11 @@ export class RobotMotionController {
 
     // IkSystem.solve updates its target object while constructing the pose.
     const solution = this.ikSystem.solve(targetPosition, targetQuaternion, startJoints);
-    if (!solution) {
-      this.target.position.copy(startPosition);
-      this.target.quaternion.copy(startQuaternion);
-      return Promise.resolve(State.FAILED);
-    }
+    // IK uses the gizmo object as a temporary pose workspace. Restore the
+    // visible start pose so interpolation begins without a one-frame jump.
+    this.target.position.copy(startPosition);
+    this.target.quaternion.copy(startQuaternion);
+    if (!solution) return Promise.resolve(State.FAILED);
 
     return new Promise<State>((resolve) => {
       this.active = {
