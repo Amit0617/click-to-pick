@@ -419,6 +419,7 @@ export class MujocoSim {
     markerIds: number[];
     onFinished?: () => void;
   } | null = null;
+  private cancelActiveBatch: (() => void) | null = null;
 
   private executeLegacyPickAndPlaceBatch(): Promise<State> {
     const batch = this.pendingPickAndPlace;
@@ -426,6 +427,15 @@ export class MujocoSim {
 
     this.pendingPickAndPlace = null;
     return new Promise<State>((resolve) => {
+      let settled = false;
+      const finish = (state: State) => {
+        if (settled) return;
+        settled = true;
+        this.cancelActiveBatch = null;
+        resolve(state);
+      };
+
+      this.cancelActiveBatch = () => finish(State.FAILED);
       this.sequenceAnimator.start(
         this.ikSys.target,
         this.mjData!,
@@ -433,12 +443,16 @@ export class MujocoSim {
         { positions: batch.positions, markerIds: batch.markerIds },
         (markerId) => this.renderSys.removeMarkerById(markerId),
         () => {
-          batch.onFinished?.();
-          resolve(State.SUCCEEDED);
+          finish(State.SUCCEEDED);
+          try {
+            batch.onFinished?.();
+          } catch (error) {
+            console.error("[PickAndPlace] Completion callback failed", error);
+          }
         },
       );
 
-      if (!this.sequenceAnimator.running) resolve(State.FAILED);
+      if (!this.sequenceAnimator.running) finish(State.FAILED);
     });
   }
 
@@ -447,6 +461,8 @@ export class MujocoSim {
     this.renderSys.clearErMarkers();
     this.gizmoAnim.active = false;
     this.sequenceAnimator.reset();
+    this.cancelActiveBatch?.();
+    this.cancelActiveBatch = null;
     this.behaviorTreeRunner.reset();
     this.pendingPickAndPlace = null;
     this.mujoco.mj_resetData(this.mjModel, this.mjData);
