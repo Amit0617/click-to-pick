@@ -86,3 +86,19 @@ simulation loop independently of the tree.
 Loading a new MDSL definition constructs the replacement tree before swapping
 it in. If parsing or validation throws, the previously loaded tree remains
 intact rather than being reset by an invalid draft.
+
+
+## Grasp verification
+
+The generated pick-and-place scenario snapshots the nearest named `cube*` body
+immediately before closing the gripper. After the lift, `VerifyGrasp` checks
+that this same body has risen by at least 15 mm and remains within 100 mm of
+the planned grasp XY. A failed check fails the scenario before transfer, so a
+missed grasp is no longer counted as a successful pick.
+
+This first verification pass deliberately uses MuJoCo world-body positions
+rather than contact-pair bindings, whose representation differs across WASM
+builds. It is a conservative pickup check, not proof of stable finger contact:
+a cube pushed upward while remaining near the grasp column could still pass.
+Bounded retry/recovery and richer contact-based diagnostics remain follow-up
+work.
