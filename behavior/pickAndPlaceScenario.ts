@@ -67,7 +67,10 @@ export function buildPickAndPlaceScenario(options: PickAndPlaceScenarioOptions):
     nodes.push(`  ${action("OpenGripper", [number(0.5 * multiplier)])}`);
     nodes.push(`  ${action("Wait", [number(1 * multiplier)])}`);
     nodes.push(`  ${move(plan.drop.x, plan.drop.y, plan.hoverZ, 2)}`);
-    nodes.push(`  ${action("CompleteTarget", [String(options.markerIds?.[index] ?? -1)])}`);
+    nodes.push(`  ${action("CompleteTarget", [
+      String(options.markerIds?.[index] ?? -1),
+      String(bodyId ?? -1),
+    ])}`);
     nodes.push("}");
   });
 
