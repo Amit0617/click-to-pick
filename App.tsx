@@ -121,6 +121,7 @@ export function App() {
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [trialProgress, setTrialProgress] = useState<{ completed: number; total: number } | null>(null);
   const [trialSummary, setTrialSummary] = useState<string | null>(null);
+  const [trialStatus, setTrialStatus] = useState<string | null>(null);
   const [executionSnapshot, setExecutionSnapshot] = useState<ReturnType<MujocoSim["getExecutionSnapshot"]> | null>(null);
 
   const [gizmoStats, setGizmoStats] = useState<{pos: string, rot: string} | null>(null);
@@ -665,24 +666,41 @@ export function App() {
       setIsPaused(false);
     }
     setTrialSummary(null);
+    setTrialStatus("Preparing trial batch…");
     setTrialProgress({ completed: 0, total: 5 });
     setIsPickingUp(true);
     setDetectedCount(0);
     detectedTargets.current = [];
 
-    const executeTrial = async (): Promise<{ success: boolean; durationMs: number; error?: string }> => {
+    const executeTrial = async (trial: number): Promise<{ success: boolean; durationMs: number; error?: string }> => {
+      setTrialStatus(`Trial ${trial}/5: resetting simulation…`);
       sim.reset();
-      // Let MuJoCo complete reset/forward and render before reading fresh targets.
+      // reset() calls mj_forward; allow the rendered scene to catch up before inspection.
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      setTrialStatus(`Trial ${trial}/5: reading MuJoCo object positions…`);
       const cubes = sim.getGroundTruthCubePositions();
       if (cubes.length === 0) {
-        return { success: false, durationMs: 0, error: "No ground-truth cubes found after reset" };
+        const error = "Ground-truth lookup returned 0 cubes. Expected MuJoCo body names beginning with 'cube'.";
+        console.warn("[TrialRunner] Ground-truth lookup found no cubes", {
+          trial,
+          bodyCount: sim.mjModel?.nbody ?? null,
+        });
+        return { success: false, durationMs: 0, error };
       }
+      const positionSummary = cubes.map(({ name, bodyId, position }) => ({
+        name, bodyId,
+        x: Number(position.x.toFixed(3)),
+        y: Number(position.y.toFixed(3)),
+        z: Number(position.z.toFixed(3)),
+      }));
+      console.info(`[TrialRunner] Trial ${trial}: found ${cubes.length} objects`, positionSummary);
+      setTrialStatus(`Trial ${trial}/5: found ${cubes.length} objects; building pick targets…`);
       const targets: PickTargetSelection[] = cubes.map(({ bodyId, position }) => ({
         source: "ground-truth",
         bodyId,
         position: { x: position.x, y: position.y, z: PICK_TARGET_Z },
       }));
+      setTrialStatus(`Trial ${trial}/5: executing pick-and-place for ${targets.length} objects…`);
       const startedAt = performance.now();
       return new Promise((resolve) => {
         sim.pickupItems(
@@ -700,7 +718,9 @@ export function App() {
       });
       const successes = results.filter((result) => result.success).length;
       const failures = results.length - successes;
-      setTrialSummary(`Ground-truth trials: ${successes}/${results.length} passed, ${failures} failed`);
+      const firstFailure = results.find((result) => !result.success)?.error;
+      setTrialSummary(`Ground-truth trials: ${successes}/${results.length} passed, ${failures} failed${firstFailure ? ` — ${firstFailure}` : ""}`);
+      setTrialStatus(failures > 0 ? "Batch finished with failures" : "Batch completed successfully");
       console.table(results);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -801,6 +821,7 @@ export function App() {
             onRunTrials={handleRunTrials}
             isRunningTrials={trialRunnerRef.current.isRunning}
             trialProgress={trialProgress}
+            trialStatus={trialStatus}
           />
           {trialSummary && (
             <div className={`absolute bottom-28 left-1/2 -translate-x-1/2 z-30 rounded-xl px-4 py-2 text-xs font-semibold shadow-xl ${isDarkMode ? "bg-slate-900/90 text-slate-200 border border-white/10" : "bg-white/90 text-slate-700 border border-slate-200"}`}>
