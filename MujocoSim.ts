@@ -53,6 +53,13 @@ export class MujocoSim {
   private droppedCount = 0;
   private graspCandidate: { bodyId: number; initialPosition: THREE.Vector3 } | null = null;
   private activeScenarioCallbacks: { onFinished?: () => void; onFailed?: (reason: string) => void } | null = null;
+  private lastExecutionAction: {
+    name: string;
+    status: "running" | "succeeded" | "failed";
+    target?: { x: number; y: number; z: number };
+    startedAt: number;
+    finishedAt?: number;
+  } | null = null;
 
   // Gizmo Interpolation State
   private gizmoAnim = {
@@ -105,7 +112,8 @@ export class MujocoSim {
     this.behaviorTreeRunner = new BehaviorTreeRunner(
       DEFAULT_PICK_AND_PLACE_TREE,
       {
-        ExecutePickAndPlaceBatch: () => this.executeLegacyPickAndPlaceBatch(),
+        ExecutePickAndPlaceBatch: () =>
+          this.trackExecutionAction("Pick and place batch", () => this.executeLegacyPickAndPlaceBatch()),
         MoveToPose: (
           x: number,
           y: number,
@@ -116,33 +124,46 @@ export class MujocoSim {
           yaw = 0,
           cylindrical = false,
         ) =>
-          this.motionController.moveToPose(
-            new THREE.Vector3(x, y, z),
-            new THREE.Quaternion().setFromEuler(
-              new THREE.Euler(roll, pitch, yaw, "XYZ"),
+          this.trackExecutionAction(
+            "Move to pose",
+            () => this.motionController.moveToPose(
+              new THREE.Vector3(x, y, z),
+              new THREE.Quaternion().setFromEuler(
+                new THREE.Euler(roll, pitch, yaw, "XYZ"),
+              ),
+              duration,
+              this.mjData,
+              { cylindrical },
             ),
-            duration,
-            this.mjData,
-            { cylindrical },
+            { x, y, z },
           ),
         OpenGripper: (duration = 0.5) =>
-          this.gripperController.open(duration, this.mjData, this.gripperActuatorId),
+          this.trackExecutionAction("Open gripper", () =>
+            this.gripperController.open(duration, this.mjData, this.gripperActuatorId)),
         CloseGripper: (duration = 0.5) =>
-          this.gripperController.close(duration, this.mjData, this.gripperActuatorId),
-        BeginGraspVerification: (bodyId: number) => this.beginGraspVerification(bodyId),
+          this.trackExecutionAction("Close gripper", () =>
+            this.gripperController.close(duration, this.mjData, this.gripperActuatorId)),
+        BeginGraspVerification: (bodyId: number) =>
+          this.trackExecutionAction("Begin grasp verification", () => this.beginGraspVerification(bodyId)),
         VerifyGrasp: (bodyId: number, minimumLift = 0.015, maximumHorizontalDrift = 0.1) =>
-          this.verifyGrasp(bodyId, minimumLift, maximumHorizontalDrift),
+          this.trackExecutionAction("Verify grasp", () =>
+            this.verifyGrasp(bodyId, minimumLift, maximumHorizontalDrift)),
         VerifyObjectRetained: (bodyId: number, minimumLift = 0.015) =>
-          this.verifyObjectRetained(bodyId, minimumLift),
+          this.trackExecutionAction("Verify object retained", () =>
+            this.verifyObjectRetained(bodyId, minimumLift)),
         MoveToHome: (duration = 2) =>
-          this.motionController.moveToJoints(
-            [1.707, -1.754, 0.003, -2.702, 0.003, 0.951, 2.49],
-            duration,
-            this.mjData,
-            new THREE.Vector3(0, 0, 0.45),
-            new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0)),
+          this.trackExecutionAction("Move to home", () =>
+            this.motionController.moveToJoints(
+              [1.707, -1.754, 0.003, -2.702, 0.003, 0.951, 2.49],
+              duration,
+              this.mjData,
+              new THREE.Vector3(0, 0, 0.45),
+              new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0)),
+            ),
+            { x: 0, y: 0, z: 0.45 },
           ),
-        Wait: (duration: number) => this.waitController.wait(duration),
+        Wait: (duration: number) =>
+          this.trackExecutionAction("Wait", () => this.waitController.wait(duration)),
         CompleteTarget: (markerId: number) => {
           if (markerId >= 0) this.renderSys.removeMarkerById(markerId);
           this.droppedCount++;
@@ -570,6 +591,7 @@ export class MujocoSim {
     }
 
     this.lastExecutionError = null;
+    this.lastExecutionAction = null;
     this.activeScenarioCallbacks = { onFinished, onFailed };
     // Preserve perception provenance: only ground-truth selections may carry
     // simulator body IDs. Never infer IDs from click/AI coordinates.
@@ -663,12 +685,39 @@ export class MujocoSim {
     }
   }
 
-  /** Snapshot for the future execution/diagnostics panel. */
+  private trackExecutionAction(
+    name: string,
+    execute: () => State,
+    target?: { x: number; y: number; z: number },
+  ): State {
+    if (!this.lastExecutionAction || this.lastExecutionAction.status !== "running" ||
+        this.lastExecutionAction.name !== name) {
+      this.lastExecutionAction = {
+        name,
+        status: "running",
+        target,
+        startedAt: performance.now(),
+      };
+    }
+
+    const result = execute();
+    if (result === State.SUCCEEDED || result === State.FAILED) {
+      this.lastExecutionAction = {
+        ...this.lastExecutionAction,
+        status: result === State.SUCCEEDED ? "succeeded" : "failed",
+        finishedAt: performance.now(),
+      };
+    }
+    return result;
+  }
+
+  /** Snapshot for the execution/diagnostics panel. */
   getExecutionSnapshot() {
     return {
       state: this.behaviorTreeRunner.state,
       isRunning: this.behaviorTreeRunner.isRunning,
       nodes: this.behaviorTreeRunner.getNodeDetails(),
+      action: this.lastExecutionAction,
       legacyStep: this.sequenceAnimator.running
         ? {
             index: this.sequenceAnimator.step,
