@@ -19,6 +19,7 @@ interface ToolbarProps {
   onRunTrials?: () => void;
   isRunningTrials?: boolean;
   trialProgress?: { completed: number; total: number } | null;
+  trialStatus?: string | null;
 }
 
 /**
@@ -38,6 +39,7 @@ export function Toolbar({
   onRunTrials,
   isRunningTrials = false,
   trialProgress = null,
+  trialStatus = null,
 }: ToolbarProps) {
   const panelStyle = isDarkMode ? "bg-slate-900/80 border-white/10 text-slate-100" : "bg-white/70 border-white/80 text-slate-800";
   const iconFill = isDarkMode ? "fill-slate-100" : "fill-slate-800";
@@ -80,13 +82,16 @@ export function Toolbar({
           <button
             onClick={onRunTrials}
             className={`w-14 h-14 rounded-2xl glass-panel flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-xl ${panelStyle}`}
-            title={isRunningTrials ? "Cancel trial batch" : "Run 5 ground-truth trials"}
+            title={isRunningTrials ? "Cancel ground-truth trials" : "Run 5 ground-truth trials (reads cube positions from MuJoCo)"}
           >
             {isRunningTrials ? <X className="w-6 h-6 text-rose-500" /> : <FlaskConical className="w-6 h-6 text-indigo-500" />}
           </button>
-          {isRunningTrials && trialProgress && (
-            <span className={`absolute top-16 whitespace-nowrap text-[10px] font-bold px-2 py-1 rounded-lg shadow ${panelStyle}`}>
-              Trials {trialProgress.completed}/{trialProgress.total}
+          <span className={`absolute top-16 whitespace-nowrap text-[9px] font-bold uppercase tracking-wider ${panelStyle}`}>
+            {isRunningTrials && trialProgress ? `Trials ${trialProgress.completed}/${trialProgress.total}` : "Trials"}
+          </span>
+          {isRunningTrials && trialStatus && (
+            <span className={`absolute bottom-16 left-1/2 -translate-x-1/2 whitespace-nowrap max-w-[260px] truncate text-[10px] font-semibold px-3 py-1.5 rounded-lg shadow ${panelStyle}`}>
+              {trialStatus}
             </span>
           )}
         </div>
