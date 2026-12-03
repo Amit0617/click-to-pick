@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { v4 as uuidv4 } from "uuid";
 import { MujocoSim } from "./MujocoSim";
-import { TrialRunner, TrialResult } from "./testing/TrialRunner";
+import { TrialRunner } from "./testing/TrialRunner";
 import { ClickToPickModal } from "./components/ClickToPickModal";
 import { RobotSelector } from "./components/RobotSelector";
 import { Toolbar } from "./components/Toolbar";
@@ -706,6 +706,10 @@ export function App() {
   };
 
   const handleReset = () => {
+    if (trialRunnerRef.current.isRunning) {
+      trialRunnerRef.current.cancel();
+      simRef.current?.stopBehaviorTree();
+    }
     simRef.current?.reset();
     setLogs([]);
     setDetectedCount(0);
@@ -776,7 +780,10 @@ export function App() {
         <>
           <Toolbar 
             isPaused={isPaused} 
-            togglePause={() => setIsPaused(simRef.current?.togglePause() ?? false)} 
+            togglePause={() => {
+              if (trialRunnerRef.current.isRunning) return;
+              setIsPaused(simRef.current?.togglePause() ?? false);
+            }} 
             onReset={handleReset} 
             showSidebar={showSidebar}
             toggleSidebar={() => setShowSidebar(!showSidebar)}
