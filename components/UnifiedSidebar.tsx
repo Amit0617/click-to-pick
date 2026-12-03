@@ -38,6 +38,16 @@ interface UnifiedSidebarProps {
   isDarkMode: boolean;
   isPickingUp?: boolean;
   playbackSpeed?: number;
+  executionSnapshot?: {
+    state: unknown;
+    isRunning: boolean;
+    nodes: unknown;
+    legacyStep: { index: number; name: string } | null;
+    motionActive: boolean;
+    gripperActive: boolean;
+    waitActive: boolean;
+    error: string | null;
+  } | null;
 }
 
 /**
@@ -58,7 +68,8 @@ export function UnifiedSidebar({
   onOpenLog, 
   isDarkMode,
   isPickingUp = false,
-  playbackSpeed = 1
+  playbackSpeed = 1,
+  executionSnapshot = null,
 }: UnifiedSidebarProps) {
   // Targeting / Model Mode: default to Click to Pick as requested
   const [targetMode, setTargetMode] = useState<string>('click-to-pick');
@@ -139,6 +150,55 @@ export function UnifiedSidebar({
 
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto custom-scrollbar px-6 pt-3 pb-6 space-y-4">
+        {/* Live execution inspector */}
+        <section className={`rounded-2xl border p-4 space-y-3 ${isDarkMode ? "bg-slate-950/60 border-white/10" : "bg-white/60 border-slate-200/70"}`}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Settings2 className="w-3.5 h-3.5 text-indigo-500" />
+              <h3 className="text-[10px] font-bold uppercase tracking-widest">Execution Inspector</h3>
+            </div>
+            <span className={`text-[9px] font-bold uppercase tracking-wider ${executionSnapshot?.isRunning ? "text-emerald-500" : executionSnapshot?.error ? "text-rose-500" : "text-slate-400"}`}>
+              {executionSnapshot?.isRunning ? "Running" : executionSnapshot?.error ? "Failed" : "Idle"}
+            </span>
+          </div>
+          {executionSnapshot ? (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <div className={`rounded-xl p-2.5 ${isDarkMode ? "bg-white/5" : "bg-slate-100/70"}`}>
+                  <p className="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Behavior tree</p>
+                  <p className="text-xs font-semibold mt-1">{String(executionSnapshot.state)}</p>
+                </div>
+                <div className={`rounded-xl p-2.5 ${isDarkMode ? "bg-white/5" : "bg-slate-100/70"}`}>
+                  <p className="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Current action</p>
+                  <p className="text-xs font-semibold mt-1 truncate">
+                    {executionSnapshot.legacyStep?.name ??
+                      (executionSnapshot.motionActive ? "Move to pose" :
+                        executionSnapshot.gripperActive ? "Gripper" :
+                          executionSnapshot.waitActive ? "Wait" :
+                            executionSnapshot.isRunning ? "Behavior tree action" : "—")}
+                  </p>
+                </div>
+              </div>
+              {executionSnapshot.error && (
+                <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3">
+                  <p className="text-[9px] font-bold uppercase tracking-wider text-rose-500 mb-1">Latest failure</p>
+                  <p className="text-[11px] leading-relaxed text-rose-500 break-words">{executionSnapshot.error}</p>
+                </div>
+              )}
+              <details className="group">
+                <summary className="cursor-pointer select-none text-[10px] font-semibold text-slate-400 hover:text-indigo-500">
+                  Inspect behavior tree state
+                </summary>
+                <pre className={`mt-2 max-h-48 overflow-auto rounded-xl p-3 text-[9px] leading-relaxed whitespace-pre-wrap break-words ${isDarkMode ? "bg-black/40 text-slate-400" : "bg-slate-100 text-slate-600"}`}>
+                  {JSON.stringify(executionSnapshot.nodes, null, 2)}
+                </pre>
+              </details>
+            </>
+          ) : (
+            <p className="text-[10px] text-slate-400">Waiting for simulator state…</p>
+          )}
+        </section>
+
         
         {/* Detection Type Selector: Boxes vs Points (available in both Click to Pick and Gemini) */}
         {!isGroundTruth && <section className="space-y-1.5">
