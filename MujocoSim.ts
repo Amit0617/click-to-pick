@@ -522,6 +522,25 @@ export class MujocoSim {
    * Read cube body origins directly from the live MuJoCo state.
    * These are simulator ground-truth world coordinates, not image projections.
    */
+  getGroundTruthCubeDiagnostics() {
+    if (!this.mjModel) {
+      return { modelLoaded: false, bodyCount: 0, bodyNames: [], cubeBodyNames: [] };
+    }
+    const bodyNames: string[] = [];
+    const cubeBodyNames: string[] = [];
+    for (let bodyId = 0; bodyId < this.mjModel.nbody; bodyId++) {
+      const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
+      if (bodyNames.length < 40) bodyNames.push(name);
+      if (name.startsWith("cube")) cubeBodyNames.push(name);
+    }
+    return {
+      modelLoaded: true,
+      bodyCount: this.mjModel.nbody,
+      bodyNames,
+      cubeBodyNames,
+    };
+  }
+
   getGroundTruthCubePositions(): Array<{
     bodyId: number;
     name: string;
