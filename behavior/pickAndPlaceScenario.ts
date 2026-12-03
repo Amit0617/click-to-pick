@@ -44,9 +44,11 @@ export function buildPickAndPlaceScenario(options: PickAndPlaceScenarioOptions):
     nodes.push(`  ${action("OpenGripper", [number(0.5 * multiplier)])}`);
     nodes.push(`  ${move(plan.cube.x, plan.cube.y, plan.cube.z, 4)}`);
     nodes.push(`  ${action("Wait", [number(2 * multiplier)])}`);
+    nodes.push(`  ${action("BeginGraspVerification", [number(plan.cube.x), number(plan.cube.y)])}`);
     nodes.push(`  ${action("CloseGripper", [number(0.5 * multiplier)])}`);
     nodes.push(`  ${action("Wait", [number(1 * multiplier)])}`);
     nodes.push(`  ${move(plan.cube.x, plan.cube.y, plan.cube.z + 0.2, 2)}`);
+    nodes.push(`  ${action("VerifyGrasp", ["0.015", "0.1"])}`);
     nodes.push(`  ${move(plan.drop.x, plan.drop.y, plan.hoverZ, 8, true)}`);
     nodes.push(`  ${move(plan.drop.x, plan.drop.y, plan.dropZ, 2)}`);
     nodes.push(`  ${action("Wait", [number(0.5 * multiplier)])}`);
