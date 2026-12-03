@@ -3,7 +3,7 @@ import { resolvePickAndPlaceTargets } from "./PickAndPlacePlanner";
 
 export interface PickAndPlaceScenarioOptions {
   positions: THREE.Vector3[];
-  bodyIds: number[];
+  bodyIds?: Array<number | null>;
   trayPosition: THREE.Vector3;
   isStacking: boolean;
   droppedCount?: number;
@@ -25,8 +25,8 @@ const action = (name: string, args: Array<number | string> = []): string =>
  */
 export function buildPickAndPlaceScenario(options: PickAndPlaceScenarioOptions): string {
   if (options.positions.length === 0) throw new Error("At least one pick target is required");
-  if (options.bodyIds.length !== options.positions.length) {
-    throw new Error("Every pick target must have exactly one resolved MuJoCo body ID");
+  if (options.bodyIds && options.bodyIds.length !== options.positions.length) {
+    throw new Error("Target body ID metadata must align with target positions");
   }
 
   const multiplier = options.isStacking ? 0.8 : 2;
@@ -48,13 +48,20 @@ export function buildPickAndPlaceScenario(options: PickAndPlaceScenarioOptions):
     nodes.push(`  ${action("OpenGripper", [number(0.5 * multiplier)])}`);
     nodes.push(`  ${move(plan.cube.x, plan.cube.y, plan.cube.z, 4)}`);
     nodes.push(`  ${action("Wait", [number(2 * multiplier)])}`);
-    nodes.push(`  ${action("BeginGraspVerification", [String(options.bodyIds[index])])}`);
+    const bodyId = options.bodyIds?.[index] ?? null;
+    if (bodyId !== null) {
+      nodes.push(`  ${action("BeginGraspVerification", [String(bodyId)])}`);
+    }
     nodes.push(`  ${action("CloseGripper", [number(0.5 * multiplier)])}`);
     nodes.push(`  ${action("Wait", [number(1 * multiplier)])}`);
     nodes.push(`  ${move(plan.cube.x, plan.cube.y, plan.cube.z + 0.2, 2)}`);
-    nodes.push(`  ${action("VerifyGrasp", [String(options.bodyIds[index]), "0.015", "0.1"])}`);
+    if (bodyId !== null) {
+      nodes.push(`  ${action("VerifyGrasp", [String(bodyId), "0.015", "0.1"])}`);
+    }
     nodes.push(`  ${move(plan.drop.x, plan.drop.y, plan.hoverZ, 8, true)}`);
-    nodes.push(`  ${action("VerifyObjectRetained", [String(options.bodyIds[index]), "0.015"])}`);
+    if (bodyId !== null) {
+      nodes.push(`  ${action("VerifyObjectRetained", [String(bodyId), "0.015"])}`);
+    }
     nodes.push(`  ${move(plan.drop.x, plan.drop.y, plan.dropZ, 2)}`);
     nodes.push(`  ${action("Wait", [number(0.5 * multiplier)])}`);
     nodes.push(`  ${action("OpenGripper", [number(0.5 * multiplier)])}`);
