@@ -51,7 +51,7 @@ export class MujocoSim {
   private isStacking = false;
   private trayBodyId = -1;
   private droppedCount = 0;
-  private graspCandidate: { bodyId: number; initialPosition: THREE.Vector3; targetXY: THREE.Vector2 } | null = null;
+  private graspCandidate: { bodyId: number; initialPosition: THREE.Vector3 } | null = null;
   private activeScenarioCallbacks: { onFinished?: () => void; onFailed?: (reason: string) => void } | null = null;
 
   // Gizmo Interpolation State
@@ -129,10 +129,11 @@ export class MujocoSim {
           this.gripperController.open(duration, this.mjData, this.gripperActuatorId),
         CloseGripper: (duration = 0.5) =>
           this.gripperController.close(duration, this.mjData, this.gripperActuatorId),
-        BeginGraspVerification: (x: number, y: number) =>
-          this.beginGraspVerification(x, y),
-        VerifyGrasp: (minimumLift = 0.015, maximumHorizontalDrift = 0.1) =>
-          this.verifyGrasp(minimumLift, maximumHorizontalDrift),
+        BeginGraspVerification: (bodyId: number) => this.beginGraspVerification(bodyId),
+        VerifyGrasp: (bodyId: number, minimumLift = 0.015, maximumHorizontalDrift = 0.1) =>
+          this.verifyGrasp(bodyId, minimumLift, maximumHorizontalDrift),
+        VerifyObjectRetained: (bodyId: number, minimumLift = 0.015) =>
+          this.verifyObjectRetained(bodyId, minimumLift),
         MoveToHome: (duration = 2) =>
           this.motionController.moveToJoints(
             [1.707, -1.754, 0.003, -2.702, 0.003, 0.951, 2.49],
@@ -502,18 +503,20 @@ export class MujocoSim {
    * These are simulator ground-truth world coordinates, not image projections.
    */
   getGroundTruthCubePositions(): Array<{
+    bodyId: number;
     name: string;
     position: THREE.Vector3;
   }> {
     if (!this.mjModel || !this.mjData) return [];
 
-    const cubes: Array<{ name: string; position: THREE.Vector3 }> = [];
+    const cubes: Array<{ bodyId: number; name: string; position: THREE.Vector3 }> = [];
     for (let bodyId = 0; bodyId < this.mjModel.nbody; bodyId++) {
       const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
       if (!name.startsWith("cube")) continue;
 
       const offset = bodyId * 3;
       cubes.push({
+        bodyId,
         name,
         position: new THREE.Vector3(
           this.mjData.xpos[offset],
@@ -569,6 +572,13 @@ export class MujocoSim {
 
     this.lastExecutionError = null;
     this.activeScenarioCallbacks = { onFinished, onFailed };
+    const targetBodyIds = this.resolveCubeBodyIds(positions);
+    if (!targetBodyIds) {
+      const reason = "One or more selected targets could not be matched to a unique MuJoCo cube body";
+      this.lastExecutionError = reason;
+      this.failActiveScenario(reason);
+      return;
+    }
     this.ikSys.syncToSite(this.mjData);
     const trayOffset = this.trayBodyId * 3;
     const trayPosition = new THREE.Vector3(
@@ -579,6 +589,7 @@ export class MujocoSim {
     try {
       const definition = buildPickAndPlaceScenario({
         positions,
+        bodyIds: targetBodyIds,
         trayPosition,
         isStacking: this.isStacking,
         droppedCount: this.droppedCount,
@@ -688,91 +699,134 @@ export class MujocoSim {
   }
 
   /**
-   * Select the simulated cube nearest the planned grasp XY and snapshot its
-   * world position immediately before closing the gripper.
+   * Resolve each click/vision target to a unique MuJoCo cube body once, when
+   * the task is created. Execution thereafter tracks this stable body ID.
    */
-  private beginGraspVerification(targetX: number, targetY: number): State {
-    if (!this.mjModel || !this.mjData) return State.FAILED;
-
-    let nearestBody = -1;
-    let nearestDistance = Number.POSITIVE_INFINITY;
+  private resolveCubeBodyIds(positions: THREE.Vector3[]): number[] | null {
+    if (!this.mjModel || !this.mjData) return null;
+    const available: number[] = [];
     for (let bodyId = 1; bodyId < this.mjModel.nbody; bodyId++) {
       const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
-      if (!name.startsWith("cube")) continue;
-      const offset = bodyId * 3;
-      const dx = this.mjData.xpos[offset] - targetX;
-      const dy = this.mjData.xpos[offset + 1] - targetY;
-      const distance = Math.hypot(dx, dy);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearestBody = bodyId;
+      if (name.startsWith("cube")) available.push(bodyId);
+    }
+
+    const selected: number[] = [];
+    for (const target of positions) {
+      let nearestBody = -1;
+      let nearestDistance = Number.POSITIVE_INFINITY;
+      for (const bodyId of available) {
+        if (selected.includes(bodyId)) continue;
+        const offset = bodyId * 3;
+        const distance = Math.hypot(
+          this.mjData.xpos[offset] - target.x,
+          this.mjData.xpos[offset + 1] - target.y,
+        );
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearestBody = bodyId;
+        }
       }
+      if (nearestBody < 0 || nearestDistance > 0.12) {
+        console.warn("[PickAndPlace] Could not resolve target to a unique cube", {
+          target: target.toArray(), nearestDistance,
+        });
+        return null;
+      }
+      selected.push(nearestBody);
     }
+    return selected;
+  }
 
-    if (nearestBody < 0 || nearestDistance > 0.12) {
-      this.graspCandidate = null;
-      this.lastExecutionError =
-        `No cube found near grasp target (nearest XY distance: ${nearestDistance.toFixed(3)} m)`;
-      return State.FAILED;
-    }
-
-    const offset = nearestBody * 3;
-    this.graspCandidate = {
-      bodyId: nearestBody,
-      initialPosition: new THREE.Vector3(
+  /** Live ground-truth lookup for a previously identified cube body. */
+  getTrackedCubePosition(bodyId: number): {
+    bodyId: number;
+    name: string;
+    position: THREE.Vector3;
+  } | null {
+    if (!this.mjModel || !this.mjData || bodyId <= 0 || bodyId >= this.mjModel.nbody) return null;
+    const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
+    if (!name.startsWith("cube")) return null;
+    const offset = bodyId * 3;
+    return {
+      bodyId,
+      name,
+      position: new THREE.Vector3(
         this.mjData.xpos[offset],
         this.mjData.xpos[offset + 1],
         this.mjData.xpos[offset + 2],
       ),
-      targetXY: new THREE.Vector2(targetX, targetY),
     };
+  }
+
+  /** Snapshot the already-resolved object immediately before closing the gripper. */
+  private beginGraspVerification(bodyId: number): State {
+    const tracked = this.getTrackedCubePosition(bodyId);
+    if (!tracked) {
+      this.graspCandidate = null;
+      this.lastExecutionError = `Tracked cube body ${bodyId} is unavailable`;
+      return State.FAILED;
+    }
+    this.graspCandidate = { bodyId, initialPosition: tracked.position.clone() };
     return State.SUCCEEDED;
   }
 
-  /**
-   * Verify physical pickup after the lift motion. A closed gripper alone is
-   * insufficient: the selected cube must have risen and remain near the grasp
-   * column. This uses MuJoCo body state, avoiding assumptions about contact
-   * wrapper representations in different WASM builds.
-   */
+  /** Verify lift of the exact body selected at task creation; never re-search. */
   private verifyGrasp(
+    bodyId: number,
     minimumLift = 0.015,
     maximumHorizontalDrift = 0.1,
   ): State {
-    if (!this.mjData || !this.graspCandidate) {
-      this.lastExecutionError = "Grasp verification has no active cube candidate";
+    if (!this.graspCandidate || this.graspCandidate.bodyId !== bodyId) {
+      this.lastExecutionError = `Grasp verification identity mismatch for cube body ${bodyId}`;
       return State.FAILED;
     }
-
-    const { bodyId, initialPosition, targetXY } = this.graspCandidate;
-    const offset = bodyId * 3;
-    const current = new THREE.Vector3(
-      this.mjData.xpos[offset],
-      this.mjData.xpos[offset + 1],
-      this.mjData.xpos[offset + 2],
-    );
-    const lift = current.z - initialPosition.z;
+    const tracked = this.getTrackedCubePosition(bodyId);
+    if (!tracked) {
+      this.lastExecutionError = `Tracked cube body ${bodyId} disappeared from the active model`;
+      return State.FAILED;
+    }
+    const initial = this.graspCandidate.initialPosition;
+    const lift = tracked.position.z - initial.z;
     const horizontalDrift = Math.hypot(
-      current.x - targetXY.x,
-      current.y - targetXY.y,
+      tracked.position.x - initial.x,
+      tracked.position.y - initial.y,
     );
-
-    this.graspCandidate = null;
     if (lift < minimumLift || horizontalDrift > maximumHorizontalDrift) {
-      const name = this.mjModel
-        ? getName(this.mjModel, this.mjModel.name_bodyadr[bodyId])
-        : `body ${bodyId}`;
       this.lastExecutionError =
-        `Grasp verification failed for ${name}: lift ${lift.toFixed(3)} m, XY drift ${horizontalDrift.toFixed(3)} m`;
+        `Grasp verification failed for ${tracked.name} (body ${bodyId}): lift ${lift.toFixed(3)} m, XY drift ${horizontalDrift.toFixed(3)} m`;
       console.warn("[PickAndPlace] Grasp verification failed", {
         bodyId, lift, horizontalDrift, minimumLift, maximumHorizontalDrift,
       });
       return State.FAILED;
     }
-
     console.debug("[PickAndPlace] Grasp verified", {
-      bodyId, lift, horizontalDrift,
+      bodyId, name: tracked.name, lift, horizontalDrift,
     });
+    return State.SUCCEEDED;
+  }
+
+  /** Re-check the same body after transfer to detect an object that slipped. */
+  private verifyObjectRetained(bodyId: number, minimumLift = 0.015): State {
+    if (!this.graspCandidate || this.graspCandidate.bodyId !== bodyId) {
+      this.lastExecutionError = `Retention check identity mismatch for cube body ${bodyId}`;
+      return State.FAILED;
+    }
+    const tracked = this.getTrackedCubePosition(bodyId);
+    if (!tracked) {
+      this.lastExecutionError = `Tracked cube body ${bodyId} is unavailable during transfer`;
+      return State.FAILED;
+    }
+    const lift = tracked.position.z - this.graspCandidate.initialPosition.z;
+    if (lift < minimumLift) {
+      this.lastExecutionError =
+        `Object ${tracked.name} (body ${bodyId}) was lost during transfer; current position: [${tracked.position.toArray().map((v) => v.toFixed(3)).join(", ")}]`;
+      console.warn("[PickAndPlace] Tracked object slipped during transfer", {
+        bodyId, position: tracked.position.toArray(), lift,
+      });
+      this.graspCandidate = null;
+      return State.FAILED;
+    }
+    this.graspCandidate = null;
     return State.SUCCEEDED;
   }
 
