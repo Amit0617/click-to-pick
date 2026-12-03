@@ -28,6 +28,7 @@ export const PICK_AND_PLACE_ACTIONS = [
   "CloseGripper",
   "BeginGraspVerification",
   "VerifyGrasp",
+  "VerifyObjectRetained",
   "Wait",
   "ExecutePickAndPlaceBatch",
 ] as const;
@@ -71,19 +72,26 @@ export const ROBOT_ACTION_CATALOG = [
   {
     name: "BeginGraspVerification",
     category: "verification",
-    description: "Snapshot the nearest simulated cube before attempting a grasp.",
-    arguments: [
-      { name: "x", type: "number", unit: "m", required: true },
-      { name: "y", type: "number", unit: "m", required: true },
-    ],
+    description: "Snapshot a previously resolved MuJoCo cube body ID before attempting a grasp.",
+    arguments: [{ name: "bodyId", type: "number", required: true }],
   },
   {
     name: "VerifyGrasp",
     category: "verification",
-    description: "Fail the workflow unless the selected cube is lifted and remains near the grasp column.",
+    description: "Verify the same identified cube body was lifted successfully.",
     arguments: [
+      { name: "bodyId", type: "number", required: true },
       { name: "minimumLift", type: "number", unit: "m", default: 0.015 },
       { name: "maximumHorizontalDrift", type: "number", unit: "m", default: 0.1 },
+    ],
+  },
+  {
+    name: "VerifyObjectRetained",
+    category: "verification",
+    description: "Check by stable body ID that the same cube remains elevated after transfer.",
+    arguments: [
+      { name: "bodyId", type: "number", required: true },
+      { name: "minimumLift", type: "number", unit: "m", default: 0.015 },
     ],
   },
   {
