@@ -680,10 +680,11 @@ export function App() {
       setTrialStatus(`Trial ${trial}/5: reading MuJoCo object positions…`);
       const cubes = sim.getGroundTruthCubePositions();
       if (cubes.length === 0) {
-        const error = "Ground-truth lookup returned 0 cubes. Expected MuJoCo body names beginning with 'cube'.";
+        const diagnostics = sim.getGroundTruthCubeDiagnostics();
+        const error = `Ground-truth lookup returned 0 cubes (model loaded: ${diagnostics.modelLoaded}, bodies: ${diagnostics.bodyCount}). Expected body names beginning with 'cube'.`;
         console.warn("[TrialRunner] Ground-truth lookup found no cubes", {
           trial,
-          bodyCount: sim.mjModel?.nbody ?? null,
+          ...diagnostics,
         });
         return { success: false, durationMs: 0, error };
       }
