@@ -26,6 +26,8 @@ export const PICK_AND_PLACE_ACTIONS = [
   "MoveToHome",
   "OpenGripper",
   "CloseGripper",
+  "BeginGraspVerification",
+  "VerifyGrasp",
   "Wait",
   "ExecutePickAndPlaceBatch",
 ] as const;
@@ -65,6 +67,24 @@ export const ROBOT_ACTION_CATALOG = [
     category: "motion",
     description: "Move to the configured robot home joint pose without solving IK.",
     arguments: [{ name: "duration", type: "number", unit: "s", default: 2 }],
+  },
+  {
+    name: "BeginGraspVerification",
+    category: "verification",
+    description: "Snapshot the nearest simulated cube before attempting a grasp.",
+    arguments: [
+      { name: "x", type: "number", unit: "m", required: true },
+      { name: "y", type: "number", unit: "m", required: true },
+    ],
+  },
+  {
+    name: "VerifyGrasp",
+    category: "verification",
+    description: "Fail the workflow unless the selected cube is lifted and remains near the grasp column.",
+    arguments: [
+      { name: "minimumLift", type: "number", unit: "m", default: 0.015 },
+      { name: "maximumHorizontalDrift", type: "number", unit: "m", default: 0.1 },
+    ],
   },
   {
     name: "Wait",
