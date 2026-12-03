@@ -3,6 +3,7 @@ import { resolvePickAndPlaceTargets } from "./PickAndPlacePlanner";
 
 export interface PickAndPlaceScenarioOptions {
   positions: THREE.Vector3[];
+  bodyIds: number[];
   trayPosition: THREE.Vector3;
   isStacking: boolean;
   droppedCount?: number;
