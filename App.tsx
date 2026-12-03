@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { v4 as uuidv4 } from "uuid";
 import { MujocoSim } from "./MujocoSim";
+import { TrialRunner, TrialResult } from "./testing/TrialRunner";
 import { ClickToPickModal } from "./components/ClickToPickModal";
 import { RobotSelector } from "./components/RobotSelector";
 import { Toolbar } from "./components/Toolbar";
@@ -93,7 +94,8 @@ interface ClickToPickData {
  */
 export function App() {
   const containerRef = useRef<HTMLDivElement>(null); 
-  const simRef = useRef<MujocoSim | null>(null);      
+  const simRef = useRef<MujocoSim | null>(null);
+  const trialRunnerRef = useRef(new TrialRunner());      
   const isMounted = useRef(true);                     
   const mujocoModuleRef = useRef<MujocoModule | null>(null);          
 
@@ -117,6 +119,8 @@ export function App() {
   
   const [isPickingUp, setIsPickingUp] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [trialProgress, setTrialProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [trialSummary, setTrialSummary] = useState<string | null>(null);
 
   const [gizmoStats, setGizmoStats] = useState<{pos: string, rot: string} | null>(null);
 
@@ -638,6 +642,69 @@ export function App() {
     }
   };
 
+  const handleRunTrials = async () => {
+    const runner = trialRunnerRef.current;
+    const sim = simRef.current;
+    if (runner.isRunning) {
+      runner.cancel();
+      sim?.stopBehaviorTree();
+      return;
+    }
+    if (!sim || erLoading || isPickingUp) return;
+
+    // Trials must advance simulation time; resume automatically if paused.
+    if (isPaused) {
+      sim.togglePause();
+      setIsPaused(false);
+    }
+    setTrialSummary(null);
+    setTrialProgress({ completed: 0, total: 5 });
+    setIsPickingUp(true);
+    setDetectedCount(0);
+    detectedTargets.current = [];
+
+    const executeTrial = async (): Promise<{ success: boolean; durationMs: number; error?: string }> => {
+      sim.reset();
+      // Let MuJoCo complete reset/forward and render before reading fresh targets.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const cubes = sim.getGroundTruthCubePositions();
+      if (cubes.length === 0) {
+        return { success: false, durationMs: 0, error: "No ground-truth cubes found after reset" };
+      }
+      const targets: PickTargetSelection[] = cubes.map(({ bodyId, position }) => ({
+        source: "ground-truth",
+        bodyId,
+        position: { x: position.x, y: position.y, z: PICK_TARGET_Z },
+      }));
+      const startedAt = performance.now();
+      return new Promise((resolve) => {
+        sim.pickupItems(
+          targets,
+          targets.map(() => -1),
+          () => resolve({ success: true, durationMs: performance.now() - startedAt }),
+          (error) => resolve({ success: false, durationMs: performance.now() - startedAt, error }),
+        );
+      });
+    };
+
+    try {
+      const results = await runner.run(5, executeTrial, (completed) => {
+        setTrialProgress({ completed, total: 5 });
+      });
+      const successes = results.filter((result) => result.success).length;
+      const failures = results.length - successes;
+      setTrialSummary(`Ground-truth trials: ${successes}/${results.length} passed, ${failures} failed`);
+      console.table(results);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setTrialSummary(`Trial batch stopped: ${message}`);
+    } finally {
+      setIsPickingUp(false);
+      setTrialProgress(null);
+      sim.setSpeedMultiplier(1);
+    }
+  };
+
   const handleReset = () => {
     simRef.current?.reset();
     setLogs([]);
@@ -717,7 +784,15 @@ export function App() {
             toggleDarkMode={toggleDarkMode}
             onClickToPick={handleClickToPick}
             isClickToPickActive={Boolean(clickToPickData || erLoading)}
+            onRunTrials={handleRunTrials}
+            isRunningTrials={trialRunnerRef.current.isRunning}
+            trialProgress={trialProgress}
           />
+          {trialSummary && (
+            <div className={`absolute bottom-28 left-1/2 -translate-x-1/2 z-30 rounded-xl px-4 py-2 text-xs font-semibold shadow-xl ${isDarkMode ? "bg-slate-900/90 text-slate-200 border border-white/10" : "bg-white/90 text-slate-700 border border-slate-200"}`}>
+              {trialSummary}
+            </div>
+          )}
           
           <UnifiedSidebar 
             isOpen={showSidebar}
