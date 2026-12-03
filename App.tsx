@@ -15,7 +15,7 @@ import { ClickToPickModal } from "./components/ClickToPickModal";
 import { RobotSelector } from "./components/RobotSelector";
 import { Toolbar } from "./components/Toolbar";
 import { UnifiedSidebar } from "./components/UnifiedSidebar";
-import { DetectedItem, DetectType, LogEntry, MujocoModule } from "./types";
+import { DetectedItem, DetectType, LogEntry, MujocoModule, PickTargetSelection } from "./types";
 
 // Top surface height used by top-down visual targeting for the standard cubes.
 // SequenceAnimator applies its existing 2 cm TCP lowering offset to this target.
@@ -112,7 +112,7 @@ export function App() {
   const [logs, setLogs] = useState<Array<LogEntry>>([]);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
   const [flash, setFlash] = useState(false); 
-  const detectedTargets = useRef<Array<{pos: THREE.Vector3, markerId: number}>>([]); 
+  const detectedTargets = useRef<Array<{pos: THREE.Vector3, markerId: number, selection: PickTargetSelection}>>([]); 
   const [detectedCount, setDetectedCount] = useState(0); 
   
   const [isPickingUp, setIsPickingUp] = useState(false);
@@ -366,7 +366,7 @@ export function App() {
                       if (projection) {
                           const markerId = Date.now() + Math.random();
                           simRef.current?.renderSys.addErMarker(projection.point, item.label, markerId);
-                          detectedTargets.current.push({ pos: projection.point, markerId });
+                          detectedTargets.current.push({ pos: projection.point, markerId, selection: { source: "ai", modelId, position: { x: projection.point.x, y: projection.point.y, z: projection.point.z } } });
                       }
                   }
               });
@@ -451,7 +451,7 @@ export function App() {
           const markerId = Date.now() + index + Math.random();
           const label = item.label || (items.length > 1 ? `Target ${index + 1}` : "Target");
           simRef.current?.renderSys.addErMarker(projection.point, label, markerId);
-          detectedTargets.current.push({ pos: projection.point, markerId });
+          detectedTargets.current.push({ pos: projection.point, markerId, selection: { source: "click", position: { x: projection.point.x, y: projection.point.y, z: projection.point.z } } });
           validTargets.push(item);
         }
       }
@@ -508,13 +508,14 @@ export function App() {
     // Match the visual-target contract: MuJoCo supplies authoritative X/Y,
     // while Z is the shared cube-top picking plane (not the body's center Z).
     // The downstream SequenceAnimator still applies its normal 2 cm TCP offset.
-    const targets = cubes.map(({ name, position }, index) => {
+    const targets = cubes.map(({ bodyId, name, position }, index) => {
       const targetPosition = new THREE.Vector3(
         position.x,
         position.y,
         PICK_TARGET_Z,
       );
       return {
+        bodyId,
         name: name || `Cube ${index + 1}`,
         bodyPosition: position,
         targetPosition,
@@ -526,12 +527,17 @@ export function App() {
       bodyPosition: [bodyPosition.x, bodyPosition.y, bodyPosition.z],
     }));
 
-    targets.forEach(({ name, targetPosition }, index) => {
+    targets.forEach(({ bodyId, name, targetPosition }, index) => {
       const markerId = Date.now() + index + Math.random();
       simRef.current?.renderSys.addErMarker(targetPosition, name, markerId);
       detectedTargets.current.push({
         pos: targetPosition,
         markerId,
+        selection: {
+          source: "ground-truth",
+          bodyId,
+          position: { x: targetPosition.x, y: targetPosition.y, z: targetPosition.z },
+        },
       });
     });
 
@@ -586,10 +592,10 @@ export function App() {
         if (detectedTargets.current.length > 0) {
             setIsPickingUp(true);
             setPlaybackSpeed(1);
-            const positions = detectedTargets.current.map(t => t.pos);
+            const targets = detectedTargets.current.map(t => t.selection);
             const markerIds = detectedTargets.current.map(t => t.markerId);
             
-            simRef.current.pickupItems(positions, markerIds, () => {
+            simRef.current.pickupItems(targets, markerIds, () => {
                 // On Finished
                 setIsPickingUp(false);
                 setPlaybackSpeed(1);
