@@ -4,7 +4,7 @@
 */
 
 
-import { Crosshair, Moon, PanelRight, Pause, Play, RotateCcw, Sun } from 'lucide-react';
+import { Crosshair, FlaskConical, Moon, PanelRight, Pause, Play, RotateCcw, Sun, X } from 'lucide-react';
 
 interface ToolbarProps {
   isPaused: boolean; 
@@ -16,6 +16,9 @@ interface ToolbarProps {
   toggleDarkMode: () => void;
   onClickToPick?: () => void;
   isClickToPickActive?: boolean;
+  onRunTrials?: () => void;
+  isRunningTrials?: boolean;
+  trialProgress?: { completed: number; total: number } | null;
 }
 
 /**
@@ -31,7 +34,10 @@ export function Toolbar({
   isDarkMode,
   toggleDarkMode,
   onClickToPick,
-  isClickToPickActive = false
+  isClickToPickActive = false,
+  onRunTrials,
+  isRunningTrials = false,
+  trialProgress = null,
 }: ToolbarProps) {
   const panelStyle = isDarkMode ? "bg-slate-900/80 border-white/10 text-slate-100" : "bg-white/70 border-white/80 text-slate-800";
   const iconFill = isDarkMode ? "fill-slate-100" : "fill-slate-800";
@@ -66,6 +72,24 @@ export function Toolbar({
         >
           <Crosshair className={`w-6 h-6 ${isClickToPickActive ? 'text-indigo-500 animate-pulse' : 'text-indigo-500'}`} />
         </button>
+      )}
+
+      {/* Autonomous ground-truth trial batch */}
+      {onRunTrials && (
+        <div className="relative flex flex-col items-center">
+          <button
+            onClick={onRunTrials}
+            className={`w-14 h-14 rounded-2xl glass-panel flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-xl ${panelStyle}`}
+            title={isRunningTrials ? "Cancel trial batch" : "Run 5 ground-truth trials"}
+          >
+            {isRunningTrials ? <X className="w-6 h-6 text-rose-500" /> : <FlaskConical className="w-6 h-6 text-indigo-500" />}
+          </button>
+          {isRunningTrials && trialProgress && (
+            <span className={`absolute top-16 whitespace-nowrap text-[10px] font-bold px-2 py-1 rounded-lg shadow ${panelStyle}`}>
+              Trials {trialProgress.completed}/{trialProgress.total}
+            </span>
+          )}
+        </div>
       )}
 
       {/* Dark Mode Toggle */}
