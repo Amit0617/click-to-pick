@@ -172,13 +172,13 @@ export class MujocoSim {
           this.trackExecutionAction("Close gripper", () =>
             this.gripperController.close(duration, this.mjData, this.gripperActuatorId)),
         BeginGraspVerification: (bodyId: number) =>
-          this.trackExecutionAction("Begin grasp verification", () => this.beginGraspVerification(bodyId)),
+          this.trackExecutionAction("Begin grasp verification", () => this.beginGraspVerification(bodyId), undefined, { bodyId }),
         VerifyGrasp: (bodyId: number, minimumLift = 0.015, maximumHorizontalDrift = 0.1) =>
           this.trackExecutionAction("Verify grasp", () =>
-            this.verifyGrasp(bodyId, minimumLift, maximumHorizontalDrift)),
+            this.verifyGrasp(bodyId, minimumLift, maximumHorizontalDrift), undefined, { bodyId }),
         VerifyObjectRetained: (bodyId: number, minimumLift = 0.015) =>
           this.trackExecutionAction("Verify object retained", () =>
-            this.verifyObjectRetained(bodyId, minimumLift)),
+            this.verifyObjectRetained(bodyId, minimumLift), undefined, { bodyId }),
         MoveToHome: (duration = 2) =>
           this.trackExecutionAction("Move to home", () =>
             this.motionController.moveToJoints(
@@ -192,14 +192,14 @@ export class MujocoSim {
           ),
         Wait: (duration: number) =>
           this.trackExecutionAction("Wait", () => this.waitController.wait(duration)),
-        CompleteTarget: (markerId: number) => {
+        CompleteTarget: (markerId: number, bodyId = -1) => {
           if (markerId >= 0) this.renderSys.removeMarkerById(markerId);
           this.droppedCount++;
           this.recordExecutionEvent({
             kind: "target",
             status: "succeeded",
             message: "Target placed successfully",
-            details: { markerId },
+            details: bodyId >= 0 ? { markerId, bodyId } : { markerId },
           });
           return State.SUCCEEDED;
         },
@@ -766,6 +766,7 @@ export class MujocoSim {
     name: string,
     execute: () => State,
     target?: { x: number; y: number; z: number },
+    details?: Record<string, string | number | boolean | null>,
   ): State {
     if (!this.lastExecutionAction || this.lastExecutionAction.status !== "running" ||
         this.lastExecutionAction.name !== name) {
@@ -781,6 +782,7 @@ export class MujocoSim {
         message: name,
         action: name,
         target,
+        details,
       });
     }
 
@@ -800,6 +802,7 @@ export class MujocoSim {
           : `${name} completed`,
         action: name,
         target,
+        details,
       });
     }
     return result;
