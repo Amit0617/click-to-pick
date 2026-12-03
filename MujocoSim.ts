@@ -936,12 +936,14 @@ export class MujocoSim {
   }
 
   private failActiveScenario(reason: string): void {
-    this.recordExecutionEvent({
-      kind: "workflow",
-      status: reason === "Workflow cancelled" ? "cancelled" : "failed",
-      message: reason,
-    });
     const callbacks = this.activeScenarioCallbacks;
+    if (callbacks || reason !== "Workflow cancelled") {
+      this.recordExecutionEvent({
+        kind: "workflow",
+        status: reason === "Workflow cancelled" ? "cancelled" : "failed",
+        message: reason,
+      });
+    }
     this.activeScenarioCallbacks = null;
     try { callbacks?.onFailed?.(reason); }
     catch (error) { console.error("[PickAndPlace] Failure callback failed", error); }
