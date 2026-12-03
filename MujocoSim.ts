@@ -17,7 +17,7 @@ import { WaitController } from "./behavior/WaitController";
 import { buildPickAndPlaceScenario } from "./behavior/pickAndPlaceScenario";
 import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
 import { State } from "mistreevous";
-import { MujocoData, MujocoModel, MujocoModule } from "./types";
+import { MujocoData, MujocoModel, MujocoModule, PickTargetSelection } from "./types";
 import { getName } from "./utils/StringUtils";
 
 /**
@@ -529,12 +529,12 @@ export class MujocoSim {
   }
 
   pickupItems(
-    positions: THREE.Vector3[],
+    targets: PickTargetSelection[],
     markerIds: number[],
     onFinished?: () => void,
     onFailed?: (reason: string) => void,
   ) {
-    if (!this.mjData || positions.length === 0) {
+    if (!this.mjData || targets.length === 0) {
       const reason = "Simulation is not initialized or no target positions were supplied";
       this.lastExecutionError = reason;
       try {
@@ -572,13 +572,14 @@ export class MujocoSim {
 
     this.lastExecutionError = null;
     this.activeScenarioCallbacks = { onFinished, onFailed };
-    const targetBodyIds = this.resolveCubeBodyIds(positions);
-    if (!targetBodyIds) {
-      const reason = "One or more selected targets could not be matched to a unique MuJoCo cube body";
-      this.lastExecutionError = reason;
-      this.failActiveScenario(reason);
-      return;
-    }
+    // Preserve perception provenance: only ground-truth selections may carry
+    // simulator body IDs. Never infer IDs from click/AI coordinates.
+    const positions = targets.map((target) => new THREE.Vector3(
+      target.position.x, target.position.y, target.position.z,
+    ));
+    const targetBodyIds = targets.map((target) =>
+      target.source === "ground-truth" ? target.bodyId : null,
+    );
     this.ikSys.syncToSite(this.mjData);
     const trayOffset = this.trayBodyId * 3;
     const trayPosition = new THREE.Vector3(
@@ -696,45 +697,6 @@ export class MujocoSim {
     this.pendingPickAndPlace = null;
     this.behaviorTreeRunner.reset();
     this.syncIkState();
-  }
-
-  /**
-   * Resolve each click/vision target to a unique MuJoCo cube body once, when
-   * the task is created. Execution thereafter tracks this stable body ID.
-   */
-  private resolveCubeBodyIds(positions: THREE.Vector3[]): number[] | null {
-    if (!this.mjModel || !this.mjData) return null;
-    const available: number[] = [];
-    for (let bodyId = 1; bodyId < this.mjModel.nbody; bodyId++) {
-      const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
-      if (name.startsWith("cube")) available.push(bodyId);
-    }
-
-    const selected: number[] = [];
-    for (const target of positions) {
-      let nearestBody = -1;
-      let nearestDistance = Number.POSITIVE_INFINITY;
-      for (const bodyId of available) {
-        if (selected.includes(bodyId)) continue;
-        const offset = bodyId * 3;
-        const distance = Math.hypot(
-          this.mjData.xpos[offset] - target.x,
-          this.mjData.xpos[offset + 1] - target.y,
-        );
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearestBody = bodyId;
-        }
-      }
-      if (nearestBody < 0 || nearestDistance > 0.12) {
-        console.warn("[PickAndPlace] Could not resolve target to a unique cube", {
-          target: target.toArray(), nearestDistance,
-        });
-        return null;
-      }
-      selected.push(nearestBody);
-    }
-    return selected;
   }
 
   /** Live ground-truth lookup for a previously identified cube body. */
