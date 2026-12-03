@@ -23,6 +23,7 @@ import {
 import { useState } from 'react';
 import { LogOverlay } from '../App';
 import { DetectedItem, DetectType, LogEntry } from '../types';
+import type { ExecutionEvent } from '../MujocoSim';
 
 interface UnifiedSidebarProps {
   isOpen: boolean;
@@ -49,6 +50,7 @@ interface UnifiedSidebarProps {
       startedAt: number;
       finishedAt?: number;
     } | null;
+    events: ExecutionEvent[];
     legacyStep: { index: number; name: string } | null;
     motionActive: boolean;
     gripperActive: boolean;
@@ -208,6 +210,57 @@ export function UnifiedSidebar({
                   <p className="text-[11px] leading-relaxed text-rose-500 break-words">{executionSnapshot.error}</p>
                 </div>
               )}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Execution timeline</p>
+                  <span className="text-[9px] text-slate-400">{executionSnapshot.events.length} events</span>
+                </div>
+                {executionSnapshot.events.length > 0 ? (
+                  <ol className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {[...executionSnapshot.events].reverse().slice(0, 16).map((event) => {
+                      const tone = event.status === "failed"
+                        ? "text-rose-500"
+                        : event.status === "succeeded"
+                          ? "text-emerald-500"
+                          : event.status === "started"
+                            ? "text-indigo-500"
+                            : "text-slate-400";
+                      const marker = event.status === "failed"
+                        ? "bg-rose-500"
+                        : event.status === "succeeded"
+                          ? "bg-emerald-500"
+                          : event.status === "started"
+                            ? "bg-indigo-500"
+                            : "bg-slate-400";
+                      return (
+                        <li key={event.id} className="flex gap-2.5 text-[10px]">
+                          <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${marker}`} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className={`font-semibold ${tone}`}>{event.message}</span>
+                              <time className="text-[9px] text-slate-400 shrink-0">
+                                {new Date(event.timestamp).toLocaleTimeString()}
+                              </time>
+                            </div>
+                            {event.target && (
+                              <p className="font-mono text-[9px] text-slate-400 mt-0.5">
+                                XYZ {event.target.x.toFixed(3)}, {event.target.y.toFixed(3)}, {event.target.z.toFixed(3)} m
+                              </p>
+                            )}
+                            {event.details && Object.keys(event.details).length > 0 && (
+                              <p className="font-mono text-[9px] text-slate-400 mt-0.5">
+                                {Object.entries(event.details).map(([key, value]) => `${key}: ${value}`).join(" · ")}
+                              </p>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : (
+                  <p className="text-[10px] text-slate-400">No execution events yet. Start a pick-and-place task to record its lifecycle.</p>
+                )}
+              </div>
               <details className="group">
                 <summary className="cursor-pointer select-none text-[10px] font-semibold text-slate-400 hover:text-indigo-500">
                   Inspect behavior tree state
