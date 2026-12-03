@@ -20,6 +20,18 @@ import { State } from "mistreevous";
 import { MujocoData, MujocoModel, MujocoModule, PickTargetSelection } from "./types";
 import { getName } from "./utils/StringUtils";
 
+export interface ExecutionEvent {
+  id: number;
+  timestamp: number;
+  kind: "workflow" | "action" | "target" | "grasp" | "system";
+  status: "started" | "succeeded" | "failed" | "cancelled" | "info";
+  message: string;
+  action?: string;
+  target?: { x: number; y: number; z: number };
+  details?: Record<string, string | number | boolean | null>;
+}
+
+
 /**
  * MujocoSim: The Central Orchestrator.
  * Manages the connection between the MuJoCo WASM engine and the Three.js visualization.
@@ -60,6 +72,22 @@ export class MujocoSim {
     startedAt: number;
     finishedAt?: number;
   } | null = null;
+  private executionEvents: ExecutionEvent[] = [];
+  private executionEventSequence = 0;
+  private readonly maxExecutionEvents = 100;
+
+  private recordExecutionEvent(
+    event: Omit<ExecutionEvent, "id" | "timestamp">,
+  ): void {
+    this.executionEvents.push({
+      ...event,
+      id: ++this.executionEventSequence,
+      timestamp: Date.now(),
+    });
+    if (this.executionEvents.length > this.maxExecutionEvents) {
+      this.executionEvents.splice(0, this.executionEvents.length - this.maxExecutionEvents);
+    }
+  }
 
   // Gizmo Interpolation State
   private gizmoAnim = {
@@ -167,9 +195,20 @@ export class MujocoSim {
         CompleteTarget: (markerId: number) => {
           if (markerId >= 0) this.renderSys.removeMarkerById(markerId);
           this.droppedCount++;
+          this.recordExecutionEvent({
+            kind: "target",
+            status: "succeeded",
+            message: "Target placed successfully",
+            details: { markerId },
+          });
           return State.SUCCEEDED;
         },
         CompleteBatch: () => {
+          this.recordExecutionEvent({
+            kind: "workflow",
+            status: "succeeded",
+            message: "Pick-and-place workflow completed",
+          });
           const callbacks = this.activeScenarioCallbacks;
           this.activeScenarioCallbacks = null;
           try { callbacks?.onFinished?.(); }
@@ -611,7 +650,26 @@ export class MujocoSim {
 
     this.lastExecutionError = null;
     this.lastExecutionAction = null;
+    this.executionEvents = [];
+    this.executionEventSequence = 0;
     this.activeScenarioCallbacks = { onFinished, onFailed };
+    this.recordExecutionEvent({
+      kind: "workflow",
+      status: "started",
+      message: `Pick-and-place started for ${targets.length} target(s)`,
+      details: { targetCount: targets.length },
+    });
+    targets.forEach((target, index) => {
+      this.recordExecutionEvent({
+        kind: "target",
+        status: "info",
+        message: `Target ${index + 1} queued`,
+        target: target.position,
+        details: target.source === "ground-truth"
+          ? { bodyId: target.bodyId, source: target.source }
+          : { source: target.source },
+      });
+    });
     // Preserve perception provenance: only ground-truth selections may carry
     // simulator body IDs. Never infer IDs from click/AI coordinates.
     const positions = targets.map((target) => new THREE.Vector3(
@@ -717,15 +775,32 @@ export class MujocoSim {
         target,
         startedAt: performance.now(),
       };
+      this.recordExecutionEvent({
+        kind: "action",
+        status: "started",
+        message: name,
+        action: name,
+        target,
+      });
     }
 
     const result = execute();
     if (result === State.SUCCEEDED || result === State.FAILED) {
+      const status = result === State.SUCCEEDED ? "succeeded" : "failed";
       this.lastExecutionAction = {
         ...this.lastExecutionAction,
-        status: result === State.SUCCEEDED ? "succeeded" : "failed",
+        status,
         finishedAt: performance.now(),
       };
+      this.recordExecutionEvent({
+        kind: name.includes("Grasp") || name.includes("Retained") ? "grasp" : "action",
+        status,
+        message: status === "failed"
+          ? this.lastExecutionError ?? `${name} failed`
+          : `${name} completed`,
+        action: name,
+        target,
+      });
     }
     return result;
   }
@@ -737,6 +812,7 @@ export class MujocoSim {
       isRunning: this.behaviorTreeRunner.isRunning,
       nodes: this.behaviorTreeRunner.getNodeDetails(),
       action: this.lastExecutionAction,
+      events: [...this.executionEvents],
       legacyStep: this.sequenceAnimator.running
         ? {
             index: this.sequenceAnimator.step,
@@ -860,6 +936,11 @@ export class MujocoSim {
   }
 
   private failActiveScenario(reason: string): void {
+    this.recordExecutionEvent({
+      kind: "workflow",
+      status: reason === "Workflow cancelled" ? "cancelled" : "failed",
+      message: reason,
+    });
     const callbacks = this.activeScenarioCallbacks;
     this.activeScenarioCallbacks = null;
     try { callbacks?.onFailed?.(reason); }
