@@ -10,6 +10,15 @@
 export type DetectType = '2D bounding boxes' | 'Points';
 
 /**
+ * A selected target retains its perception provenance. Only simulator
+ * ground-truth selections carry a stable MuJoCo body identity.
+ */
+export type PickTargetSelection =
+  | { source: "ground-truth"; position: { x: number; y: number; z: number }; bodyId: number }
+  | { source: "click"; position: { x: number; y: number; z: number } }
+  | { source: "ai"; position: { x: number; y: number; z: number }; modelId: string };
+
+/**
  * LogEntry represents a record of a vision or click-to-pick interaction.
  */
 export interface LogEntry {
