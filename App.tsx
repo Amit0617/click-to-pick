@@ -121,6 +121,7 @@ export function App() {
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [trialProgress, setTrialProgress] = useState<{ completed: number; total: number } | null>(null);
   const [trialSummary, setTrialSummary] = useState<string | null>(null);
+  const [executionSnapshot, setExecutionSnapshot] = useState<ReturnType<MujocoSim["getExecutionSnapshot"]> | null>(null);
 
   const [gizmoStats, setGizmoStats] = useState<{pos: string, rot: string} | null>(null);
 
@@ -206,8 +207,14 @@ export function App() {
   useEffect(() => {
       if (isLoading) return;
       let animId: number;
+      let lastExecutionUpdate = 0;
       const uiLoop = () => {
           if (simRef.current) {
+              const now = performance.now();
+              if (now - lastExecutionUpdate >= 200) {
+                  setExecutionSnapshot(simRef.current.getExecutionSnapshot());
+                  lastExecutionUpdate = now;
+              }
               const s = simRef.current.getGizmoStats();
               setGizmoStats(s ? { 
                   pos: `X: ${s.pos.x.toFixed(2)}, Y: ${s.pos.y.toFixed(2)}, Z: ${s.pos.z.toFixed(2)}`, 
@@ -815,6 +822,7 @@ export function App() {
             isDarkMode={isDarkMode}
             isPickingUp={isPickingUp}
             playbackSpeed={playbackSpeed}
+            executionSnapshot={executionSnapshot}
           />
 
           {/* Click to Pick Interactive Snapshot Modal */}
