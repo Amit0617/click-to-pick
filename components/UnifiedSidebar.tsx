@@ -42,6 +42,13 @@ interface UnifiedSidebarProps {
     state: unknown;
     isRunning: boolean;
     nodes: unknown;
+    action: {
+      name: string;
+      status: "running" | "succeeded" | "failed";
+      target?: { x: number; y: number; z: number };
+      startedAt: number;
+      finishedAt?: number;
+    } | null;
     legacyStep: { index: number; name: string } | null;
     motionActive: boolean;
     gripperActive: boolean;
@@ -171,14 +178,30 @@ export function UnifiedSidebar({
                 <div className={`rounded-xl p-2.5 ${isDarkMode ? "bg-white/5" : "bg-slate-100/70"}`}>
                   <p className="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Current action</p>
                   <p className="text-xs font-semibold mt-1 truncate">
-                    {executionSnapshot.legacyStep?.name ??
-                      (executionSnapshot.motionActive ? "Move to pose" :
+                    {executionSnapshot.action?.name ??
+                      executionSnapshot.legacyStep?.name ??
+                      (executionSnapshot.motionActive ? "Motion" :
                         executionSnapshot.gripperActive ? "Gripper" :
                           executionSnapshot.waitActive ? "Wait" :
                             executionSnapshot.isRunning ? "Behavior tree action" : "—")}
                   </p>
                 </div>
               </div>
+              {executionSnapshot.action && (
+                <div className={`rounded-xl p-2.5 ${isDarkMode ? "bg-white/5" : "bg-slate-100/70"}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Action status</p>
+                    <span className={`text-[9px] font-bold uppercase ${executionSnapshot.action.status === "failed" ? "text-rose-500" : executionSnapshot.action.status === "running" ? "text-emerald-500" : "text-slate-400"}`}>
+                      {executionSnapshot.action.status}
+                    </span>
+                  </div>
+                  {executionSnapshot.action.target && (
+                    <p className="mt-1 text-[10px] font-mono text-indigo-500">
+                      Target XYZ · {executionSnapshot.action.target.x.toFixed(3)}, {executionSnapshot.action.target.y.toFixed(3)}, {executionSnapshot.action.target.z.toFixed(3)} m
+                    </p>
+                  )}
+                </div>
+              )}
               {executionSnapshot.error && (
                 <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3">
                   <p className="text-[9px] font-bold uppercase tracking-wider text-rose-500 mb-1">Latest failure</p>
