@@ -156,7 +156,6 @@ export class MujocoSim {
           return State.SUCCEEDED;
         },
       },
-      (event) => console.debug("[BehaviorTree] Node state changed", event),
     );
 
     this.renderSys.initLights(this.dragStateManager);
