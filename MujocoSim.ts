@@ -51,6 +51,7 @@ export class MujocoSim {
   private isStacking = false;
   private trayBodyId = -1;
   private droppedCount = 0;
+  private graspCandidate: { bodyId: number; initialPosition: THREE.Vector3; targetXY: THREE.Vector2 } | null = null;
   private activeScenarioCallbacks: { onFinished?: () => void; onFailed?: (reason: string) => void } | null = null;
 
   // Gizmo Interpolation State
@@ -128,6 +129,10 @@ export class MujocoSim {
           this.gripperController.open(duration, this.mjData, this.gripperActuatorId),
         CloseGripper: (duration = 0.5) =>
           this.gripperController.close(duration, this.mjData, this.gripperActuatorId),
+        BeginGraspVerification: (x: number, y: number) =>
+          this.beginGraspVerification(x, y),
+        VerifyGrasp: (minimumLift = 0.015, maximumHorizontalDrift = 0.1) =>
+          this.verifyGrasp(minimumLift, maximumHorizontalDrift),
         MoveToHome: (duration = 2) =>
           this.motionController.moveToJoints(
             [1.707, -1.754, 0.003, -2.702, 0.003, 0.951, 2.49],
@@ -179,6 +184,7 @@ export class MujocoSim {
       this.isStacking = isStacking;
       this.trayBodyId = -1;
       this.droppedCount = 0;
+      this.graspCandidate = null;
       for (let bodyId = 0; bodyId < this.mjModel.nbody; bodyId++) {
         const bodyName = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
         if (bodyName === "stack_base" || (!isStacking && bodyName === "tray")) {
@@ -681,6 +687,95 @@ export class MujocoSim {
     this.syncIkState();
   }
 
+  /**
+   * Select the simulated cube nearest the planned grasp XY and snapshot its
+   * world position immediately before closing the gripper.
+   */
+  private beginGraspVerification(targetX: number, targetY: number): State {
+    if (!this.mjModel || !this.mjData) return State.FAILED;
+
+    let nearestBody = -1;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (let bodyId = 1; bodyId < this.mjModel.nbody; bodyId++) {
+      const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
+      if (!name.startsWith("cube")) continue;
+      const offset = bodyId * 3;
+      const dx = this.mjData.xpos[offset] - targetX;
+      const dy = this.mjData.xpos[offset + 1] - targetY;
+      const distance = Math.hypot(dx, dy);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestBody = bodyId;
+      }
+    }
+
+    if (nearestBody < 0 || nearestDistance > 0.12) {
+      this.graspCandidate = null;
+      this.lastExecutionError =
+        `No cube found near grasp target (nearest XY distance: ${nearestDistance.toFixed(3)} m)`;
+      return State.FAILED;
+    }
+
+    const offset = nearestBody * 3;
+    this.graspCandidate = {
+      bodyId: nearestBody,
+      initialPosition: new THREE.Vector3(
+        this.mjData.xpos[offset],
+        this.mjData.xpos[offset + 1],
+        this.mjData.xpos[offset + 2],
+      ),
+      targetXY: new THREE.Vector2(targetX, targetY),
+    };
+    return State.SUCCEEDED;
+  }
+
+  /**
+   * Verify physical pickup after the lift motion. A closed gripper alone is
+   * insufficient: the selected cube must have risen and remain near the grasp
+   * column. This uses MuJoCo body state, avoiding assumptions about contact
+   * wrapper representations in different WASM builds.
+   */
+  private verifyGrasp(
+    minimumLift = 0.015,
+    maximumHorizontalDrift = 0.1,
+  ): State {
+    if (!this.mjData || !this.graspCandidate) {
+      this.lastExecutionError = "Grasp verification has no active cube candidate";
+      return State.FAILED;
+    }
+
+    const { bodyId, initialPosition, targetXY } = this.graspCandidate;
+    const offset = bodyId * 3;
+    const current = new THREE.Vector3(
+      this.mjData.xpos[offset],
+      this.mjData.xpos[offset + 1],
+      this.mjData.xpos[offset + 2],
+    );
+    const lift = current.z - initialPosition.z;
+    const horizontalDrift = Math.hypot(
+      current.x - targetXY.x,
+      current.y - targetXY.y,
+    );
+
+    this.graspCandidate = null;
+    if (lift < minimumLift || horizontalDrift > maximumHorizontalDrift) {
+      const name = this.mjModel
+        ? getName(this.mjModel, this.mjModel.name_bodyadr[bodyId])
+        : `body ${bodyId}`;
+      this.lastExecutionError =
+        `Grasp verification failed for ${name}: lift ${lift.toFixed(3)} m, XY drift ${horizontalDrift.toFixed(3)} m`;
+      console.warn("[PickAndPlace] Grasp verification failed", {
+        bodyId, lift, horizontalDrift, minimumLift, maximumHorizontalDrift,
+      });
+      return State.FAILED;
+    }
+
+    console.debug("[PickAndPlace] Grasp verified", {
+      bodyId, lift, horizontalDrift,
+    });
+    return State.SUCCEEDED;
+  }
+
   private failActiveScenario(reason: string): void {
     const callbacks = this.activeScenarioCallbacks;
     this.activeScenarioCallbacks = null;
@@ -759,6 +854,7 @@ export class MujocoSim {
     this.waitController.cancel();
     this.failActiveScenario("Simulation reset");
     this.droppedCount = 0;
+    this.graspCandidate = null;
     this.cancelActiveBatch?.();
     this.cancelActiveBatch = null;
     this.behaviorTreeRunner.reset();
