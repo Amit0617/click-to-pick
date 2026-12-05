@@ -189,6 +189,11 @@ export function App() {
              .then(() => {
                  if (isMounted.current) {
                      simRef.current?.setIkEnabled(false);
+                     const initialCubes = simRef.current?.getGroundTruthCubePositions() ?? [];
+                     setWorkcellObjects(initialCubes.map(cube => ({
+                       bodyId: cube.bodyId, name: cube.name,
+                       position: { x: cube.position.x, y: cube.position.y, z: cube.position.z },
+                     })));
                      setIsLoading(false);
                  }
              })
