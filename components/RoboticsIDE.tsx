@@ -37,7 +37,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     catch { return []; }
   });
   useEffect(() => { try { window.localStorage.setItem("robotics-studio.skills", JSON.stringify(savedSkills)); } catch { /* storage unavailable */ } }, [savedSkills]);
-  useEffect(() => () => { rosSocket.current?.close(); }, []);
   const selectedObject = p.objects.find(o => o.bodyId === selectedBody) ?? null;
   useEffect(() => {
     if (selectedObject) setDraftPosition({ ...selectedObject.position });
