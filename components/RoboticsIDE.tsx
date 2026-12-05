@@ -1,0 +1,73 @@
+import { Activity, Bot, Braces, CircleStop, FlaskConical, Gauge, Play, Radio, RotateCcw, Save, Terminal, Workflow, Wrench } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ROBOT_ACTION_CATALOG, PRIMITIVE_ACTION_EXAMPLE_TREE } from "../behavior/defaultPickAndPlace";
+import type { ExecutionEvent } from "../MujocoSim";
+
+export type WorkspaceTab = "overview" | "workcell" | "workflow" | "experiments" | "console";
+interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
+interface RoboticsIDEProps {
+  isDarkMode: boolean; isPaused: boolean; onTogglePause: () => void; onReset: () => void;
+  onOpenTargeting: () => void; onRefreshObjects: () => void; objects: WorkspaceObject[];
+  workflowRunning: boolean; workflowDraft: string; onWorkflowDraftChange: (value: string) => void;
+  onLoadWorkflow: (definition: string) => void; onRunWorkflow: (definition: string) => void; onStopWorkflow: () => void;
+  executionEvents: ExecutionEvent[]; executionError: string | null;
+  onRunTrials: () => void; trialStatus: string | null; trialSummary: string | null; isRunningTrials: boolean;
+}
+const NAV = [
+  { id: "overview" as const, label: "Overview", icon: Gauge },
+  { id: "workcell" as const, label: "Workcell", icon: Wrench },
+  { id: "workflow" as const, label: "Workflows", icon: Workflow },
+  { id: "experiments" as const, label: "Experiments", icon: FlaskConical },
+  { id: "console" as const, label: "Console", icon: Terminal },
+];
+export function RoboticsIDE(p: RoboticsIDEProps) {
+  const [tab, setTab] = useState<WorkspaceTab>("overview");
+  const [showActions, setShowActions] = useState(false);
+  const theme = p.isDarkMode ? "bg-slate-950/95 border-white/10 text-slate-100" : "bg-white/95 border-slate-200 text-slate-800";
+  const surface = p.isDarkMode ? "bg-white/5 border-white/10" : "bg-slate-50 border-slate-200";
+  const muted = p.isDarkMode ? "text-slate-400" : "text-slate-500";
+  const events = useMemo(() => [...p.executionEvents].reverse().slice(0, 30), [p.executionEvents]);
+  const insertAction = (name: string) => {
+    const trimmed = p.workflowDraft.trimEnd();
+    const next = trimmed.endsWith("}") ? trimmed.slice(0, -1).trimEnd() + "\n    action [" + name + "]\n}" : trimmed + "\n    action [" + name + "]";
+    p.onWorkflowDraftChange(next);
+  };
+  return <div className="absolute inset-0 z-30 pointer-events-none">
+    <header className={"pointer-events-auto absolute top-3 left-3 right-3 h-12 rounded-xl border backdrop-blur-xl shadow-lg flex items-center justify-between px-3 " + theme}>
+      <div className="flex items-center gap-3"><div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center"><Bot size={16}/></div><div className="leading-tight"><div className="text-xs font-bold tracking-wide">ROBOTICS STUDIO</div><div className={"text-[9px] " + muted}>Simulation workspace · Local session</div></div><span className={"hidden sm:inline text-[10px] ml-3 " + muted}>{p.workflowRunning ? "● Execution active" : "● Ready"}</span></div>
+      <div className="flex items-center gap-1.5"><button onClick={p.onTogglePause} className={"px-2.5 py-1.5 rounded-lg text-[10px] font-semibold border " + surface}>{p.isPaused ? "Resume" : "Pause"}</button><button onClick={p.onReset} className={"p-1.5 rounded-lg border " + surface} title="Reset simulation"><RotateCcw size={14}/></button><span className={"hidden md:inline text-[9px] ml-2 " + muted}>MUJOCO WASM</span></div>
+    </header>
+    <nav className={"pointer-events-auto absolute top-[4.25rem] left-3 bottom-20 w-12 rounded-xl border backdrop-blur-xl shadow-lg p-1.5 flex flex-col gap-1 " + theme}>
+      {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => setTab(n.id)} title={n.label} className={"h-9 rounded-lg flex items-center justify-center " + (tab === n.id ? "bg-indigo-600 text-white" : muted + " hover:bg-slate-500/10")}><Icon size={16}/></button>; })}
+      <div className="flex-1"/><div className={"text-[8px] text-center " + muted}>v0.1</div>
+    </nav>
+    <section className={"pointer-events-auto absolute top-[4.25rem] left-[4.25rem] bottom-20 w-[min(360px,calc(100vw-5.5rem))] rounded-xl border backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col " + theme}>
+      <div className={"h-10 shrink-0 px-3 flex items-center justify-between border-b " + (p.isDarkMode ? "border-white/10" : "border-slate-200")}><span className="text-[10px] font-bold uppercase tracking-widest">{NAV.find(n => n.id === tab)?.label}</span><span className={"text-[9px] " + muted}>Workspace</span></div>
+      <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs">
+        {tab === "overview" && <>
+          <div className={"p-3 rounded-xl border " + surface}><div className="flex items-center gap-2 mb-2"><Bot size={15} className="text-indigo-500"/><b>Simulation runtime</b></div><div className="grid grid-cols-2 gap-2"><div><div className={muted}>Physics</div><b>MuJoCo WASM</b></div><div><div className={muted}>Renderer</div><b>Three.js</b></div><div><div className={muted}>Workflow engine</div><b>Mistreevous</b></div><div><div className={muted}>Execution</div><b>{p.workflowRunning ? "Running" : "Idle"}</b></div></div></div>
+          <div className={"p-3 rounded-xl border " + surface}><b>Quick actions</b><div className="grid grid-cols-2 gap-2 mt-2"><button onClick={p.onOpenTargeting} className="p-2 rounded-lg bg-indigo-600 text-white font-semibold">Target objects</button><button onClick={() => setTab("workflow")} className={"p-2 rounded-lg border " + theme}>Edit workflow</button><button onClick={() => setTab("workcell")} className={"p-2 rounded-lg border " + theme}>Inspect workcell</button><button onClick={() => setTab("console")} className={"p-2 rounded-lg border " + theme}>Open console</button></div></div>
+          <div className={"p-3 rounded-xl border " + surface}><b>System status</b><div className={"flex justify-between py-1 " + muted}><span>Simulation</span><span className="text-emerald-500">Initialized</span></div><div className={"flex justify-between py-1 " + muted}><span>Robot profile</span><span>Franka Panda</span></div><div className={"flex justify-between py-1 " + muted}><span>Execution history</span><span>{p.executionEvents.length} events</span></div></div>
+        </>}
+        {tab === "workcell" && <>
+          <div className="flex items-center justify-between"><div><b>Scene objects</b><p className={"text-[10px] " + muted}>MuJoCo world-frame body coordinates</p></div><button onClick={p.onRefreshObjects} className="px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-[10px] font-semibold">Read scene</button></div>
+          <div className={"rounded-xl border overflow-hidden " + surface}><div className={"grid grid-cols-[1fr_42px_42px_42px] gap-1 px-2 py-2 text-[9px] uppercase " + muted}><span>Object</span><span>X</span><span>Y</span><span>Z</span></div>{p.objects.length ? p.objects.map(o => <div key={o.bodyId} className={"grid grid-cols-[1fr_42px_42px_42px] gap-1 px-2 py-2 border-t font-mono text-[9px] " + (p.isDarkMode ? "border-white/5" : "border-slate-200")}><span className="truncate font-sans font-semibold">{o.name}<small className={"block " + muted}>body {o.bodyId}</small></span><span>{o.position.x.toFixed(2)}</span><span>{o.position.y.toFixed(2)}</span><span>{o.position.z.toFixed(2)}</span></div>) : <p className={"p-4 text-center " + muted}>No scene snapshot loaded. Read scene to inspect cube bodies.</p>}</div>
+          <div className={"p-3 rounded-xl border " + surface}><b>Workcell model</b><p className={"mt-1 text-[10px] leading-relaxed " + muted}>Objects are identified by stable MuJoCo body IDs for this simulation session. Geometry and fixture editing will be connected to the scene model layer.</p></div>
+        </>}
+        {tab === "workflow" && <>
+          <div className="flex items-center justify-between"><div><b>Behavior tree definition</b><p className={"text-[10px] " + muted}>Mistreevous MDSL</p></div><button onClick={() => p.onWorkflowDraftChange(PRIMITIVE_ACTION_EXAMPLE_TREE)} className={"text-[10px] px-2 py-1 rounded border " + surface}>Load example</button></div>
+          <textarea value={p.workflowDraft} onChange={e => p.onWorkflowDraftChange(e.target.value)} spellCheck={false} className={"w-full h-64 resize-y rounded-xl border p-3 font-mono text-[10px] leading-relaxed outline-none focus:ring-2 focus:ring-indigo-500/30 " + (p.isDarkMode ? "bg-black/50 border-white/10 text-emerald-200" : "bg-slate-950 border-slate-800 text-emerald-300")}/>
+          <div className="flex gap-2"><button onClick={() => p.onLoadWorkflow(p.workflowDraft)} disabled={p.workflowRunning} className="flex-1 p-2 rounded-lg border border-indigo-500/30 text-indigo-500 font-semibold disabled:opacity-40"><Save size={13} className="inline mr-1"/>Load</button>{p.workflowRunning ? <button onClick={p.onStopWorkflow} className="flex-1 p-2 rounded-lg bg-rose-600 text-white font-semibold"><CircleStop size={13} className="inline mr-1"/>Stop</button> : <button onClick={() => p.onRunWorkflow(p.workflowDraft)} className="flex-1 p-2 rounded-lg bg-indigo-600 text-white font-semibold"><Play size={13} className="inline mr-1"/>Deploy & Run</button>}</div>
+          <div className={"rounded-xl border p-3 " + surface}><button onClick={() => setShowActions(v => !v)} className="w-full flex justify-between items-center font-bold"><span><Braces size={13} className="inline mr-1"/>Action catalog</span><span>{showActions ? "−" : "+"}</span></button>{showActions && <div className="mt-2 space-y-2">{ROBOT_ACTION_CATALOG.map(a => <button key={a.name} onClick={() => insertAction(a.name)} className="block text-left w-full p-2 rounded-lg hover:bg-indigo-500/10"><b className="text-indigo-500">{a.name}</b><span className={"block text-[9px] " + muted}>{a.description}</span></button>)}</div>}</div>
+          <p className={"text-[9px] leading-relaxed " + muted}>Deploy validates and loads the definition before starting it. Invalid drafts do not replace the active workflow.</p>
+        </>}
+        {tab === "experiments" && <>
+          <div className={"p-3 rounded-xl border " + surface}><div className="flex items-center gap-2 mb-1"><FlaskConical size={15} className="text-indigo-500"/><b>Ground-truth benchmark</b></div><p className={"text-[10px] leading-relaxed " + muted}>Five sequential trials using MuJoCo cube positions and the same pick-height contract as visual targeting.</p><button onClick={p.onRunTrials} disabled={p.isRunningTrials} className="mt-3 w-full p-2.5 rounded-lg bg-indigo-600 text-white font-semibold disabled:opacity-50">{p.isRunningTrials ? "Running trials…" : "Run 5 trials"}</button>{p.trialStatus && <p className={"mt-2 text-[10px] " + muted}>{p.trialStatus}</p>}{p.trialSummary && <p className="mt-2 text-[10px] font-semibold">{p.trialSummary}</p>}</div>
+          <div className={"p-3 rounded-xl border " + surface}><b>Experiment design</b><p className={"mt-1 text-[10px] leading-relaxed " + muted}>Per-run seed control, metric export, model matrices, and unattended regression scheduling are next on the roadmap.</p></div>
+        </>}
+        {tab === "console" && <><div className="flex items-center justify-between"><b>Execution console</b><span className={muted}>{p.executionEvents.length} retained</span></div>{p.executionError && <div className="p-2 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-500 text-[10px]">{p.executionError}</div>}{events.length ? events.map(event => <div key={event.id} className={"p-2 rounded-lg border " + surface}><div className="flex justify-between gap-2"><b className={event.status === "failed" ? "text-rose-500" : event.status === "succeeded" ? "text-emerald-500" : "text-indigo-500"}>{event.message}</b><time className={"text-[9px] shrink-0 " + muted}>{new Date(event.timestamp).toLocaleTimeString()}</time></div>{event.target && <div className={"font-mono text-[9px] mt-1 " + muted}>XYZ {event.target.x.toFixed(3)}, {event.target.y.toFixed(3)}, {event.target.z.toFixed(3)} m</div>}{event.details && <div className={"font-mono text-[9px] mt-1 " + muted}>{Object.entries(event.details).map(([k,v]) => k + ": " + v).join(" · ")}</div>}</div>) : <p className={"text-center p-6 " + muted}>No events recorded yet.</p>}</>}
+      </div>
+      <footer className={"h-7 shrink-0 px-3 border-t flex items-center justify-between text-[9px] " + muted + " " + (p.isDarkMode ? "border-white/10" : "border-slate-200")}><span>Workspace session</span><span className="flex items-center gap-1"><Radio size={10}/> Browser runtime</span></footer>
+    </section>
+  </div>;
+}
