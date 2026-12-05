@@ -97,6 +97,7 @@ interface ClickToPickData {
 export function App() {
   const containerRef = useRef<HTMLDivElement>(null); 
   const simRef = useRef<MujocoSim | null>(null);
+  const workflowWasRunning = useRef(false);
   const trialRunnerRef = useRef(new TrialRunner());      
   const isMounted = useRef(true);                     
   const mujocoModuleRef = useRef<MujocoModule | null>(null);          
@@ -239,7 +240,15 @@ export function App() {
           if (simRef.current) {
               const now = performance.now();
               if (now - lastExecutionUpdate >= 200) {
-                  setExecutionSnapshot(simRef.current.getExecutionSnapshot());
+                  const snapshot = simRef.current.getExecutionSnapshot();
+                  setExecutionSnapshot(snapshot);
+                  if (snapshot.isRunning) workflowWasRunning.current = true;
+                  else if (workflowWasRunning.current) {
+                    workflowWasRunning.current = false;
+                    setIsPickingUp(false);
+                    setPlaybackSpeed(1);
+                    simRef.current.setSpeedMultiplier(1);
+                  }
                   lastExecutionUpdate = now;
               }
               const s = simRef.current.getGizmoStats();
