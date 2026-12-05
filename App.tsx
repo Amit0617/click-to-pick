@@ -814,6 +814,23 @@ export function App() {
     })));
   };
 
+  const handleExportWorkcell = () => {
+    if (workcellObjects.length === 0) handleRefreshWorkcell();
+    const payload = {
+      frame: "world",
+      units: "meters",
+      exportedAt: new Date().toISOString(),
+      objects: workcellObjects,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "workcell-snapshot.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleExportTrials = () => {
     if (trialResults.length === 0) return;
     const escapeCsv = (value: string) => '"' + value.replace(/"/g, '""') + '"';
@@ -926,6 +943,7 @@ export function App() {
             onReset={handleReset}
             onOpenTargeting={() => setShowSidebar(true)}
             onRefreshObjects={handleRefreshWorkcell}
+            onExportWorkcell={handleExportWorkcell}
             objects={workcellObjects}
             workflowRunning={executionSnapshot?.isRunning ?? false}
             workflowDraft={workflowDraft}
