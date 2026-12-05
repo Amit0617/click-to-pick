@@ -580,6 +580,27 @@ export class MujocoSim {
     };
   }
 
+  /** Move an existing free-joint cube in the live MuJoCo scene. */
+  setCubePosition(bodyId: number, position: { x: number; y: number; z: number }): boolean {
+    if (!this.mjModel || !this.mjData || bodyId <= 0 || bodyId >= this.mjModel.nbody) return false;
+    const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
+    if (!name.startsWith("cube")) return false;
+    const bodyJointAdr = (this.mjModel as unknown as { body_jntadr: Int32Array }).body_jntadr;
+    const jointId = bodyJointAdr?.[bodyId] ?? -1;
+    if (jointId < 0 || jointId >= this.mjModel.njnt) return false;
+    const qposAdr = this.mjModel.jnt_qposadr[jointId];
+    this.mjData.qpos[qposAdr] = position.x;
+    this.mjData.qpos[qposAdr + 1] = position.y;
+    this.mjData.qpos[qposAdr + 2] = position.z;
+    this.mjData.qpos[qposAdr + 3] = 1;
+    this.mjData.qpos[qposAdr + 4] = 0;
+    this.mjData.qpos[qposAdr + 5] = 0;
+    this.mjData.qpos[qposAdr + 6] = 0;
+    this.mujoco.mj_forward(this.mjModel, this.mjData);
+    this.ikSys.syncToSite(this.mjData);
+    return true;
+  }
+
   getGroundTruthCubePositions(): Array<{
     bodyId: number;
     name: string;
