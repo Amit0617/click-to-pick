@@ -65,15 +65,19 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   };
   const insertTreeNode = (kind: "repeat" | "retry" | "selector" | "parallel") => {
     const nodes: Record<typeof kind, string> = {
-      repeat: "repeat [3] {\\n      action [Wait, 1]\\n    }",
-      retry: "retry [2] {\\n      action [MoveToHome, 2]\\n    }",
-      selector: "selector {\\n      action [CheckTargetAvailable]\\n      action [AcquireTargets]\\n    }",
-      parallel: "parallel {\\n      action [Wait, 1]\\n      action [Wait, 1]\\n    }",
+      repeat: "repeat [3] {\n      action [Wait, 1]\n    }",
+      retry: "retry [2] {\n      action [MoveToHome, 2]\n    }",
+      selector: "selector {\n      action [CheckTargetAvailable]\n      action [AcquireTargets]\n    }",
+      parallel: "parallel {\n      action [Wait, 1]\n      action [Wait, 1]\n    }",
     };
     const trimmed = p.workflowDraft.trimEnd();
-    const closing = trimmed.lastIndexOf("\\n  }\\n}");
+    const closing = trimmed.lastIndexOf("\n  }\n}");
     if (closing < 0) return;
-    p.onWorkflowDraftChange(trimmed.slice(0, closing) + "\\n    " + nodes[kind].replace(/\\n/g, "\\n").replace(/\\n/g, "\\n    ") + trimmed.slice(closing));
+    p.onWorkflowDraftChange(
+      trimmed.slice(0, closing) + "\n    " +
+      nodes[kind].replace(/\n/g, "\n    ") +
+      trimmed.slice(closing),
+    );
   };
   const events = useMemo(() => [...p.executionEvents].reverse().slice(0, 40), [p.executionEvents]);
   const dark = p.isDarkMode;
