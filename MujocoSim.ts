@@ -152,6 +152,7 @@ export class MujocoSim {
         AcquireTargets: () => this.trackExecutionAction(
           "Acquire targets", () => this.acquireWorkflowTargets(),
         ),
+        CheckTargetAvailable: () => this.workflowTargets.length > 0 ? State.SUCCEEDED : State.FAILED,
         SelectNextTarget: () => this.selectNextWorkflowTarget(),
         MoveCurrentTarget: (stage: string, duration = 2, cylindrical = false) =>
           this.moveToWorkflowTarget(stage, duration, cylindrical),
