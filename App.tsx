@@ -787,29 +787,55 @@ export function App() {
     setWorkcellObjects([]);
   };
 
+  const resolveWorkflowDefinition = (definition: string): string | null => {
+    const requiresTargets = definition.includes("{{TARGET_COUNT}}") || definition.includes("AcquireTargets");
+    const targets = detectedTargets.current;
+    if (requiresTargets && targets.length === 0) {
+      setWorkflowNotice("No targets acquired. Open Target and choose Ground Truth, Click-to-Pick, or Vision first.");
+      return null;
+    }
+    if (requiresTargets && simRef.current) {
+      simRef.current.setWorkflowTargets(
+        targets.map(item => item.selection),
+        targets.map(item => item.markerId),
+      );
+    }
+    if (definition.includes("{{TARGET_COUNT}}")) {
+      return definition.replace("{{TARGET_COUNT}}", String(targets.length));
+    }
+    return definition;
+  };
+
   const handleLoadWorkflow = (definition: string) => {
     if (!simRef.current) return;
-    const loaded = simRef.current.loadBehaviorTree(definition);
+    const resolved = resolveWorkflowDefinition(definition);
+    if (!resolved) return;
+    const loaded = simRef.current.loadBehaviorTree(resolved);
     setWorkflowNotice(loaded ? "Workflow validated and loaded." : simRef.current.getExecutionSnapshot().error ?? "Workflow could not be loaded.");
   };
 
   const handleRunWorkflow = (definition: string) => {
     if (!simRef.current || isPickingUp || erLoading) return;
+    const resolved = resolveWorkflowDefinition(definition);
+    if (!resolved) return;
     if (isPaused) {
       simRef.current.togglePause();
       setIsPaused(false);
     }
-    const loaded = simRef.current.loadBehaviorTree(definition);
+    const loaded = simRef.current.loadBehaviorTree(resolved);
     if (!loaded) {
       setWorkflowNotice(simRef.current.getExecutionSnapshot().error ?? "Workflow validation failed.");
       return;
     }
+    setIsPickingUp(true);
     const started = simRef.current.startBehaviorTree();
     setWorkflowNotice(started ? "Workflow deployed." : simRef.current.getExecutionSnapshot().error ?? "Workflow failed to start.");
+    if (!started) setIsPickingUp(false);
   };
 
   const handleStopWorkflow = () => {
     simRef.current?.stopBehaviorTree();
+    setIsPickingUp(false);
     setWorkflowNotice("Workflow stopped.");
   };
 
@@ -974,6 +1000,7 @@ export function App() {
             onReloadScene={handleReloadScene}
             objects={workcellObjects}
             workflowRunning={executionSnapshot?.isRunning ?? false}
+            targetCount={detectedCount}
             workflowDraft={workflowDraft}
             workflowNotice={workflowNotice}
             onWorkflowDraftChange={setWorkflowDraft}
