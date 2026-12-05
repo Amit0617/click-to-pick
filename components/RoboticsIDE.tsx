@@ -1,6 +1,7 @@
 import { Bot, Braces, CircleStop, FlaskConical, Layers3, Play, RotateCcw, Save, Settings2, Terminal, Workflow, Sun, Moon, Box, ChevronRight, FileCode2, Crosshair, Download, Upload, Activity } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ROBOT_ACTION_CATALOG, PRIMITIVE_ACTION_EXAMPLE_TREE } from "../behavior/defaultPickAndPlace";
+import { TARGET_LOOP_TEMPLATE } from "../behavior/pickAndPlaceScenario";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 
@@ -13,6 +14,7 @@ interface RoboticsIDEProps {
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; objects: WorkspaceObject[];
   sceneXml: string; onReloadScene: (xml: string) => void;
+  targetCount: number;
   workflowRunning: boolean; workflowDraft: string; workflowNotice: string | null; onWorkflowDraftChange: (value: string) => void;
   onLoadWorkflow: (definition: string) => void; onRunWorkflow: (definition: string) => void; onStopWorkflow: () => void;
   executionEvents: ExecutionEvent[]; executionError: string | null;
@@ -129,7 +131,22 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         </>}
         {tab === "workflow" && <>
           {p.workflowNotice && <div className={"p-2 rounded-md border text-[10px] " + (dark ? "border-indigo-400/20 bg-indigo-400/10 text-indigo-200" : "border-indigo-200 bg-indigo-50 text-indigo-700")}>{p.workflowNotice}</div>}
-          <div className="flex items-center justify-between"><div><b>Manipulation workflow</b><p className={"text-[9px] " + subtle}>Mistreevous MDSL · Autosaved</p></div><button onClick={() => p.onWorkflowDraftChange(PRIMITIVE_ACTION_EXAMPLE_TREE)} className="text-[9px] text-indigo-500">Load example</button></div>
+          <div className="flex items-center justify-between"><div><b>Manipulation workflow</b><p className={"text-[9px] " + subtle}>Behavior tree · Autosaved</p></div><button onClick={() => p.onWorkflowDraftChange(PRIMITIVE_ACTION_EXAMPLE_TREE)} className="text-[9px] text-indigo-500">Load example</button></div>
+          <div className={"rounded-lg border p-2.5 space-y-2 " + (dark ? "border-indigo-400/20 bg-indigo-400/5" : "border-indigo-200 bg-indigo-50/70")}>
+            <div className="flex items-center justify-between"><b className="text-[10px]">Target collection</b><span className={"text-[9px] " + (p.targetCount ? "text-emerald-500" : subtle)}>{p.targetCount} selected</span></div>
+            <div className={"text-[9px] leading-relaxed " + subtle}>Acquire targets using the existing Ground Truth, Click-to-Pick, or Vision tools. The workflow consumes that collection by stable identity where available.</div>
+            <button onClick={p.onOpenTargeting} className="w-full rounded-md border border-indigo-500/30 text-indigo-500 py-1.5 text-[10px] font-semibold"><Crosshair size={12} className="inline mr-1"/>Select targets</button>
+            <button onClick={() => p.onWorkflowDraftChange(TARGET_LOOP_TEMPLATE)} className="w-full rounded-md bg-indigo-600 text-white py-2 text-[10px] font-semibold"><Workflow size={12} className="inline mr-1"/>Build pick-and-place loop</button>
+          </div>
+          <div className={"rounded-lg border p-2.5 space-y-1 " + (dark ? "border-white/10" : "border-slate-200")}>
+            <div className={"text-[9px] uppercase tracking-wider font-semibold mb-2 " + subtle}>Loop structure</div>
+            <div className="flex items-center gap-2 text-[10px]"><Crosshair size={12} className="text-indigo-500"/> AcquireTargets</div>
+            <div className="ml-2 pl-3 border-l-2 border-indigo-500/30 space-y-1.5 py-1">
+              <div className="flex items-center gap-2 text-[10px] font-semibold"><Activity size={12} className="text-indigo-500"/>For each acquired target</div>
+              <div className={"ml-4 text-[9px] leading-relaxed " + subtle}>Select → Approach → Lower → Grasp → Verify → Lift → Transfer → Place → Release</div>
+            </div>
+            <div className="flex items-center gap-2 text-[10px]"><Bot size={12} className="text-indigo-500"/> MoveToHome → CompleteBatch</div>
+          </div>
           <input value={skillName} onChange={e => setSkillName(e.target.value)} placeholder="Skill name" className={"w-full rounded-md border px-2 py-1.5 text-[10px] " + input}/>
           <div className="flex gap-1.5"><button onClick={saveSkill} className="flex-1 rounded-md bg-indigo-600 text-white py-1.5 text-[10px]">Save skill</button><button onClick={exportWorkflow} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}>Export</button><button onClick={() => workflowFileRef.current?.click()} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}><Upload size={12}/></button><input ref={workflowFileRef} type="file" accept=".mdsl,.txt" className="hidden" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; p.onWorkflowDraftChange(await file.text()); setSkillName(file.name.replace(/\.(mdsl|txt)$/i, "")); e.target.value = ""; }}/></div>
           {savedSkills.length > 0 && <div className={"rounded-md border p-2 " + (dark ? "border-white/10" : "border-slate-200")}><div className={"text-[9px] uppercase tracking-wider mb-1 " + subtle}>Skill library</div>{savedSkills.map(skill => <div key={skill.id} className="flex items-center gap-2 py-1"><button onClick={() => { setSkillName(skill.name); p.onWorkflowDraftChange(skill.definition); }} className="min-w-0 flex-1 text-left text-[10px] truncate hover:text-indigo-500">{skill.name}</button><button onClick={() => setSavedSkills(s => s.filter(x => x.id !== skill.id))} className="text-[9px] text-rose-500">Delete</button></div>)}</div>}
