@@ -8,7 +8,7 @@ interface WorkspaceObject { bodyId: number; name: string; position: { x: number;
 interface RoboticsIDEProps {
   isDarkMode: boolean; isPaused: boolean; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; objects: WorkspaceObject[];
-  workflowRunning: boolean; workflowDraft: string; onWorkflowDraftChange: (value: string) => void;
+  workflowRunning: boolean; workflowDraft: string; workflowNotice: string | null; onWorkflowDraftChange: (value: string) => void;
   onLoadWorkflow: (definition: string) => void; onRunWorkflow: (definition: string) => void; onStopWorkflow: () => void;
   executionEvents: ExecutionEvent[]; executionError: string | null;
   onRunTrials: () => void; trialStatus: string | null; trialSummary: string | null; isRunningTrials: boolean;
@@ -23,6 +23,16 @@ const NAV = [
 export function RoboticsIDE(p: RoboticsIDEProps) {
   const [tab, setTab] = useState<WorkspaceTab>("overview");
   const [showActions, setShowActions] = useState(false);
+  const actionSnippets: Record<string, string> = {
+    MoveToPose: "action [MoveToPose, 0.35, 0.0, 0.45, 1.5]",
+    MoveToHome: "action [MoveToHome, 2]",
+    OpenGripper: "action [OpenGripper, 0.5]",
+    CloseGripper: "action [CloseGripper, 0.5]",
+    Wait: "action [Wait, 1]",
+    BeginGraspVerification: "action [BeginGraspVerification, 1]",
+    VerifyGrasp: "action [VerifyGrasp, 1, 0.015, 0.1]",
+    VerifyObjectRetained: "action [VerifyObjectRetained, 1, 0.015]",
+  };
   const theme = p.isDarkMode ? "bg-slate-950/95 border-white/10 text-slate-100" : "bg-white/95 border-slate-200 text-slate-800";
   const surface = p.isDarkMode ? "bg-white/5 border-white/10" : "bg-slate-50 border-slate-200";
   const muted = p.isDarkMode ? "text-slate-400" : "text-slate-500";
@@ -55,6 +65,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           <div className={"p-3 rounded-xl border " + surface}><b>Workcell model</b><p className={"mt-1 text-[10px] leading-relaxed " + muted}>Objects are identified by stable MuJoCo body IDs for this simulation session. Geometry and fixture editing will be connected to the scene model layer.</p></div>
         </>}
         {tab === "workflow" && <>
+          {p.workflowNotice && <div className={"p-2 rounded-lg border text-[10px] " + (p.isDarkMode ? "border-indigo-400/20 bg-indigo-400/10 text-indigo-200" : "border-indigo-200 bg-indigo-50 text-indigo-700")}>{p.workflowNotice}</div>}
           <div className="flex items-center justify-between"><div><b>Behavior tree definition</b><p className={"text-[10px] " + muted}>Mistreevous MDSL</p></div><button onClick={() => p.onWorkflowDraftChange(PRIMITIVE_ACTION_EXAMPLE_TREE)} className={"text-[10px] px-2 py-1 rounded border " + surface}>Load example</button></div>
           <textarea value={p.workflowDraft} onChange={e => p.onWorkflowDraftChange(e.target.value)} spellCheck={false} className={"w-full h-64 resize-y rounded-xl border p-3 font-mono text-[10px] leading-relaxed outline-none focus:ring-2 focus:ring-indigo-500/30 " + (p.isDarkMode ? "bg-black/50 border-white/10 text-emerald-200" : "bg-slate-950 border-slate-800 text-emerald-300")}/>
           <div className="flex gap-2"><button onClick={() => p.onLoadWorkflow(p.workflowDraft)} disabled={p.workflowRunning} className="flex-1 p-2 rounded-lg border border-indigo-500/30 text-indigo-500 font-semibold disabled:opacity-40"><Save size={13} className="inline mr-1"/>Load</button>{p.workflowRunning ? <button onClick={p.onStopWorkflow} className="flex-1 p-2 rounded-lg bg-rose-600 text-white font-semibold"><CircleStop size={13} className="inline mr-1"/>Stop</button> : <button onClick={() => p.onRunWorkflow(p.workflowDraft)} className="flex-1 p-2 rounded-lg bg-indigo-600 text-white font-semibold"><Play size={13} className="inline mr-1"/>Deploy & Run</button>}</div>
