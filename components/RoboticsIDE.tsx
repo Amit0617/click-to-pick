@@ -59,8 +59,21 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   };
   const insertAction = (name: string) => {
     const trimmed = p.workflowDraft.trimEnd();
-    const next = trimmed.endsWith("}") ? trimmed.slice(0, -1).trimEnd() + "\n    action [" + name + "]\n}" : trimmed + "\n    action [" + name + "]";
-    p.onWorkflowDraftChange(next);
+    const closing = trimmed.lastIndexOf("\n  }\n}");
+    if (closing < 0) return;
+    p.onWorkflowDraftChange(trimmed.slice(0, closing) + "\n    action [" + name + "]" + trimmed.slice(closing));
+  };
+  const insertTreeNode = (kind: "repeat" | "retry" | "selector" | "parallel") => {
+    const nodes: Record<typeof kind, string> = {
+      repeat: "repeat [3] {\\n      action [Wait, 1]\\n    }",
+      retry: "retry [2] {\\n      action [MoveToHome, 2]\\n    }",
+      selector: "selector {\\n      action [CheckTargetAvailable]\\n      action [AcquireTargets]\\n    }",
+      parallel: "parallel {\\n      action [Wait, 1]\\n      action [Wait, 1]\\n    }",
+    };
+    const trimmed = p.workflowDraft.trimEnd();
+    const closing = trimmed.lastIndexOf("\\n  }\\n}");
+    if (closing < 0) return;
+    p.onWorkflowDraftChange(trimmed.slice(0, closing) + "\\n    " + nodes[kind].replace(/\\\\n/g, "\\n").replace(/\\n/g, "\\n    ") + trimmed.slice(closing));
   };
   const events = useMemo(() => [...p.executionEvents].reverse().slice(0, 40), [p.executionEvents]);
   const dark = p.isDarkMode;
@@ -152,7 +165,12 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           {savedSkills.length > 0 && <div className={"rounded-md border p-2 " + (dark ? "border-white/10" : "border-slate-200")}><div className={"text-[9px] uppercase tracking-wider mb-1 " + subtle}>Skill library</div>{savedSkills.map(skill => <div key={skill.id} className="flex items-center gap-2 py-1"><button onClick={() => { setSkillName(skill.name); p.onWorkflowDraftChange(skill.definition); }} className="min-w-0 flex-1 text-left text-[10px] truncate hover:text-indigo-500">{skill.name}</button><button onClick={() => setSavedSkills(s => s.filter(x => x.id !== skill.id))} className="text-[9px] text-rose-500">Delete</button></div>)}</div>}
           <textarea value={p.workflowDraft} onChange={e => p.onWorkflowDraftChange(e.target.value)} spellCheck={false} className="w-full h-64 resize-y rounded-md border p-3 font-mono text-[10px] leading-relaxed outline-none focus:ring-2 focus:ring-indigo-500/30 bg-[#0d1016] border-white/10 text-emerald-300"/>
           <div className="flex gap-2"><button onClick={() => p.onLoadWorkflow(p.workflowDraft)} disabled={p.workflowRunning} className={"flex-1 rounded-md border py-2 text-[10px] font-semibold disabled:opacity-40 " + input}><Save size={12} className="inline mr-1"/>Load</button>{p.workflowRunning ? <button onClick={p.onStopWorkflow} className="flex-1 rounded-md bg-rose-600 text-white py-2 text-[10px]"><CircleStop size={12} className="inline mr-1"/>Stop</button> : <button onClick={() => p.onRunWorkflow(p.workflowDraft)} className="flex-1 rounded-md bg-indigo-600 text-white py-2 text-[10px]"><Play size={12} className="inline mr-1"/>Run workflow</button>}</div>
-          <div className={"rounded-md border p-2 " + (dark ? "border-white/10" : "border-slate-200")}><button onClick={() => setShowActions(v => !v)} className="w-full flex justify-between font-semibold text-[10px]"><span><Braces size={12} className="inline mr-1"/>Action catalog</span><span>{showActions ? "−" : "+"}</span></button>{showActions && <div className="mt-2 space-y-1">{ROBOT_ACTION_CATALOG.map(a => <button key={a.name} onClick={() => insertAction(a.name)} className="block w-full rounded px-2 py-1.5 text-left hover:bg-indigo-500/10"><b className="text-[10px] text-indigo-500">{a.name}</b><span className={"block text-[9px] " + subtle}>{a.description}</span></button>)}</div>}</div>
+          <div className={"rounded-md border p-2 " + (dark ? "border-white/10" : "border-slate-200")}>
+            <div className="font-semibold text-[10px] mb-2"><Braces size={12} className="inline mr-1"/>Tree node palette</div>
+            <div className="grid grid-cols-4 gap-1">{(["repeat","retry","selector","parallel"] as const).map(kind => <button key={kind} onClick={() => insertTreeNode(kind)} className={"rounded border px-1 py-1.5 text-[9px] capitalize " + input}>{kind}</button>)}</div>
+            <p className={"mt-1.5 text-[9px] " + subtle}>Insert native Mistreevous decorators and composites into the root sequence. Edit their children and limits in the MDSL source.</p>
+          </div>
+                    <div className={"rounded-md border p-2 " + (dark ? "border-white/10" : "border-slate-200")}><button onClick={() => setShowActions(v => !v)} className="w-full flex justify-between font-semibold text-[10px]"><span><Braces size={12} className="inline mr-1"/>Action catalog</span><span>{showActions ? "−" : "+"}</span></button>{showActions && <div className="mt-2 space-y-1">{ROBOT_ACTION_CATALOG.map(a => <button key={a.name} onClick={() => insertAction(a.name)} className="block w-full rounded px-2 py-1.5 text-left hover:bg-indigo-500/10"><b className="text-[10px] text-indigo-500">{a.name}</b><span className={"block text-[9px] " + subtle}>{a.description}</span></button>)}</div>}</div>
         </>}
         {tab === "experiments" && <>
           <div className="flex items-center gap-2"><FlaskConical size={16} className="text-indigo-500"/><div><b>Ground-truth benchmark</b><div className={"text-[9px] " + subtle}>Five sequential pick-and-place trials</div></div></div>
