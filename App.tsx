@@ -775,6 +775,7 @@ export function App() {
     setDetectedCount(0);
     setIsPickingUp(false);
     setPlaybackSpeed(1);
+    simRef.current?.setSpeedMultiplier(1);
     detectedTargets.current = [];
     setWorkcellObjects([]);
   };
