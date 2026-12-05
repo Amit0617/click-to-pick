@@ -6,15 +6,15 @@ A browser-based robotics development workspace built around MuJoCo WebAssembly, 
 
 The application is organized as a small robotics IDE around the live simulation viewport:
 
-- **Overview** — runtime state and shortcuts into the main tools.
-- **Workcell** — inspect MuJoCo objects in world coordinates, retain body identity, and export a JSON scene snapshot.
-- **Workflows** — author Mistreevous MDSL behavior trees, browse the robot action catalog, load or execute workflows, save reusable skills in browser storage, and export definitions as `.mdsl`.
+- **Scene** — inspect the loaded scene hierarchy, select cube bodies, edit their live world-frame XYZ transforms, refresh object state, and export a scene-layout JSON file. Transform edits are applied directly to the corresponding MuJoCo free-joint state.
+- **Robot** — inspect the active Franka Panda model, TCP, gripper, and IK backend. Unsupported profile switching is deliberately disabled rather than simulated in the UI.
+- **Workflow** — author Mistreevous MDSL behavior trees, browse the robot action catalog, load or execute workflows, save reusable skills in browser storage, and export definitions as `.mdsl`.
 - **Experiments** — run sequential ground-truth trials, inspect per-trial pass/fail and duration, and export CSV metrics.
 - **Hardware** — connect to a ROS 2 rosbridge WebSocket and inspect read-only `/joint_states` telemetry.
-- **Console** — inspect chronological workflow/action/target/grasp events and failure diagnostics.
+- **Console dock** — persistent chronological workflow/action/target/grasp events and failure diagnostics below the 3D viewport.
 - **Targeting / perception** — select objects manually, use Gemini spatial reasoning, or bypass perception with MuJoCo ground truth.
 
-The top workspace bar exposes simulation pause, reset, and speed controls. The existing targeting panel remains available on the right.
+The IDE opens directly into the Scene workspace. The top bar exposes targeting, simulation pause, reset, speed, and theme controls. The central 3D viewport stays visible while the explorer and console remain available.
 
 ## Runtime architecture
 
@@ -66,6 +66,6 @@ pnpm build
 
 ## Current scope and extension points
 
-The current workspace is a simulation-first IDE. The loaded scene is the Franka Panda workcell. ROS 2 integration currently supports read-only joint telemetry through rosbridge; no hardware motion commands are published. Robot profile switching, persistent visual fixture/geometry editing, and deployment to physical controllers remain future work. These should be added behind explicit robot, scene, and transport adapters rather than coupling hardware-specific behavior to the browser simulation loop.
+The current workspace is a simulation-first IDE. The loaded scene is the Franka Panda workcell. ROS 2 integration currently supports read-only joint telemetry through rosbridge; no hardware motion commands are published. Full MJCF editing/recompilation, object creation/deletion, persistent fixture/geometry authoring, robot profile switching, and deployment to physical controllers remain future work. The Scene panel currently edits transforms of existing free-joint cube bodies only. These should be added behind explicit robot, scene, and transport adapters rather than coupling hardware-specific behavior to the browser simulation loop.
 
 See [behavior/README.md](behavior/README.md) for the action contract and behavior-tree execution semantics.
