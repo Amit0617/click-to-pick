@@ -838,6 +838,7 @@ export function App() {
       setWorkflowNotice(simRef.current.getExecutionSnapshot().error ?? "Workflow validation failed.");
       return;
     }
+    workflowWasRunning.current = false;
     setIsPickingUp(true);
     const started = simRef.current.startBehaviorTree();
     setWorkflowNotice(started ? "Workflow deployed." : simRef.current.getExecutionSnapshot().error ?? "Workflow failed to start.");
@@ -846,6 +847,7 @@ export function App() {
 
   const handleStopWorkflow = () => {
     simRef.current?.stopBehaviorTree();
+    workflowWasRunning.current = false;
     setIsPickingUp(false);
     setWorkflowNotice("Workflow stopped.");
   };
