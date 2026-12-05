@@ -126,7 +126,20 @@ export function App() {
   const [trialStatus, setTrialStatus] = useState<string | null>(null);
   const [trialResults, setTrialResults] = useState<TrialResult[]>([]);
   const [executionSnapshot, setExecutionSnapshot] = useState<ReturnType<MujocoSim["getExecutionSnapshot"]> | null>(null);
-  const [workflowDraft, setWorkflowDraft] = useState(PRIMITIVE_ACTION_EXAMPLE_TREE);
+  const [workflowDraft, setWorkflowDraft] = useState(() => {
+    try {
+      return window.localStorage.getItem("robotics-studio.workflow") ?? PRIMITIVE_ACTION_EXAMPLE_TREE;
+    } catch {
+      return PRIMITIVE_ACTION_EXAMPLE_TREE;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("robotics-studio.workflow", workflowDraft);
+    } catch {
+      // Browser storage may be unavailable in private or restricted contexts.
+    }
+  }, [workflowDraft]);
   const [workflowNotice, setWorkflowNotice] = useState<string | null>(null);
   const [workcellObjects, setWorkcellObjects] = useState<Array<{ bodyId: number; name: string; position: { x: number; y: number; z: number } }>>([]);
 
