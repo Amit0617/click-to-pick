@@ -13,7 +13,7 @@ import { v4 as uuidv4 } from "uuid";
 import { MujocoSim } from "./MujocoSim";
 import { RoboticsIDE } from "./components/RoboticsIDE";
 import { PRIMITIVE_ACTION_EXAMPLE_TREE } from "./behavior/defaultPickAndPlace";
-import { TrialRunner } from "./testing/TrialRunner";
+import { TrialRunner, TrialResult } from "./testing/TrialRunner";
 import { ClickToPickModal } from "./components/ClickToPickModal";
 import { RobotSelector } from "./components/RobotSelector";
 import { Toolbar } from "./components/Toolbar";
@@ -124,6 +124,7 @@ export function App() {
   const [trialProgress, setTrialProgress] = useState<{ completed: number; total: number } | null>(null);
   const [trialSummary, setTrialSummary] = useState<string | null>(null);
   const [trialStatus, setTrialStatus] = useState<string | null>(null);
+  const [trialResults, setTrialResults] = useState<TrialResult[]>([]);
   const [executionSnapshot, setExecutionSnapshot] = useState<ReturnType<MujocoSim["getExecutionSnapshot"]> | null>(null);
   const [workflowDraft, setWorkflowDraft] = useState(PRIMITIVE_ACTION_EXAMPLE_TREE);
   const [workflowNotice, setWorkflowNotice] = useState<string | null>(null);
@@ -676,6 +677,7 @@ export function App() {
       setIsPaused(false);
     }
     setTrialSummary(null);
+    setTrialResults([]);
     setTrialStatus("Preparing trial batch…");
     setTrialProgress({ completed: 0, total: 5 });
     setIsPickingUp(true);
@@ -727,6 +729,7 @@ export function App() {
       const results = await runner.run(5, executeTrial, (completed) => {
         setTrialProgress({ completed, total: 5 });
       });
+      setTrialResults(results);
       const successes = results.filter((result) => result.success).length;
       const failures = results.length - successes;
       const firstFailure = results.find((result) => !result.success)?.error;
@@ -750,6 +753,7 @@ export function App() {
     }
     simRef.current?.reset();
     setLogs([]);
+    setTrialResults([]);
     setDetectedCount(0);
     setIsPickingUp(false);
     setPlaybackSpeed(1);
@@ -790,6 +794,28 @@ export function App() {
       name: cube.name,
       position: { x: cube.position.x, y: cube.position.y, z: cube.position.z },
     })));
+  };
+
+  const handleExportTrials = () => {
+    if (trialResults.length === 0) return;
+    const escapeCsv = (value: string) => '"' + value.replace(/"/g, '""') + '"';
+    const rows = [
+      ["trial", "success", "duration_ms", "error"],
+      ...trialResults.map(result => [
+        String(result.trial),
+        String(result.success),
+        result.durationMs.toFixed(1),
+        result.error ?? "",
+      ]),
+    ];
+    const csv = rows.map(row => row.map(escapeCsv).join(",")).join("\\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "robotics-trials-" + new Date().toISOString().replace(/[:.]/g, "-") + ".csv";
+    anchor.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -893,6 +919,8 @@ export function App() {
             onRunTrials={handleRunTrials}
             trialStatus={trialStatus}
             trialSummary={trialSummary}
+            trialResults={trialResults}
+            onExportTrials={handleExportTrials}
             isRunningTrials={trialRunnerRef.current.isRunning}
           />
           {trialSummary && (
