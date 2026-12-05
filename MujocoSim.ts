@@ -791,8 +791,7 @@ export class MujocoSim {
         const status = result === State.SUCCEEDED ? "succeeded" : "failed";
         const error = this.lastExecutionError ??
           this.motionController.lastError ??
-          this.gripperController.lastError ??
-          this.waitController.lastError;
+          this.gripperController.lastError;
         this.lastExecutionAction = {
           ...this.lastExecutionAction!,
           status,
