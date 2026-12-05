@@ -14,7 +14,8 @@ import { BehaviorTreeRunner } from "./behavior/BehaviorTreeRunner";
 import { RobotMotionController } from "./behavior/RobotMotionController";
 import { GripperController } from "./behavior/GripperController";
 import { WaitController } from "./behavior/WaitController";
-import { buildPickAndPlaceScenario } from "./behavior/pickAndPlaceScenario";
+import { buildPickAndPlaceScenario, buildTargetLoopScenario } from "./behavior/pickAndPlaceScenario";
+import { resolvePickAndPlaceTargets } from "./behavior/PickAndPlacePlanner";
 import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
 import { State } from "mistreevous";
 import { MujocoData, MujocoModel, MujocoModule, PickTargetSelection } from "./types";
@@ -63,6 +64,12 @@ export class MujocoSim {
   private isStacking = false;
   private trayBodyId = -1;
   private droppedCount = 0;
+  private workflowTargets: PickTargetSelection[] = [];
+  private workflowMarkerIds: number[] = [];
+  private workflowTargetIndex = -1;
+  private currentWorkflowPlan: ReturnType<typeof resolvePickAndPlaceTargets> | null = null;
+  private workflowTrayPosition = new THREE.Vector3();
+
   private graspCandidate: { bodyId: number; initialPosition: THREE.Vector3 } | null = null;
   private activeScenarioCallbacks: { onFinished?: () => void; onFailed?: (reason: string) => void } | null = null;
   private lastExecutionAction: {
@@ -739,6 +746,121 @@ export class MujocoSim {
       this.lastExecutionError = reason;
       this.failActiveScenario(reason);
     }
+  }
+
+  /** Supply the currently acquired targets to a target-aware workflow. */
+  setWorkflowTargets(targets: PickTargetSelection[], markerIds: number[] = []): void {
+    this.workflowTargets = targets.map(target => ({ ...target, position: { ...target.position } })) as PickTargetSelection[];
+    this.workflowMarkerIds = targets.map((_, index) => markerIds[index] ?? -1);
+    this.workflowTargetIndex = -1;
+    this.currentWorkflowPlan = null;
+  }
+
+  private acquireWorkflowTargets(): State {
+    if (!this.workflowTargets.length) {
+      this.lastExecutionError = "No targets acquired. Use Target to select objects before running the workflow.";
+      return State.FAILED;
+    }
+    this.recordExecutionEvent({
+      kind: "target",
+      status: "info",
+      message: `Acquired ${this.workflowTargets.length} target(s) for workflow`,
+      details: { count: this.workflowTargets.length },
+    });
+    return State.SUCCEEDED;
+  }
+
+  private selectNextWorkflowTarget(): State {
+    if (!this.mjData || this.trayBodyId < 0) {
+      this.lastExecutionError = "Simulation or drop zone is not initialized";
+      return State.FAILED;
+    }
+    this.workflowTargetIndex++;
+    const target = this.workflowTargets[this.workflowTargetIndex];
+    if (!target) {
+      this.lastExecutionError = "Target loop advanced beyond the acquired target collection";
+      return State.FAILED;
+    }
+    this.mujoco.mj_forward(this.mjModel!, this.mjData);
+    const offset = this.trayBodyId * 3;
+    this.workflowTrayPosition.set(
+      this.mjData.xpos[offset], this.mjData.xpos[offset + 1], this.mjData.xpos[offset + 2],
+    );
+    this.currentWorkflowPlan = resolvePickAndPlaceTargets(
+      new THREE.Vector3(target.position.x, target.position.y, target.position.z),
+      this.workflowTrayPosition,
+      this.isStacking,
+      this.droppedCount,
+      true,
+    );
+    this.recordExecutionEvent({
+      kind: "target",
+      status: "started",
+      message: `Processing target ${this.workflowTargetIndex + 1}/${this.workflowTargets.length}`,
+      target: target.position,
+      details: target.source === "ground-truth"
+        ? { index: this.workflowTargetIndex, bodyId: target.bodyId, source: target.source }
+        : { index: this.workflowTargetIndex, source: target.source },
+    });
+    return State.SUCCEEDED;
+  }
+
+  private moveToWorkflowTarget(stage: string, duration = 2, cylindrical = false): State | Promise<State> {
+    const plan = this.currentWorkflowPlan;
+    const target = this.workflowTargets[this.workflowTargetIndex];
+    if (!plan || !target) {
+      this.lastExecutionError = "SelectNextTarget must run before target-relative motion";
+      return State.FAILED;
+    }
+    const points: Record<string, THREE.Vector3> = {
+      approach: new THREE.Vector3(plan.cube.x, plan.cube.y, this.ikSys.target.position.z),
+      pregrasp: new THREE.Vector3(plan.cube.x, plan.cube.y, plan.cube.z + 0.2),
+      grasp: new THREE.Vector3(plan.cube.x, plan.cube.y, plan.cube.z),
+      lift: new THREE.Vector3(plan.cube.x, plan.cube.y, plan.cube.z + 0.2),
+      transfer: new THREE.Vector3(plan.drop.x, plan.drop.y, plan.hoverZ),
+      place: new THREE.Vector3(plan.drop.x, plan.drop.y, plan.dropZ),
+      retreat: new THREE.Vector3(plan.drop.x, plan.drop.y, plan.hoverZ),
+    };
+    const pose = points[stage];
+    if (!pose) {
+      this.lastExecutionError = `Unknown target-relative motion stage: ${stage}`;
+      return State.FAILED;
+    }
+    return this.trackExecutionAction(
+      `Move to ${stage}`,
+      () => this.motionController.moveToPose(
+        pose,
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0)),
+        duration,
+        this.mjData,
+        { cylindrical },
+      ),
+      { x: pose.x, y: pose.y, z: pose.z },
+      { targetIndex: this.workflowTargetIndex, stage },
+    );
+  }
+
+  private currentWorkflowBodyId(): number | null {
+    const target = this.workflowTargets[this.workflowTargetIndex];
+    return target?.source === "ground-truth" ? target.bodyId : null;
+  }
+
+  private completeWorkflowTarget(): State {
+    const target = this.workflowTargets[this.workflowTargetIndex];
+    if (!target) return State.FAILED;
+    const markerId = this.workflowMarkerIds[this.workflowTargetIndex] ?? -1;
+    if (markerId >= 0) this.renderSys.removeMarkerById(markerId);
+    this.droppedCount++;
+    this.recordExecutionEvent({
+      kind: "target",
+      status: "succeeded",
+      message: `Target ${this.workflowTargetIndex + 1} placed successfully`,
+      target: target.position,
+      details: this.currentWorkflowBodyId() === null
+        ? { index: this.workflowTargetIndex, source: target.source }
+        : { index: this.workflowTargetIndex, bodyId: this.currentWorkflowBodyId()! },
+    });
+    return State.SUCCEEDED;
   }
 
   /** Load an MDSL workflow for editor-driven execution. */
