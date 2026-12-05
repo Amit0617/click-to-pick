@@ -881,33 +881,20 @@ export function App() {
       {/* Robot Info Overlay */}
       {!loadError && <RobotSelector gizmoStats={gizmoStats} isDarkMode={isDarkMode} />}
       
-      {/* Loading Screen */}
+      {/* Loading indicator stays at the robot's viewport anchor; the scene is revealed in place when ready. */}
       {isLoading && (
-          <div className={`absolute inset-0 flex flex-col items-center justify-center z-50 backdrop-blur-md px-6 ${isDarkMode ? 'bg-slate-950/40' : 'bg-slate-50/20'}`}>
-              <div className="flex flex-col min-[660px]:flex-row gap-8 max-w-4xl w-full items-stretch">
-                  <div className={`glass-panel p-12 rounded-[3rem] flex-1 flex flex-col justify-center shadow-2xl transition-colors ${isDarkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/70 border-white/80'}`}>
-                    <h3 className={`text-sm font-bold uppercase tracking-widest mb-4 ${isDarkMode ? 'text-indigo-400' : 'text-indigo-600'}`}>System Overview</h3>
-                    <p className={`text-sm leading-relaxed mb-6 ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>
-                      This demo showcases spatial perception and robotic manipulation in the browser. Target objects using <strong>Gemini Embodied Reasoning</strong> or directly via <strong>Click to Pick</strong> to calculate manipulation coordinates for the Franka Emika Panda arm.
-                    </p>
-                    <ul className={`text-[13px] space-y-3 list-disc list-inside ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                        <li>Real-time MuJoCo physics simulation in WebAssembly</li>
-                        <li>Analytical Inverse Kinematics (IK) for Franka Panda 7-DOF</li>
-                        <li>Gemini Embodied Reasoning (points & bounding boxes)</li>
-                        <li>Click to Pick for direct visual targeting and pickup</li>
-                    </ul>
-                  </div>
-
-                  <div className={`glass-panel p-10 rounded-[3rem] flex flex-col items-center justify-center shrink-0 min-[660px]:w-[260px] shadow-2xl transition-colors ${isDarkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/70 border-white/80'}`}>
-                      <div className="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-100/20 animate-pulse-soft mb-6">
-                        <Loader2 className="w-8 h-8 text-white animate-spin" />
-                      </div>
-                      <h2 className={`text-base font-bold text-center px-2 ${isDarkMode ? 'text-slate-100' : 'text-slate-800'}`}>{loadingStatus}</h2>
-                  </div>
-              </div>
+        <div className="absolute inset-0 z-50 pointer-events-none">
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-3">
+            <div className={`w-11 h-11 rounded-full flex items-center justify-center border shadow-lg backdrop-blur ${isDarkMode ? "bg-slate-900/80 border-white/10" : "bg-white/85 border-slate-200"}`}>
+              <Loader2 className="w-5 h-5 text-indigo-500 animate-spin" />
+            </div>
+            <div className={`rounded-md px-3 py-1.5 text-[11px] font-medium shadow backdrop-blur ${isDarkMode ? "bg-slate-900/80 text-slate-200 border border-white/10" : "bg-white/85 text-slate-700 border border-slate-200"}`}>
+              {loadingStatus}
+            </div>
           </div>
+        </div>
       )}
-      
+
       {/* Flash Effect */}
       {flash && <div className="absolute inset-0 bg-white z-[60] pointer-events-none opacity-50" />}
       
