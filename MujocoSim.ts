@@ -14,7 +14,7 @@ import { BehaviorTreeRunner } from "./behavior/BehaviorTreeRunner";
 import { RobotMotionController } from "./behavior/RobotMotionController";
 import { GripperController } from "./behavior/GripperController";
 import { WaitController } from "./behavior/WaitController";
-import { buildPickAndPlaceScenario, buildTargetLoopScenario } from "./behavior/pickAndPlaceScenario";
+import { buildTargetLoopScenario } from "./behavior/pickAndPlaceScenario";
 import { resolvePickAndPlaceTargets } from "./behavior/PickAndPlacePlanner";
 import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
 import { State } from "mistreevous";
@@ -149,6 +149,34 @@ export class MujocoSim {
       {
         ExecutePickAndPlaceBatch: () =>
           this.trackExecutionAction("Pick and place batch", () => this.executeLegacyPickAndPlaceBatch()),
+        AcquireTargets: () => this.trackExecutionAction(
+          "Acquire targets", () => this.acquireWorkflowTargets(),
+        ),
+        SelectNextTarget: () => this.selectNextWorkflowTarget(),
+        MoveCurrentTarget: (stage: string, duration = 2, cylindrical = false) =>
+          this.moveToWorkflowTarget(stage, duration, cylindrical),
+        BeginCurrentGraspVerification: () => {
+          const bodyId = this.currentWorkflowBodyId();
+          return bodyId === null
+            ? State.SUCCEEDED
+            : this.trackExecutionAction("Begin grasp verification", () =>
+                this.beginGraspVerification(bodyId), undefined, { bodyId });
+        },
+        VerifyCurrentGrasp: () => {
+          const bodyId = this.currentWorkflowBodyId();
+          return bodyId === null
+            ? State.SUCCEEDED
+            : this.trackExecutionAction("Verify grasp", () =>
+                this.verifyGrasp(bodyId, 0.015, 0.1), undefined, { bodyId });
+        },
+        VerifyCurrentObjectRetained: () => {
+          const bodyId = this.currentWorkflowBodyId();
+          return bodyId === null
+            ? State.SUCCEEDED
+            : this.trackExecutionAction("Verify object retained", () =>
+                this.verifyObjectRetained(bodyId, 0.015), undefined, { bodyId });
+        },
+        CompleteCurrentTarget: () => this.completeWorkflowTarget(),
         MoveToPose: (
           x: number,
           y: number,
@@ -711,31 +739,9 @@ export class MujocoSim {
           : { source: target.source },
       });
     });
-    // Preserve perception provenance: only ground-truth selections may carry
-    // simulator body IDs. Never infer IDs from click/AI coordinates.
-    const positions = targets.map((target) => new THREE.Vector3(
-      target.position.x, target.position.y, target.position.z,
-    ));
-    const targetBodyIds = targets.map((target) =>
-      target.source === "ground-truth" ? target.bodyId : null,
-    );
-    this.ikSys.syncToSite(this.mjData);
-    const trayOffset = this.trayBodyId * 3;
-    const trayPosition = new THREE.Vector3(
-      this.mjData.xpos[trayOffset],
-      this.mjData.xpos[trayOffset + 1],
-      this.mjData.xpos[trayOffset + 2],
-    );
+    this.setWorkflowTargets(targets, markerIds);
     try {
-      const definition = buildPickAndPlaceScenario({
-        positions,
-        bodyIds: targetBodyIds,
-        trayPosition,
-        isStacking: this.isStacking,
-        droppedCount: this.droppedCount,
-        markerIds,
-        initialHeight: this.ikSys.target.position.z,
-      });
+      const definition = buildTargetLoopScenario(targets.length);
       this.behaviorTreeRunner.load(definition);
       if (!this.startBehaviorTree()) {
         const reason = this.lastExecutionError ?? "Unable to start pick-and-place scenario";
