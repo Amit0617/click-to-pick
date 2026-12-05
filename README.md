@@ -1,69 +1,70 @@
-# Robotics Simulator in Browser (Franka Panda)
+# Robotics Studio
 
-A web-based robotics simulator running directly in the browser using MuJoCo physics compiled to WebAssembly (WASM), Three.js rendering, and multimodal spatial reasoning via Gemini and manual direct targeting ("Click to Pick").
+A browser-based robotics development workspace built around MuJoCo WebAssembly, Three.js, behavior-tree workflows, and object-aware manipulation.
 
-## Architecture Evolution
+## Workspace
+
+The application is organized as a small robotics IDE around the live simulation viewport:
+
+- **Overview** — runtime state and shortcuts into the main tools.
+- **Workcell** — inspect MuJoCo objects in world coordinates, retain body identity, and export a JSON scene snapshot.
+- **Workflows** — author Mistreevous MDSL behavior trees, browse the robot action catalog, load or execute workflows, save reusable skills in browser storage, and export definitions as `.mdsl`.
+- **Experiments** — run sequential ground-truth trials, inspect per-trial pass/fail and duration, and export CSV metrics.
+- **Console** — inspect chronological workflow/action/target/grasp events and failure diagnostics.
+- **Targeting / perception** — select objects manually, use Gemini spatial reasoning, or bypass perception with MuJoCo ground truth.
+
+The top workspace bar exposes simulation pause, reset, and speed controls. The existing targeting panel remains available on the right.
+
+## Runtime architecture
 
 ```mermaid
-flowchart LR
-    subgraph root[" "]
-        direction TB
-        
-        subgraph v0["Robotics simulator in browser v0"]
-            direction TB
-            A1["Loading MuJoCo Wasm as environment"]
-            A2["Importing a robot in MuJoCo"]
-            A3["Implementing Inverse Kinematics (only for franka)"]
-            A4["Integrating Gemini Spatial understanding<br/>(annotates objects in scene)"]
-            
-            A1 ~~~ A2 ~~~ A3 ~~~ A4
-        end
-
-        subgraph v1["Robotics simulator in browser v1"]
-            direction TB
-            B1["Loading MuJoCo Wasm as environment"]
-            B2["Importing a robot in MuJoCo"]
-            B3["Implementing Inverse Kinematics (only for franka)"]
-            
-            subgraph bottomRow[" "]
-                direction LR
-                B4["Integrating Gemini<br/>Spatial understanding<br/>(annotates objects in scene)"]
-                B5["Manually Clicking on object to Pick"]
-            end
-            
-            B1 ~~~ B2 ~~~ B3 ~~~ bottomRow
-        end
-   end
-
-    %% Styles
-    classDef default fill:#FFFFFF,stroke:#D9D9D9,stroke-width:1px,color:#222222,rx:6px;
-    classDef greenCard fill:#E6F7ED,stroke:#34C759,stroke-width:1.5px,color:#1C1C1E,rx:6px;
-    
-    class B5 greenCard;
-    
-    style root fill:none,stroke:none;
-    style v0 fill:#F9F9F9,stroke:#E5E5E5,stroke-width:1px,rx:10px;
-    style v1 fill:#F9F9F9,stroke:#E5E5E5,stroke-width:1px,rx:10px;
-    style bottomRow fill:none,stroke:none;
+flowchart TB
+  UI[Robotics Studio UI]
+  IDE[Workcell · Workflow · Experiments · Console]
+  SIM[MuJoCoSim orchestration]
+  BT[BehaviorTreeRunner / Mistreevous]
+  IK[IK system]
+  MOTION[RobotMotionController]
+  GRIPPER[GripperController]
+  PHYSICS[MuJoCo WASM physics]
+  RENDER[Three.js renderer]
+  UI --> IDE
+  IDE --> SIM
+  SIM --> BT
+  SIM --> IK
+  BT --> MOTION
+  BT --> GRIPPER
+  MOTION --> PHYSICS
+  GRIPPER --> PHYSICS
+  PHYSICS --> RENDER
+  RENDER --> UI
 ```
 
-`Robotics simulator in browser v0` is taken from [Xavier Plantaz from Google AI](https://dev.to/googleai/building-a-gemini-powered-robotics-simulator-in-the-browser-with-mujoco-wasm-hjj) 
+## Execution and diagnostics
 
-## Getting Started
+Execution events are recorded independently of UI polling in a bounded in-memory history. Async action outcomes are recorded when their promises resolve, including controller errors such as an unreachable IK pose. Ground-truth object events preserve the MuJoCo body ID so a failure can be attributed to a specific object.
 
-### Prerequisites
-- Node.js (v18+)
-- npm or pnpm
+A failed action currently fails the active workflow. Automatic retries, recovery branches, and continue-on-failure policies are intentionally not enabled by default.
 
-### Installation & Run Locally
-1. Install dependencies:
-   `npm install`/`pnpm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`/ `pnpm run dev`
+## Local development
 
-### Run and deploy your AI Studio app
+Requirements: Node.js 18+ and pnpm.
 
-This contains everything you need to run your app locally.
+```bash
+pnpm install
+pnpm dev
+```
 
-View your app in AI Studio: https://ai.studio/apps/2dfef720-ed29-44b6-a6dc-7940694b09f5
+Set `API_KEY` (Gemini API key) in `.env.local` to enable Gemini spatial reasoning. The simulator and manual/ground-truth targeting do not require the Gemini key.
+
+Build:
+
+```bash
+pnpm build
+```
+
+## Current scope and extension points
+
+The current workspace is a simulation-first IDE. The loaded scene is the Franka Panda workcell; robot profile switching, persistent visual fixture/geometry editing, ROS 2 / hardware transports, and deployment to physical controllers are not yet wired into this branch. These should be added behind explicit robot, scene, and transport adapters rather than coupling hardware-specific behavior to the browser simulation loop.
+
+See [behavior/README.md](behavior/README.md) for the action contract and behavior-tree execution semantics.
