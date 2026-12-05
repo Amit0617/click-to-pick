@@ -764,10 +764,10 @@ export class MujocoSim {
 
   private trackExecutionAction(
     name: string,
-    execute: () => State,
+    execute: () => State | Promise<State>,
     target?: { x: number; y: number; z: number },
     details?: Record<string, string | number | boolean | null>,
-  ): State {
+  ): State | Promise<State> {
     if (!this.lastExecutionAction || this.lastExecutionAction.status !== "running" ||
         this.lastExecutionAction.name !== name) {
       this.lastExecutionAction = {
@@ -786,26 +786,75 @@ export class MujocoSim {
       });
     }
 
-    const result = execute();
-    if (result === State.SUCCEEDED || result === State.FAILED) {
-      const status = result === State.SUCCEEDED ? "succeeded" : "failed";
-      this.lastExecutionAction = {
-        ...this.lastExecutionAction,
-        status,
-        finishedAt: performance.now(),
-      };
+    const recordTerminal = (result: State): State => {
+      if (result === State.SUCCEEDED || result === State.FAILED) {
+        const status = result === State.SUCCEEDED ? "succeeded" : "failed";
+        const error = this.lastExecutionError ??
+          this.motionController.lastError ??
+          this.gripperController.lastError ??
+          this.waitController.lastError;
+        this.lastExecutionAction = {
+          ...this.lastExecutionAction!,
+          status,
+          finishedAt: performance.now(),
+        };
+        this.recordExecutionEvent({
+          kind: name.includes("Grasp") || name.includes("Retained") ? "grasp" : "action",
+          status,
+          message: status === "failed" ? error ?? `${name} failed` : `${name} completed`,
+          action: name,
+          target,
+          details: status === "failed" && error ? { ...details, error } : details,
+        });
+      }
+      return result;
+    };
+
+    try {
+      const result = execute();
+      if (result instanceof Promise) {
+        return result.then(recordTerminal, (error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error);
+          this.lastExecutionError = message;
+          this.recordExecutionEvent({
+            kind: "action",
+            status: "failed",
+            message,
+            action: name,
+            target,
+            details: { ...details, error: message },
+          });
+          if (this.lastExecutionAction?.name === name) {
+            this.lastExecutionAction = {
+              ...this.lastExecutionAction,
+              status: "failed",
+              finishedAt: performance.now(),
+            };
+          }
+          return State.FAILED;
+        });
+      }
+      return recordTerminal(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.lastExecutionError = message;
       this.recordExecutionEvent({
-        kind: name.includes("Grasp") || name.includes("Retained") ? "grasp" : "action",
-        status,
-        message: status === "failed"
-          ? this.lastExecutionError ?? `${name} failed`
-          : `${name} completed`,
+        kind: "action",
+        status: "failed",
+        message,
         action: name,
         target,
-        details,
+        details: { ...details, error: message },
       });
+      if (this.lastExecutionAction?.name === name) {
+        this.lastExecutionAction = {
+          ...this.lastExecutionAction,
+          status: "failed",
+          finishedAt: performance.now(),
+        };
+      }
+      return State.FAILED;
     }
-    return result;
   }
 
   /** Snapshot for the execution/diagnostics panel. */
