@@ -50,7 +50,7 @@ missing or another timed gripper action is active.
 See `PRIMITIVE_ACTION_EXAMPLE_TREE` in `defaultPickAndPlace.ts` for a small
 MDSL example. It remains a diagnostic example, not a complete object-aware
 workflow. The generated default scenario uses target-specific grasp/drop poses,
-but it does not perform collision checking or verify grasp success.
+and verifies ground-truth body lift when the target carries a stable MuJoCo body ID. It does not yet perform collision-aware path planning.
 
 ## Failure and cancellation semantics
 
