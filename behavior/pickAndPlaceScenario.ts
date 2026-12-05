@@ -82,3 +82,46 @@ export function buildPickAndPlaceScenario(options: PickAndPlaceScenarioOptions):
 
   return `root {\n  sequence {\n${nodes.map((node) => `    ${node.replace(/\n/g, "\n    ")}`).join("\n")}\n  }\n}`;
 }
+
+/**
+ * Runtime target loop. The repeat count is supplied from the acquired target
+ * collection at deployment time; each iteration resolves its own live target.
+ */
+export function buildTargetLoopScenario(targetCount: number): string {
+  if (!Number.isInteger(targetCount) || targetCount < 1) {
+    throw new Error("Acquire at least one target before running this workflow");
+  }
+  return `root {
+  sequence {
+    action [AcquireTargets]
+    repeat [${targetCount}] {
+      sequence {
+        action [SelectNextTarget]
+        action [MoveCurrentTarget, "approach", 2, true]
+        action [MoveCurrentTarget, "pregrasp", 2]
+        action [OpenGripper, 1]
+        action [MoveCurrentTarget, "grasp", 4]
+        action [Wait, 2]
+        action [BeginCurrentGraspVerification]
+        action [CloseGripper, 1]
+        action [Wait, 1]
+        action [MoveCurrentTarget, "lift", 2]
+        action [VerifyCurrentGrasp]
+        action [MoveCurrentTarget, "transfer", 8, true]
+        action [VerifyCurrentObjectRetained]
+        action [MoveCurrentTarget, "place", 2]
+        action [Wait, 0.5]
+        action [OpenGripper, 1]
+        action [Wait, 1]
+        action [MoveCurrentTarget, "retreat", 2]
+        action [CompleteCurrentTarget]
+      }
+    }
+    sequence {
+      action [MoveToHome, 2]
+      action [OpenGripper, 0.5]
+      action [CompleteBatch]
+    }
+  }
+}`;
+}
