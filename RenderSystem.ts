@@ -79,7 +79,11 @@ export class RenderSystem {
 
         this.initContactMarkers();
         this.initGrid();
-        
+
+        // Render the environment immediately. The grid is independent of the
+        // MuJoCo model, so users can orbit the work area while robot assets load.
+        this.renderer.render(this.scene, this.camera);
+
         window.addEventListener('resize', this.onResize);
     }
 
@@ -315,11 +319,15 @@ export class RenderSystem {
         this.camera.aspect = this.container.clientWidth / this.container.clientHeight;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+        this.renderer.render(this.scene, this.camera);
     }; 
 
     dispose() {
         window.removeEventListener('resize', this.onResize);
-        this.renderer.dispose(); 
+        this.renderer.dispose();
         this.controls.dispose();
+        if (this.renderer.domElement.parentElement === this.container) {
+            this.container.removeChild(this.renderer.domElement);
+        }
     }
 }
