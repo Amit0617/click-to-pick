@@ -225,12 +225,14 @@ export class MujocoSim {
     robotId = "franka_emika_panda",
     sceneFile = "scene.xml",
     onProgress?: (msg: string) => void,
+    sceneOverride?: string,
   ) {
     const loader = new RobotLoader(this.mujoco);
     const { isDouble, isStacking } = await loader.load(
       robotId,
       sceneFile,
       onProgress,
+      sceneOverride,
     );
 
         try {
@@ -599,6 +601,17 @@ export class MujocoSim {
     this.mujoco.mj_forward(this.mjModel, this.mjData);
     this.ikSys.syncToSite(this.mjData);
     return true;
+  }
+
+  /** Returns the currently compiled scene source, including demo object additions. */
+  getSceneXml(): string | null {
+    if (!this.mjModel) return null;
+    try {
+      return this.mujoco.FS.readFile("/working/scene.xml", { encoding: "utf8" }) as string;
+    } catch (error) {
+      console.error("[Scene] Unable to read active MJCF", error);
+      return null;
+    }
   }
 
   getGroundTruthCubePositions(): Array<{
