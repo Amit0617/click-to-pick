@@ -759,6 +759,11 @@ export function App() {
     }
   };
 
+  const handleSpeedChange = (speed: number) => {
+    setPlaybackSpeed(speed);
+    simRef.current?.setSpeedMultiplier(speed);
+  };
+
   const handleReset = () => {
     if (trialRunnerRef.current.isRunning) {
       trialRunnerRef.current.cancel();
@@ -912,6 +917,8 @@ export function App() {
           <RoboticsIDE
             isDarkMode={isDarkMode}
             isPaused={isPaused}
+            speedMultiplier={playbackSpeed}
+            onSpeedChange={handleSpeedChange}
             onTogglePause={() => {
               if (trialRunnerRef.current.isRunning) return;
               setIsPaused(simRef.current?.togglePause() ?? false);
