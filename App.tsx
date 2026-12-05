@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { v4 as uuidv4 } from "uuid";
 import { MujocoSim } from "./MujocoSim";
+import { RoboticsIDE } from "./components/RoboticsIDE";
+import { PRIMITIVE_ACTION_EXAMPLE_TREE } from "./behavior/defaultPickAndPlace";
 import { TrialRunner } from "./testing/TrialRunner";
 import { ClickToPickModal } from "./components/ClickToPickModal";
 import { RobotSelector } from "./components/RobotSelector";
@@ -123,6 +125,9 @@ export function App() {
   const [trialSummary, setTrialSummary] = useState<string | null>(null);
   const [trialStatus, setTrialStatus] = useState<string | null>(null);
   const [executionSnapshot, setExecutionSnapshot] = useState<ReturnType<MujocoSim["getExecutionSnapshot"]> | null>(null);
+  const [workflowDraft, setWorkflowDraft] = useState(PRIMITIVE_ACTION_EXAMPLE_TREE);
+  const [workflowNotice, setWorkflowNotice] = useState<string | null>(null);
+  const [workcellObjects, setWorkcellObjects] = useState<Array<{ bodyId: number; name: string; position: { x: number; y: number; z: number } }>>([]);
 
   const [gizmoStats, setGizmoStats] = useState<{pos: string, rot: string} | null>(null);
 
@@ -744,6 +749,42 @@ export function App() {
     setIsPickingUp(false);
     setPlaybackSpeed(1);
     detectedTargets.current = [];
+    setWorkcellObjects([]);
+  };
+
+  const handleLoadWorkflow = (definition: string) => {
+    if (!simRef.current) return;
+    const loaded = simRef.current.loadBehaviorTree(definition);
+    setWorkflowNotice(loaded ? "Workflow validated and loaded." : simRef.current.getExecutionSnapshot().error ?? "Workflow could not be loaded.");
+  };
+
+  const handleRunWorkflow = (definition: string) => {
+    if (!simRef.current || isPickingUp || erLoading) return;
+    if (isPaused) {
+      simRef.current.togglePause();
+      setIsPaused(false);
+    }
+    const loaded = simRef.current.loadBehaviorTree(definition);
+    if (!loaded) {
+      setWorkflowNotice(simRef.current.getExecutionSnapshot().error ?? "Workflow validation failed.");
+      return;
+    }
+    const started = simRef.current.startBehaviorTree();
+    setWorkflowNotice(started ? "Workflow deployed." : simRef.current.getExecutionSnapshot().error ?? "Workflow failed to start.");
+  };
+
+  const handleStopWorkflow = () => {
+    simRef.current?.stopBehaviorTree();
+    setWorkflowNotice("Workflow stopped.");
+  };
+
+  const handleRefreshWorkcell = () => {
+    const cubes = simRef.current?.getGroundTruthCubePositions() ?? [];
+    setWorkcellObjects(cubes.map(cube => ({
+      bodyId: cube.bodyId,
+      name: cube.name,
+      position: { x: cube.position.x, y: cube.position.y, z: cube.position.z },
+    })));
   };
 
   return (
@@ -823,6 +864,30 @@ export function App() {
             isRunningTrials={trialRunnerRef.current.isRunning}
             trialProgress={trialProgress}
             trialStatus={trialStatus}
+          />
+          <RoboticsIDE
+            isDarkMode={isDarkMode}
+            isPaused={isPaused}
+            onTogglePause={() => {
+              if (trialRunnerRef.current.isRunning) return;
+              setIsPaused(simRef.current?.togglePause() ?? false);
+            }}
+            onReset={handleReset}
+            onOpenTargeting={() => setShowSidebar(true)}
+            onRefreshObjects={handleRefreshWorkcell}
+            objects={workcellObjects}
+            workflowRunning={executionSnapshot?.isRunning ?? false}
+            workflowDraft={workflowDraft}
+            onWorkflowDraftChange={setWorkflowDraft}
+            onLoadWorkflow={handleLoadWorkflow}
+            onRunWorkflow={handleRunWorkflow}
+            onStopWorkflow={handleStopWorkflow}
+            executionEvents={executionSnapshot?.events ?? []}
+            executionError={executionSnapshot?.error ?? workflowNotice}
+            onRunTrials={handleRunTrials}
+            trialStatus={trialStatus}
+            trialSummary={trialSummary}
+            isRunningTrials={trialRunnerRef.current.isRunning}
           />
           {trialSummary && (
             <div className={`absolute bottom-28 left-1/2 -translate-x-1/2 z-30 rounded-xl px-4 py-2 text-xs font-semibold shadow-xl ${isDarkMode ? "bg-slate-900/90 text-slate-200 border border-white/10" : "bg-white/90 text-slate-700 border border-slate-200"}`}>
