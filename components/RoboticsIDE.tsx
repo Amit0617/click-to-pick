@@ -68,7 +68,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       repeat: "repeat [3] {\n      action [Wait, 1]\n    }",
       retry: "retry [2] {\n      action [MoveToHome, 2]\n    }",
       selector: "selector {\n      action [CheckTargetAvailable]\n      action [AcquireTargets]\n    }",
-      parallel: "parallel {\n      action [Wait, 1]\n      action [Wait, 1]\n    }",
+      parallel: "parallel {\n      action [Wait, 1]\n      action [CheckTargetAvailable]\n    }",
     };
     const trimmed = p.workflowDraft.trimEnd();
     const closing = trimmed.lastIndexOf("\n  }\n}");
