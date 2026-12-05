@@ -12,6 +12,7 @@ interface RoboticsIDEProps {
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; objects: WorkspaceObject[];
+  sceneXml: string; onReloadScene: (xml: string) => void;
   workflowRunning: boolean; workflowDraft: string; workflowNotice: string | null; onWorkflowDraftChange: (value: string) => void;
   onLoadWorkflow: (definition: string) => void; onRunWorkflow: (definition: string) => void; onStopWorkflow: () => void;
   executionEvents: ExecutionEvent[]; executionError: string | null;
@@ -30,8 +31,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
   const [showActions, setShowActions] = useState(true);
   const [consoleOpen, setConsoleOpen] = useState(true);
+  const [sceneEditorOpen, setSceneEditorOpen] = useState(false);
+  const [sceneDraft, setSceneDraft] = useState(p.sceneXml);
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
   const [skillName, setSkillName] = useState("Pick and place");
+  useEffect(() => { if (!sceneEditorOpen) setSceneDraft(p.sceneXml); }, [p.sceneXml, sceneEditorOpen]);
   const [savedSkills, setSavedSkills] = useState<SavedSkill[]>(() => {
     try { return JSON.parse(window.localStorage.getItem("robotics-studio.skills") ?? "[]") as SavedSkill[]; }
     catch { return []; }
@@ -95,7 +99,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
       <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs">
         {tab === "scene" && <>
-          <div className="flex items-center justify-between"><div><div className="font-semibold flex items-center gap-1.5"><FileCode2 size={13} className="text-indigo-500"/> scene.xml <span className={"font-normal " + subtle}>· loaded</span></div><div className={"text-[9px] mt-1 " + subtle}>Franka Panda scene · generated objects</div></div><button onClick={downloadJson} title="Export scene layout" className={"p-1.5 rounded border " + input}><Download size={13}/></button></div>
+          <div className="flex items-center justify-between"><div><div className="font-semibold flex items-center gap-1.5"><FileCode2 size={13} className="text-indigo-500"/> scene.xml <span className={"font-normal " + subtle}>· loaded</span></div><div className={"text-[9px] mt-1 " + subtle}>MJCF · {p.sceneXml.length.toLocaleString()} chars</div></div><div className="flex gap-1"><button onClick={() => setSceneEditorOpen(true)} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold">Edit MJCF</button><button onClick={downloadJson} title="Export scene layout" className={"p-1.5 rounded border " + input}><Download size={13}/></button></div></div>
           <div className={"rounded-lg border overflow-hidden " + (dark ? "border-white/10" : "border-slate-200")}>
             <div className={"px-2.5 py-2 flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold " + (dark ? "bg-white/5 text-slate-400" : "bg-slate-50 text-slate-500")}><span>Scene hierarchy</span><button onClick={p.onRefreshObjects} className="text-indigo-500 normal-case tracking-normal">Refresh</button></div>
             <div className="p-1.5 space-y-0.5">
@@ -142,6 +146,21 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
       <div className={"h-7 shrink-0 px-3 border-t flex items-center justify-between text-[9px] " + subtle + " " + line}><span>Scene session · Panda</span><span>MuJoCo WASM</span></div>
     </aside>
+    {sceneEditorOpen && (
+      <div className={"pointer-events-auto absolute z-40 top-14 bottom-[190px] left-[340px] right-4 rounded-xl border shadow-2xl overflow-hidden flex flex-col " + (dark ? "bg-[#11151d] border-white/10" : "bg-white border-slate-200")}>
+        <div className={"h-11 shrink-0 px-3 flex items-center justify-between border-b " + line}>
+          <div className="flex items-center gap-2"><FileCode2 size={14} className="text-indigo-500"/><b className="text-[11px]">scene.xml</b><span className={"text-[9px] " + subtle}>MuJoCo MJCF source · metres · Z-up</span></div>
+          <div className="flex gap-1.5">
+            <button onClick={() => setSceneDraft(p.sceneXml)} className={"rounded border px-2 py-1 text-[9px] " + input}>Revert</button>
+            <button onClick={() => { const blob = new Blob([sceneDraft], { type: "application/xml" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "scene.xml"; a.click(); URL.revokeObjectURL(url); }} className={"rounded border px-2 py-1 text-[9px] " + input}><Download size={11} className="inline mr-1"/>Export</button>
+            <button onClick={() => { setSceneEditorOpen(false); p.onReloadScene(sceneDraft); }} disabled={!sceneDraft.trim() || sceneDraft === p.sceneXml} className="rounded bg-indigo-600 disabled:opacity-40 text-white px-3 py-1 text-[9px] font-semibold">Apply & recompile</button>
+            <button onClick={() => setSceneEditorOpen(false)} className={"rounded border px-2 py-1 text-[9px] " + input}>Close</button>
+          </div>
+        </div>
+        <textarea value={sceneDraft} onChange={e => setSceneDraft(e.target.value)} spellCheck={false} className={"flex-1 min-h-0 resize-none p-4 outline-none font-mono text-[11px] leading-relaxed " + (dark ? "bg-[#0b0e13] text-sky-200" : "bg-slate-50 text-slate-800")}/>
+        <div className={"h-7 shrink-0 px-3 flex items-center justify-between border-t text-[9px] " + line + " " + subtle}><span>MJCF source · changes are applied only after recompilation</span><span>{sceneDraft.split("\n").length} lines · {sceneDraft.length} chars</span></div>
+      </div>
+    )}
     <main className="pointer-events-none absolute top-12 left-[332px] right-0 bottom-[190px]">
       <div className="absolute top-3 right-4 flex gap-2"><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>3D VIEWPORT</span><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>Orbit · Pan · Zoom</span></div>
       <div className="absolute bottom-3 left-4 flex gap-2"><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>WORLD · METRES</span><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>{p.objects.length} OBJECTS</span></div>
