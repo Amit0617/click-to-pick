@@ -2,6 +2,7 @@ import { Activity, Bot, Braces, CircleStop, FlaskConical, Gauge, Play, Radio, Ro
 import { useMemo, useState } from "react";
 import { ROBOT_ACTION_CATALOG, PRIMITIVE_ACTION_EXAMPLE_TREE } from "../behavior/defaultPickAndPlace";
 import type { ExecutionEvent } from "../MujocoSim";
+import type { TrialResult } from "../testing/TrialRunner";
 
 export type WorkspaceTab = "overview" | "workcell" | "workflow" | "experiments" | "console";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
@@ -11,7 +12,8 @@ interface RoboticsIDEProps {
   workflowRunning: boolean; workflowDraft: string; workflowNotice: string | null; onWorkflowDraftChange: (value: string) => void;
   onLoadWorkflow: (definition: string) => void; onRunWorkflow: (definition: string) => void; onStopWorkflow: () => void;
   executionEvents: ExecutionEvent[]; executionError: string | null;
-  onRunTrials: () => void; trialStatus: string | null; trialSummary: string | null; isRunningTrials: boolean;
+  onRunTrials: () => void; trialStatus: string | null; trialSummary: string | null;
+  trialResults: TrialResult[]; onExportTrials: () => void; isRunningTrials: boolean;
 }
 const NAV = [
   { id: "overview" as const, label: "Overview", icon: Gauge },
@@ -73,7 +75,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           <p className={"text-[9px] leading-relaxed " + muted}>Deploy validates and loads the definition before starting it. Invalid drafts do not replace the active workflow.</p>
         </>}
         {tab === "experiments" && <>
-          <div className={"p-3 rounded-xl border " + surface}><div className="flex items-center gap-2 mb-1"><FlaskConical size={15} className="text-indigo-500"/><b>Ground-truth benchmark</b></div><p className={"text-[10px] leading-relaxed " + muted}>Five sequential trials using MuJoCo cube positions and the same pick-height contract as visual targeting.</p><button onClick={p.onRunTrials} disabled={p.isRunningTrials} className="mt-3 w-full p-2.5 rounded-lg bg-indigo-600 text-white font-semibold disabled:opacity-50">{p.isRunningTrials ? "Running trials…" : "Run 5 trials"}</button>{p.trialStatus && <p className={"mt-2 text-[10px] " + muted}>{p.trialStatus}</p>}{p.trialSummary && <p className="mt-2 text-[10px] font-semibold">{p.trialSummary}</p>}</div>
+          <div className={"p-3 rounded-xl border " + surface}><div className="flex items-center gap-2 mb-1"><FlaskConical size={15} className="text-indigo-500"/><b>Ground-truth benchmark</b></div><p className={"text-[10px] leading-relaxed " + muted}>Five sequential trials using MuJoCo cube positions and the same pick-height contract as visual targeting.</p><button onClick={p.onRunTrials} disabled={p.isRunningTrials} className="mt-3 w-full p-2.5 rounded-lg bg-indigo-600 text-white font-semibold disabled:opacity-50">{p.isRunningTrials ? "Running trials…" : "Run 5 trials"}</button>{p.trialStatus && <p className={"mt-2 text-[10px] " + muted}>{p.trialStatus}</p>}{p.trialSummary && <p className="mt-2 text-[10px] font-semibold">{p.trialSummary}</p>}{p.trialResults.length > 0 && <><div className="mt-3 space-y-1">{p.trialResults.map(result => <div key={result.trial} className="flex justify-between text-[10px]"><span>Trial {result.trial}</span><span className={result.success ? "text-emerald-500" : "text-rose-500"}>{result.success ? "Passed" : "Failed"} · {(result.durationMs / 1000).toFixed(1)}s</span></div>)}</div><button onClick={p.onExportTrials} className="mt-3 w-full p-2 rounded-lg border border-indigo-500/30 text-indigo-500 font-semibold">Export CSV</button></>}</div>
           <div className={"p-3 rounded-xl border " + surface}><b>Experiment design</b><p className={"mt-1 text-[10px] leading-relaxed " + muted}>Per-run seed control, metric export, model matrices, and unattended regression scheduling are next on the roadmap.</p></div>
         </>}
         {tab === "console" && <><div className="flex items-center justify-between"><b>Execution console</b><span className={muted}>{p.executionEvents.length} retained</span></div>{p.executionError && <div className="p-2 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-500 text-[10px]">{p.executionError}</div>}{events.length ? events.map(event => <div key={event.id} className={"p-2 rounded-lg border " + surface}><div className="flex justify-between gap-2"><b className={event.status === "failed" ? "text-rose-500" : event.status === "succeeded" ? "text-emerald-500" : "text-indigo-500"}>{event.message}</b><time className={"text-[9px] shrink-0 " + muted}>{new Date(event.timestamp).toLocaleTimeString()}</time></div>{event.target && <div className={"font-mono text-[9px] mt-1 " + muted}>XYZ {event.target.x.toFixed(3)}, {event.target.y.toFixed(3)}, {event.target.z.toFixed(3)} m</div>}{event.details && <div className={"font-mono text-[9px] mt-1 " + muted}>{Object.entries(event.details).map(([k,v]) => k + ": " + v).join(" · ")}</div>}</div>) : <p className={"text-center p-6 " + muted}>No events recorded yet.</p>}</>}
