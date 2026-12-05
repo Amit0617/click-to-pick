@@ -1,11 +1,12 @@
 import { Activity, Bot, Braces, CircleStop, FlaskConical, Gauge, Play, Radio, RotateCcw, Save, Terminal, Workflow, Wrench } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ROBOT_ACTION_CATALOG, PRIMITIVE_ACTION_EXAMPLE_TREE } from "../behavior/defaultPickAndPlace";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 
 export type WorkspaceTab = "overview" | "workcell" | "workflow" | "experiments" | "console";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
+interface SavedSkill { id: string; name: string; definition: string; updatedAt: string }
 interface RoboticsIDEProps {
   isDarkMode: boolean; isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; objects: WorkspaceObject[];
@@ -25,6 +26,29 @@ const NAV = [
 export function RoboticsIDE(p: RoboticsIDEProps) {
   const [tab, setTab] = useState<WorkspaceTab>("overview");
   const [showActions, setShowActions] = useState(false);
+  const [skillName, setSkillName] = useState("Pick and place");
+  const [savedSkills, setSavedSkills] = useState<SavedSkill[]>(() => {
+    try { return JSON.parse(window.localStorage.getItem("robotics-studio.skills") ?? "[]") as SavedSkill[]; }
+    catch { return []; }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("robotics-studio.skills", JSON.stringify(savedSkills)); } catch { /* storage unavailable */ }
+  }, [savedSkills]);
+  const saveSkill = () => {
+    const name = skillName.trim();
+    if (!name || !p.workflowDraft.trim()) return;
+    const skill: SavedSkill = { id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name, definition: p.workflowDraft, updatedAt: new Date().toISOString() };
+    setSavedSkills(current => [skill, ...current.filter(item => item.id !== skill.id)]);
+  };
+  const exportWorkflow = () => {
+    const blob = new Blob([p.workflowDraft], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = (skillName.trim() || "workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".mdsl";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
   const actionSnippets: Record<string, string> = {
     MoveToPose: "action [MoveToPose, 0.35, 0.0, 0.45, 1.5]",
     MoveToHome: "action [MoveToHome, 2]",
@@ -68,7 +92,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         </>}
         {tab === "workflow" && <>
           {p.workflowNotice && <div className={"p-2 rounded-lg border text-[10px] " + (p.isDarkMode ? "border-indigo-400/20 bg-indigo-400/10 text-indigo-200" : "border-indigo-200 bg-indigo-50 text-indigo-700")}>{p.workflowNotice}</div>}
-          <div className="flex items-center justify-between"><div><b>Behavior tree definition</b><p className={"text-[10px] " + muted}>Mistreevous MDSL</p></div><button onClick={() => p.onWorkflowDraftChange(PRIMITIVE_ACTION_EXAMPLE_TREE)} className={"text-[10px] px-2 py-1 rounded border " + surface}>Load example</button></div>
+          <div className="flex items-center justify-between"><div><b>Behavior tree definition</b><p className={"text-[10px] " + muted}>Mistreevous MDSL · Autosaved locally</p></div><button onClick={() => p.onWorkflowDraftChange(PRIMITIVE_ACTION_EXAMPLE_TREE)} className={"text-[10px] px-2 py-1 rounded border " + surface}>Load example</button></div>
+          <div className="flex gap-2"><input value={skillName} onChange={e => setSkillName(e.target.value)} placeholder="Skill name" className={"min-w-0 flex-1 rounded-lg border px-2 py-1.5 text-[10px] " + surface}/><button onClick={saveSkill} className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-[10px] font-semibold">Save skill</button><button onClick={exportWorkflow} className={"px-2 py-1.5 rounded-lg border text-[10px] " + surface}>Export</button></div>
+          {savedSkills.length > 0 && <div className={"rounded-lg border p-2 " + surface}><div className={"text-[9px] uppercase tracking-wider mb-1 " + muted}>Skill library · {savedSkills.length}</div><div className="space-y-1 max-h-24 overflow-y-auto">{savedSkills.map(skill => <div key={skill.id} className="flex items-center gap-2"><button onClick={() => { setSkillName(skill.name); p.onWorkflowDraftChange(skill.definition); }} className="min-w-0 flex-1 text-left text-[10px] truncate hover:text-indigo-500">{skill.name}</button><button onClick={() => setSavedSkills(current => current.filter(item => item.id !== skill.id))} className="text-[9px] text-rose-500">Delete</button></div>)}</div></div>}
           <textarea value={p.workflowDraft} onChange={e => p.onWorkflowDraftChange(e.target.value)} spellCheck={false} className={"w-full h-64 resize-y rounded-xl border p-3 font-mono text-[10px] leading-relaxed outline-none focus:ring-2 focus:ring-indigo-500/30 " + (p.isDarkMode ? "bg-black/50 border-white/10 text-emerald-200" : "bg-slate-950 border-slate-800 text-emerald-300")}/>
           <div className="flex gap-2"><button onClick={() => p.onLoadWorkflow(p.workflowDraft)} disabled={p.workflowRunning} className="flex-1 p-2 rounded-lg border border-indigo-500/30 text-indigo-500 font-semibold disabled:opacity-40"><Save size={13} className="inline mr-1"/>Load</button>{p.workflowRunning ? <button onClick={p.onStopWorkflow} className="flex-1 p-2 rounded-lg bg-rose-600 text-white font-semibold"><CircleStop size={13} className="inline mr-1"/>Stop</button> : <button onClick={() => p.onRunWorkflow(p.workflowDraft)} className="flex-1 p-2 rounded-lg bg-indigo-600 text-white font-semibold"><Play size={13} className="inline mr-1"/>Deploy & Run</button>}</div>
           <div className={"rounded-xl border p-3 " + surface}><button onClick={() => setShowActions(v => !v)} className="w-full flex justify-between items-center font-bold"><span><Braces size={13} className="inline mr-1"/>Action catalog</span><span>{showActions ? "−" : "+"}</span></button>{showActions && <div className="mt-2 space-y-2">{ROBOT_ACTION_CATALOG.map(a => <button key={a.name} onClick={() => insertAction(a.name)} className="block text-left w-full p-2 rounded-lg hover:bg-indigo-500/10"><b className="text-indigo-500">{a.name}</b><span className={"block text-[9px] " + muted}>{a.description}</span></button>)}</div>}</div>
