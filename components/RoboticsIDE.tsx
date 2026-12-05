@@ -1,10 +1,10 @@
-import { Bot, Braces, CircleStop, FlaskConical, Layers3, Play, RotateCcw, Save, Settings2, Terminal, Workflow, Wifi, WifiOff, Sun, Moon, Box, ChevronRight, FileCode2, Crosshair, Download, Upload, Activity } from "lucide-react";
+import { Bot, Braces, CircleStop, FlaskConical, Layers3, Play, RotateCcw, Save, Settings2, Terminal, Workflow, Sun, Moon, Box, ChevronRight, FileCode2, Crosshair, Download, Upload, Activity } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ROBOT_ACTION_CATALOG, PRIMITIVE_ACTION_EXAMPLE_TREE } from "../behavior/defaultPickAndPlace";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 
-export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments" | "hardware";
+export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
 interface SavedSkill { id: string; name: string; definition: string; updatedAt: string }
 interface RoboticsIDEProps {
@@ -23,7 +23,6 @@ const NAV = [
   { id: "robot" as const, label: "Robot", icon: Bot, hint: "Manipulator configuration" },
   { id: "workflow" as const, label: "Workflow", icon: Workflow, hint: "Skills and behavior tree" },
   { id: "experiments" as const, label: "Experiments", icon: FlaskConical, hint: "Trials and benchmarks" },
-  { id: "hardware" as const, label: "Hardware", icon: Wifi, hint: "ROS 2 telemetry" },
 ];
 export function RoboticsIDE(p: RoboticsIDEProps) {
   const [tab, setTab] = useState<WorkspaceTab>("scene");
@@ -31,21 +30,12 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
   const [showActions, setShowActions] = useState(true);
   const [consoleOpen, setConsoleOpen] = useState(true);
-  const rosSocket = useRef<WebSocket | null>(null);
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
-  const [rosEndpoint, setRosEndpoint] = useState(() => {
-    try { return window.localStorage.getItem("robotics-studio.rosbridge") ?? "ws://localhost:9090"; }
-    catch { return "ws://localhost:9090"; }
-  });
-  const [rosStatus, setRosStatus] = useState<"disconnected" | "connecting" | "connected" | "error">("disconnected");
-  const [rosError, setRosError] = useState<string | null>(null);
-  const [jointTelemetry, setJointTelemetry] = useState<{ names: string[]; positions: number[]; receivedAt: number } | null>(null);
   const [skillName, setSkillName] = useState("Pick and place");
   const [savedSkills, setSavedSkills] = useState<SavedSkill[]>(() => {
     try { return JSON.parse(window.localStorage.getItem("robotics-studio.skills") ?? "[]") as SavedSkill[]; }
     catch { return []; }
   });
-  useEffect(() => { try { window.localStorage.setItem("robotics-studio.rosbridge", rosEndpoint); } catch { /* storage unavailable */ } }, [rosEndpoint]);
   useEffect(() => { try { window.localStorage.setItem("robotics-studio.skills", JSON.stringify(savedSkills)); } catch { /* storage unavailable */ } }, [savedSkills]);
   useEffect(() => () => { rosSocket.current?.close(); }, []);
   const selectedObject = p.objects.find(o => o.bodyId === selectedBody) ?? null;
@@ -53,20 +43,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     if (selectedObject) setDraftPosition({ ...selectedObject.position });
     else if (p.objects.length) setSelectedBody(p.objects[0].bodyId);
   }, [selectedObject?.bodyId, selectedObject?.position.x, selectedObject?.position.y, selectedObject?.position.z, p.objects.length]);
-  const connectRosbridge = () => {
-    rosSocket.current?.close(); setRosError(null); setRosStatus("connecting");
-    try {
-      const socket = new WebSocket(rosEndpoint); rosSocket.current = socket;
-      socket.onopen = () => { if (rosSocket.current !== socket) return; setRosStatus("connected"); socket.send(JSON.stringify({ op: "subscribe", topic: "/joint_states", type: "sensor_msgs/msg/JointState", throttle_rate: 100 })); };
-      socket.onmessage = message => {
-        if (rosSocket.current !== socket) return;
-        try { const payload = JSON.parse(String(message.data)); const msg = payload?.msg; if (payload?.topic === "/joint_states" && Array.isArray(msg?.name) && Array.isArray(msg?.position)) setJointTelemetry({ names: msg.name.map(String), positions: msg.position.map(Number), receivedAt: Date.now() }); } catch { /* Ignore non-JSON bridge messages. */ }
-      };
-      socket.onerror = () => { if (rosSocket.current === socket) { setRosStatus("error"); setRosError("WebSocket connection failed. Check the ROS 2 rosbridge server and endpoint."); } };
-      socket.onclose = () => { if (rosSocket.current === socket) { rosSocket.current = null; setRosStatus("disconnected"); } };
-    } catch (error) { setRosStatus("error"); setRosError(error instanceof Error ? error.message : String(error)); }
-  };
-  const disconnectRosbridge = () => { const socket = rosSocket.current; rosSocket.current = null; socket?.close(); setRosStatus("disconnected"); };
   const saveSkill = () => {
     const name = skillName.trim(); if (!name || !p.workflowDraft.trim()) return;
     const skill: SavedSkill = { id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name, definition: p.workflowDraft, updatedAt: new Date().toISOString() };
@@ -163,15 +139,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           <button onClick={p.onRunTrials} disabled={p.isRunningTrials} className="w-full rounded-md bg-indigo-600 disabled:opacity-50 text-white py-2.5 text-[10px] font-semibold">{p.isRunningTrials ? "Running trials…" : "Run 5 trials"}</button>
           {p.trialStatus && <p className={"text-[10px] " + subtle}>{p.trialStatus}</p>}{p.trialSummary && <div className={"rounded-md border p-2 text-[10px] " + (dark ? "border-white/10" : "border-slate-200")}>{p.trialSummary}</div>}
           {p.trialResults.length > 0 && <><div className="space-y-1">{p.trialResults.map(result => <div key={result.trial} className={"flex justify-between rounded border px-2 py-2 text-[10px] " + (dark ? "border-white/10" : "border-slate-200")}><span>Trial {result.trial}</span><span className={result.success ? "text-emerald-500" : "text-rose-500"}>{result.success ? "Passed" : "Failed"} · {(result.durationMs / 1000).toFixed(1)}s</span></div>)}</div><button onClick={p.onExportTrials} className={"w-full rounded-md border py-2 text-[10px] text-indigo-500 " + input}>Export CSV</button></>}
-        </>}
-        {tab === "hardware" && <>
-          <div className="flex items-center justify-between"><b>ROS 2 telemetry</b><span className={"text-[9px] " + (rosStatus === "connected" ? "text-emerald-500" : rosStatus === "error" ? "text-rose-500" : subtle)}>{rosStatus}</span></div>
-          <p className={"text-[10px] leading-relaxed " + subtle}>Read-only rosbridge connection. Subscribes to /joint_states; no motion commands are published.</p>
-          <input value={rosEndpoint} onChange={e => setRosEndpoint(e.target.value)} disabled={rosStatus === "connected" || rosStatus === "connecting"} spellCheck={false} className={"w-full rounded-md border px-2 py-2 text-[10px] font-mono " + input}/>
-          {rosStatus === "connected" ? <button onClick={disconnectRosbridge} className="w-full rounded-md bg-rose-600 text-white py-2 text-[10px]"><WifiOff size={12} className="inline mr-1"/>Disconnect</button> : <button onClick={connectRosbridge} disabled={rosStatus === "connecting" || !rosEndpoint.trim()} className="w-full rounded-md bg-indigo-600 disabled:opacity-50 text-white py-2 text-[10px]"><Wifi size={12} className="inline mr-1"/>Connect</button>}
-          {rosError && <p className="text-[10px] text-rose-500">{rosError}</p>}
-          <div className={"rounded-md border p-2 " + (dark ? "border-white/10" : "border-slate-200")}><div className="flex justify-between text-[10px] font-semibold"><span>Joint states</span><span className={subtle}>{jointTelemetry ? new Date(jointTelemetry.receivedAt).toLocaleTimeString() : "No stream"}</span></div>{jointTelemetry ? jointTelemetry.names.map((name, i) => <div key={name + i} className="flex justify-between py-1 text-[10px]"><span className={subtle}>{name}</span><span className="font-mono">{Number.isFinite(jointTelemetry.positions[i]) ? jointTelemetry.positions[i].toFixed(3) + " rad" : "—"}</span></div>) : <p className={"mt-2 text-[9px] " + subtle}>Connect and publish sensor_msgs/msg/JointState on /joint_states.</p>}</div>
-          <div className={"rounded-md border p-2 text-[10px] " + (dark ? "border-amber-400/20 bg-amber-400/5" : "border-amber-200 bg-amber-50")}><b className="text-amber-600">Safety boundary</b><p className={"mt-1 leading-relaxed " + subtle}>Physical motion requires a separately validated command adapter, E-stop handling and operator confirmation.</p></div>
         </>}
       </div>
       <div className={"h-7 shrink-0 px-3 border-t flex items-center justify-between text-[9px] " + subtle + " " + line}><span>Scene session · Panda</span><span>MuJoCo WASM</span></div>
