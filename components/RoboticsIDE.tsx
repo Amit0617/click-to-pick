@@ -1,4 +1,4 @@
-import { Bot, Braces, CircleStop, FlaskConical, Layers3, Play, Radio, RotateCcw, Save, Settings2, Terminal, Workflow, Wifi, WifiOff, Sun, Moon, Box, ChevronRight, FileCode2, Crosshair, Download, Upload, Activity } from "lucide-react";
+import { Bot, Braces, CircleStop, FlaskConical, Layers3, Play, RotateCcw, Save, Settings2, Terminal, Workflow, Wifi, WifiOff, Sun, Moon, Box, ChevronRight, FileCode2, Crosshair, Download, Upload, Activity } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ROBOT_ACTION_CATALOG, PRIMITIVE_ACTION_EXAMPLE_TREE } from "../behavior/defaultPickAndPlace";
 import type { ExecutionEvent } from "../MujocoSim";
