@@ -69,7 +69,11 @@ export class RobotMotionController {
     this.target.quaternion.copy(startQuaternion);
     this.target.updateMatrixWorld(true);
     if (!solution) {
-      this.lastError = "IK could not find a solution for the requested pose";
+      const pose = [position.x, position.y, position.z]
+        .map((value) => value.toFixed(3))
+        .join(", ");
+      const seed = startJoints.map((value) => value.toFixed(3)).join(", ");
+      this.lastError = `IK could not find a solution for target [${pose}] m from joint seed [${seed}] rad`;
       return Promise.resolve(State.FAILED);
     }
 
