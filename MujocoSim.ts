@@ -67,6 +67,7 @@ export class MujocoSim {
   private workflowTargets: PickTargetSelection[] = [];
   private workflowMarkerIds: number[] = [];
   private workflowTargetIndex = -1;
+  private workflowApproachHeight = 0.45;
   private currentWorkflowPlan: ReturnType<typeof resolvePickAndPlaceTargets> | null = null;
   private workflowTrayPosition = new THREE.Vector3();
 
@@ -760,6 +761,7 @@ export class MujocoSim {
     this.workflowTargets = targets.map(target => ({ ...target, position: { ...target.position } })) as PickTargetSelection[];
     this.workflowMarkerIds = targets.map((_, index) => markerIds[index] ?? -1);
     this.workflowTargetIndex = -1;
+    this.workflowApproachHeight = Math.max(0.45, this.ikSys.target.position.z);
     this.currentWorkflowPlan = null;
   }
 
@@ -820,7 +822,7 @@ export class MujocoSim {
       return State.FAILED;
     }
     const points: Record<string, THREE.Vector3> = {
-      approach: new THREE.Vector3(plan.cube.x, plan.cube.y, this.ikSys.target.position.z),
+      approach: new THREE.Vector3(plan.cube.x, plan.cube.y, this.workflowApproachHeight),
       pregrasp: new THREE.Vector3(plan.cube.x, plan.cube.y, plan.cube.z + 0.2),
       grasp: new THREE.Vector3(plan.cube.x, plan.cube.y, plan.cube.z),
       lift: new THREE.Vector3(plan.cube.x, plan.cube.y, plan.cube.z + 0.2),
