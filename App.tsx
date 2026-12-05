@@ -516,6 +516,11 @@ export function App() {
     setPlaybackSpeed(1);
 
     const cubes = simRef.current.getGroundTruthCubePositions();
+    setWorkcellObjects(cubes.map(cube => ({
+      bodyId: cube.bodyId,
+      name: cube.name,
+      position: { x: cube.position.x, y: cube.position.y, z: cube.position.z },
+    })));
     const imageSrc = simRef.current.renderSys.getCanvasSnapshot(
       640,
       640,
@@ -878,6 +883,7 @@ export function App() {
             objects={workcellObjects}
             workflowRunning={executionSnapshot?.isRunning ?? false}
             workflowDraft={workflowDraft}
+            workflowNotice={workflowNotice}
             onWorkflowDraftChange={setWorkflowDraft}
             onLoadWorkflow={handleLoadWorkflow}
             onRunWorkflow={handleRunWorkflow}
