@@ -108,7 +108,7 @@ export function App() {
   
   const [isPaused, setIsPaused] = useState(false);
   // Initialize sidebar based on screen width (hidden on mobile by default)
-  const [showSidebar, setShowSidebar] = useState(() => window.innerWidth >= 660); 
+  const [showSidebar, setShowSidebar] = useState(false); 
   const [isDarkMode, setIsDarkMode] = useState(false);
   
   const [erLoading, setErLoading] = useState(false);
@@ -958,11 +958,6 @@ export function App() {
             onExportTrials={handleExportTrials}
             isRunningTrials={trialRunnerRef.current.isRunning}
           />
-          {trialSummary && (
-            <div className={`absolute bottom-28 left-1/2 -translate-x-1/2 z-30 rounded-xl px-4 py-2 text-xs font-semibold shadow-xl ${isDarkMode ? "bg-slate-900/90 text-slate-200 border border-white/10" : "bg-white/90 text-slate-700 border border-slate-200"}`}>
-              {trialSummary}
-            </div>
-          )}
           
           <UnifiedSidebar 
             isOpen={showSidebar}
