@@ -83,18 +83,11 @@ export function buildPickAndPlaceScenario(options: PickAndPlaceScenarioOptions):
   return `root {\n  sequence {\n${nodes.map((node) => `    ${node.replace(/\n/g, "\n    ")}`).join("\n")}\n  }\n}`;
 }
 
-/**
- * Runtime target loop. The repeat count is supplied from the acquired target
- * collection at deployment time; each iteration resolves its own live target.
- */
-export function buildTargetLoopScenario(targetCount: number): string {
-  if (!Number.isInteger(targetCount) || targetCount < 1) {
-    throw new Error("Acquire at least one target before running this workflow");
-  }
-  return `root {
+/** MDSL template; deployment replaces the target-count token with the acquired collection size. */
+export const TARGET_LOOP_TEMPLATE = `root {
   sequence {
     action [AcquireTargets]
-    repeat [${targetCount}] {
+    repeat [{{TARGET_COUNT}}] {
       sequence {
         action [SelectNextTarget]
         action [MoveCurrentTarget, "approach", 2, true]
@@ -124,4 +117,10 @@ export function buildTargetLoopScenario(targetCount: number): string {
     }
   }
 }`;
+
+export function buildTargetLoopScenario(targetCount: number): string {
+  if (!Number.isInteger(targetCount) || targetCount < 1) {
+    throw new Error("Acquire at least one target before running this workflow");
+  }
+  return TARGET_LOOP_TEMPLATE.replace("{{TARGET_COUNT}}", String(targetCount));
 }
