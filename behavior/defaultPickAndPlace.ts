@@ -101,6 +101,52 @@ export const ROBOT_ACTION_CATALOG = [
     arguments: [{ name: "duration", type: "number", unit: "s", required: true }],
   },
   {
+    name: "AcquireTargets",
+    category: "targeting",
+    description: "Use the collection acquired through Ground Truth, Click-to-Pick, or Vision.",
+    arguments: [],
+  },
+  {
+    name: "SelectNextTarget",
+    category: "targeting",
+    description: "Bind the next acquired target as the current loop item.",
+    arguments: [],
+  },
+  {
+    name: "MoveCurrentTarget",
+    category: "motion",
+    description: "Move relative to the current target: approach, pregrasp, grasp, lift, transfer, place, or retreat.",
+    arguments: [
+      { name: "stage", type: "string", required: true },
+      { name: "duration", type: "number", unit: "s", default: 2 },
+      { name: "cylindrical", type: "boolean", default: false },
+    ],
+  },
+  {
+    name: "BeginCurrentGraspVerification",
+    category: "verification",
+    description: "Snapshot the current ground-truth body identity before closing the gripper.",
+    arguments: [],
+  },
+  {
+    name: "VerifyCurrentGrasp",
+    category: "verification",
+    description: "Verify that the current identified object was lifted.",
+    arguments: [],
+  },
+  {
+    name: "VerifyCurrentObjectRetained",
+    category: "verification",
+    description: "Verify that the same identified object remains held during transfer.",
+    arguments: [],
+  },
+  {
+    name: "CompleteCurrentTarget",
+    category: "targeting",
+    description: "Record successful placement and advance the target collection.",
+    arguments: [],
+  },
+  {
     name: "ExecutePickAndPlaceBatch",
     category: "compatibility",
     description: "Run the existing complete pick-and-place sequence.",
