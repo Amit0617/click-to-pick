@@ -22,7 +22,7 @@ export class RobotLoader {
      * Main entry point. Downloads the main scene XML and recursively finds/downloads all included files.
      * @param onProgress Optional callback to report loading progress string.
      */
-    async load(robotId: string, sceneFile: string, onProgress?: (msg: string) => void): Promise<{ isDouble: boolean, isStacking: boolean }> {
+    async load(robotId: string, sceneFile: string, onProgress?: (msg: string) => void, sceneOverride?: string): Promise<{ isDouble: boolean, isStacking: boolean }> {
         // Recreate the virtual filesystem for a clean model load.
         try { this.mujoco.FS.unmount('/working'); } catch { /* ignore */ }
         try { this.mujoco.FS.mkdir('/working'); } catch { /* ignore */ }
@@ -68,7 +68,17 @@ export class RobotLoader {
         // be inspected immediately, before the larger mesh/texture downloads begin.
         downloaded.add(sceneFile);
         onProgress?.(`Loading scene ${sceneFile}...`);
-        const rootXml = await fetchAndWrite(sceneFile);
+        let rootXml: string | null;
+        if (sceneOverride !== undefined) {
+            // User-authored MJCF already contains the demo additions from the
+            // previously loaded scene. Do not inject them a second time.
+            onProgress?.(`Applying edited scene ${sceneFile}...`);
+            ensureParentDirectory(sceneFile);
+            this.mujoco.FS.writeFile(`/working/${sceneFile}`, sceneOverride);
+            rootXml = sceneOverride;
+        } else {
+            rootXml = await fetchAndWrite(sceneFile);
+        }
         if (rootXml === null) throw new Error(`Scene file "${sceneFile}" did not contain XML.`);
 
         let queue: string[] = [];
