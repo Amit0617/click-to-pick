@@ -142,6 +142,7 @@ export function App() {
   }, [workflowDraft]);
   const [workflowNotice, setWorkflowNotice] = useState<string | null>(null);
   const [workcellObjects, setWorkcellObjects] = useState<Array<{ bodyId: number; name: string; position: { x: number; y: number; z: number } }>>([]);
+  const [sceneXml, setSceneXml] = useState("");
 
   const [gizmoStats, setGizmoStats] = useState<{pos: string, rot: string} | null>(null);
 
@@ -194,6 +195,7 @@ export function App() {
                        bodyId: cube.bodyId, name: cube.name,
                        position: { x: cube.position.x, y: cube.position.y, z: cube.position.z },
                      })));
+                     setSceneXml(simRef.current?.getSceneXml() ?? "");
                      setIsLoading(false);
                  }
              })
@@ -828,6 +830,41 @@ export function App() {
     handleRefreshWorkcell();
   };
 
+  const handleReloadScene = async (editedXml: string) => {
+    if (!containerRef.current || !mujocoModuleRef.current || !simRef.current) return;
+    if (trialRunnerRef.current.isRunning) trialRunnerRef.current.cancel();
+    setIsLoading(true);
+    setLoadError(null);
+    setLoadingStatus("Compiling edited MJCF...");
+    setIsPaused(false);
+
+    simRef.current.dispose();
+    try {
+      const nextSim = new MujocoSim(containerRef.current, mujocoModuleRef.current);
+      simRef.current = nextSim;
+      nextSim.renderSys.setDarkMode(isDarkMode);
+      await nextSim.init("franka_panda_stack", "scene.xml", msg => {
+        if (isMounted.current) setLoadingStatus(msg);
+      }, editedXml);
+      if (!isMounted.current) return;
+      nextSim.setIkEnabled(false);
+      setSceneXml(nextSim.getSceneXml() ?? editedXml);
+      const cubes = nextSim.getGroundTruthCubePositions();
+      setWorkcellObjects(cubes.map(cube => ({
+        bodyId: cube.bodyId,
+        name: cube.name,
+        position: { x: cube.position.x, y: cube.position.y, z: cube.position.z },
+      })));
+      setWorkflowNotice("Scene compiled and reloaded.");
+      setIsLoading(false);
+    } catch (error) {
+      if (isMounted.current) {
+        setLoadError(error instanceof Error ? error.message : String(error));
+        setIsLoading(false);
+      }
+    }
+  };
+
   const handleExportWorkcell = () => {
     const cubes = simRef.current?.getGroundTruthCubePositions() ?? [];
     const snapshot = cubes.map(cube => ({
@@ -933,6 +970,8 @@ export function App() {
             onOpenTargeting={() => setShowSidebar(true)}
             onRefreshObjects={handleRefreshWorkcell}
             onExportWorkcell={handleExportWorkcell}
+            sceneXml={sceneXml}
+            onReloadScene={handleReloadScene}
             objects={workcellObjects}
             workflowRunning={executionSnapshot?.isRunning ?? false}
             workflowDraft={workflowDraft}
