@@ -13,6 +13,7 @@ import { v4 as uuidv4 } from "uuid";
 import { MujocoSim } from "./MujocoSim";
 import { RoboticsIDE } from "./components/RoboticsIDE";
 import { PRIMITIVE_ACTION_EXAMPLE_TREE } from "./behavior/defaultPickAndPlace";
+import { TARGET_LOOP_TEMPLATE } from "./behavior/pickAndPlaceScenario";
 import { TrialRunner, TrialResult } from "./testing/TrialRunner";
 import { ClickToPickModal } from "./components/ClickToPickModal";
 import { RobotSelector } from "./components/RobotSelector";
@@ -129,9 +130,10 @@ export function App() {
   const [executionSnapshot, setExecutionSnapshot] = useState<ReturnType<MujocoSim["getExecutionSnapshot"]> | null>(null);
   const [workflowDraft, setWorkflowDraft] = useState(() => {
     try {
-      return window.localStorage.getItem("robotics-studio.workflow") ?? PRIMITIVE_ACTION_EXAMPLE_TREE;
+      const saved = window.localStorage.getItem("robotics-studio.workflow");
+      return !saved || saved === PRIMITIVE_ACTION_EXAMPLE_TREE ? TARGET_LOOP_TEMPLATE : saved;
     } catch {
-      return PRIMITIVE_ACTION_EXAMPLE_TREE;
+      return TARGET_LOOP_TEMPLATE;
     }
   });
   useEffect(() => {
