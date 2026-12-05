@@ -815,12 +815,18 @@ export function App() {
   };
 
   const handleExportWorkcell = () => {
-    if (workcellObjects.length === 0) handleRefreshWorkcell();
+    const cubes = simRef.current?.getGroundTruthCubePositions() ?? [];
+    const snapshot = cubes.map(cube => ({
+      bodyId: cube.bodyId,
+      name: cube.name,
+      position: { x: cube.position.x, y: cube.position.y, z: cube.position.z },
+    }));
+    setWorkcellObjects(snapshot);
     const payload = {
       frame: "world",
       units: "meters",
       exportedAt: new Date().toISOString(),
-      objects: workcellObjects,
+      objects: snapshot,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
