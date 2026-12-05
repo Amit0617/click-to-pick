@@ -23,63 +23,88 @@ export class RobotLoader {
      * @param onProgress Optional callback to report loading progress string.
      */
     async load(robotId: string, sceneFile: string, onProgress?: (msg: string) => void): Promise<{ isDouble: boolean, isStacking: boolean }> {
-        // 1. Clean up the virtual filesystem from previous runs
-        try { this.mujoco.FS.unmount('/working'); } catch (e) { /* ignore */ }
-        try { this.mujoco.FS.mkdir('/working'); } catch (e) { /* ignore */ }
+        // Recreate the virtual filesystem for a clean model load.
+        try { this.mujoco.FS.unmount('/working'); } catch { /* ignore */ }
+        try { this.mujoco.FS.mkdir('/working'); } catch { /* ignore */ }
 
         const isDouble = false;
         const isStacking = robotId === 'franka_panda_stack';
-        // Base URL for standard models from DeepMind's repository
         const currentRobotId = isStacking ? 'franka_emika_panda' : robotId;
         const baseUrl = `https://raw.githubusercontent.com/google-deepmind/mujoco_menagerie/main/${currentRobotId}/`;
+        const downloaded = new Set<string>();
+        const parser = new DOMParser();
 
-        const downloaded = new Set<string>(); // Keep track to avoid re-downloading same file twice
-        const queue: Array<string> = []; // Queue of files to process
-        const parser = new DOMParser(); // For parsing XML to find dependencies
+        const ensureParentDirectory = (fname: string) => {
+            const parts = fname.split('/');
+            parts.pop();
+            let path = '/working';
+            for (const part of parts) {
+                path += '/' + part;
+                try { this.mujoco.FS.mkdir(path); } catch { /* directory already exists */ }
+            }
+        };
 
-        queue.push(sceneFile);
-
-        // Process queue until all dependencies are downloaded
-        while (queue.length > 0) {
-            const fname = queue.shift()!;
-            if (downloaded.has(fname)) continue;
-            downloaded.add(fname);
-
-            if (onProgress) {
-                onProgress(`Downloading ${fname}...`);
+        const fetchAndWrite = async (fname: string) => {
+            onProgress?.(`Downloading ${fname}...`);
+            const response = await fetch(baseUrl + fname);
+            if (!response.ok) {
+                throw new Error(`Failed to download robot asset "${fname}": ${response.status} ${response.statusText}`);
             }
 
-            // Fetch file from network
-            const res = await fetch(baseUrl + fname);
-            if (!res.ok) {
-                console.warn(`Failed to fetch ${fname}: ${res.status} ${res.statusText}`);
-                continue;
-            }
-
-            // Ensure virtual directory structure exists (e.g., /working/assets/meshes/)
-            const dirParts = fname.split('/');
-            dirParts.pop(); // remove filename
-            let currentPath = '/working';
-            for (const part of dirParts) {
-                currentPath += '/' + part;
-                try { this.mujoco.FS.mkdir(currentPath); } catch (e) { /* ignore */ }
-            }
-
-            // If it's an XML, we might need to patch it and scan it for more dependencies
+            ensureParentDirectory(fname);
             if (fname.endsWith('.xml')) {
-                let text = await res.text();
-                text = this.patchSingleRobot(fname, sceneFile, isStacking, text);
-                
-                // Write text file to virtual FS
-                this.mujoco.FS.writeFile(`/working/${fname}`, text);
-                // Scan for <include file="...">, <mesh file="...">, etc.
-                this.scanDependencies(text, fname, parser, downloaded, queue);
-            } else {
-                // Binary files (STL, PNG) just get written directly
-                const buffer = new Uint8Array(await res.arrayBuffer());
-                this.mujoco.FS.writeFile(`/working/${fname}`, buffer);
+                let xml = await response.text();
+                xml = this.patchSingleRobot(fname, sceneFile, isStacking, xml);
+                this.mujoco.FS.writeFile(`/working/${fname}`, xml);
+                return xml;
             }
+
+            const bytes = new Uint8Array(await response.arrayBuffer());
+            this.mujoco.FS.writeFile(`/working/${fname}`, bytes);
+            return null;
+        };
+
+        // Fetch the root scene first. Its XML defines the dependency graph and can
+        // be inspected immediately, before the larger mesh/texture downloads begin.
+        downloaded.add(sceneFile);
+        onProgress?.(`Loading scene ${sceneFile}...`);
+        const rootXml = await fetchAndWrite(sceneFile);
+        if (rootXml === null) throw new Error(`Scene file "${sceneFile}" did not contain XML.`);
+
+        let queue: string[] = [];
+        this.scanDependencies(rootXml, sceneFile, parser, downloaded, queue);
+
+        // XML dependencies can introduce additional XML and mesh dependencies.
+        // Download each discovered wave concurrently; the root scene always wins
+        // the first network request, while OBJ/STL/texture assets fan out in parallel.
+        const concurrency = 8;
+        while (queue.length > 0) {
+            const batch: string[] = [];
+            while (queue.length > 0 && batch.length < concurrency) {
+                const fname = queue.shift()!;
+                if (downloaded.has(fname)) continue;
+                downloaded.add(fname);
+                batch.push(fname);
+            }
+            if (batch.length === 0) continue;
+
+            const results = await Promise.all(batch.map(async fname => ({
+                fname,
+                xml: await fetchAndWrite(fname),
+            })));
+
+            const discovered: string[] = [];
+            for (const result of results) {
+                if (result.xml !== null) {
+                    this.scanDependencies(result.xml, result.fname, parser, downloaded, discovered);
+                }
+            }
+            queue.push(...discovered.filter((fname, index) =>
+                !downloaded.has(fname) && discovered.indexOf(fname) === index
+            ));
         }
+
+        onProgress?.('Compiling MuJoCo scene...');
         return { isDouble, isStacking };
     }
 
