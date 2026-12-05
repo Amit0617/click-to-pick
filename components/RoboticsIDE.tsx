@@ -1,10 +1,10 @@
-import { Activity, Bot, Braces, CircleStop, FlaskConical, Gauge, Play, Radio, RotateCcw, Save, Terminal, Workflow, Wrench } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Activity, Bot, Braces, CircleStop, FlaskConical, Gauge, Play, Radio, RotateCcw, Save, Terminal, Workflow, Wrench, Wifi, WifiOff } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ROBOT_ACTION_CATALOG, PRIMITIVE_ACTION_EXAMPLE_TREE } from "../behavior/defaultPickAndPlace";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 
-export type WorkspaceTab = "overview" | "workcell" | "workflow" | "experiments" | "console";
+export type WorkspaceTab = "overview" | "workcell" | "workflow" | "experiments" | "hardware" | "console";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
 interface SavedSkill { id: string; name: string; definition: string; updatedAt: string }
 interface RoboticsIDEProps {
@@ -21,11 +21,69 @@ const NAV = [
   { id: "workcell" as const, label: "Workcell", icon: Wrench },
   { id: "workflow" as const, label: "Workflows", icon: Workflow },
   { id: "experiments" as const, label: "Experiments", icon: FlaskConical },
+  { id: "hardware" as const, label: "Hardware", icon: Wifi },
   { id: "console" as const, label: "Console", icon: Terminal },
 ];
 export function RoboticsIDE(p: RoboticsIDEProps) {
   const [tab, setTab] = useState<WorkspaceTab>("overview");
   const [showActions, setShowActions] = useState(false);
+  const rosSocket = useRef<WebSocket | null>(null);
+  const [rosEndpoint, setRosEndpoint] = useState(() => {
+    try { return window.localStorage.getItem("robotics-studio.rosbridge") ?? "ws://localhost:9090"; }
+    catch { return "ws://localhost:9090"; }
+  });
+  const [rosStatus, setRosStatus] = useState<"disconnected" | "connecting" | "connected" | "error">("disconnected");
+  const [rosError, setRosError] = useState<string | null>(null);
+  const [jointTelemetry, setJointTelemetry] = useState<{ names: string[]; positions: number[]; receivedAt: number } | null>(null);
+  useEffect(() => {
+    try { window.localStorage.setItem("robotics-studio.rosbridge", rosEndpoint); } catch { /* storage unavailable */ }
+  }, [rosEndpoint]);
+  useEffect(() => () => { rosSocket.current?.close(); }, []);
+  const connectRosbridge = () => {
+    rosSocket.current?.close();
+    setRosError(null);
+    setRosStatus("connecting");
+    try {
+      const socket = new WebSocket(rosEndpoint);
+      rosSocket.current = socket;
+      socket.onopen = () => {
+        if (rosSocket.current !== socket) return;
+        setRosStatus("connected");
+        socket.send(JSON.stringify({ op: "subscribe", topic: "/joint_states", type: "sensor_msgs/msg/JointState", throttle_rate: 100 }));
+      };
+      socket.onmessage = message => {
+        if (rosSocket.current !== socket) return;
+        try {
+          const payload = JSON.parse(String(message.data));
+          const msg = payload?.msg;
+          if (payload?.topic === "/joint_states" && Array.isArray(msg?.name) && Array.isArray(msg?.position)) {
+            setJointTelemetry({ names: msg.name.map(String), positions: msg.position.map(Number), receivedAt: Date.now() });
+          }
+        } catch { /* Ignore non-JSON bridge messages. */ }
+      };
+      socket.onerror = () => {
+        if (rosSocket.current === socket) {
+          setRosStatus("error");
+          setRosError("WebSocket connection failed. Check the ROS 2 rosbridge server and endpoint.");
+        }
+      };
+      socket.onclose = () => {
+        if (rosSocket.current === socket) {
+          rosSocket.current = null;
+          setRosStatus("disconnected");
+        }
+      };
+    } catch (error) {
+      setRosStatus("error");
+      setRosError(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const disconnectRosbridge = () => {
+    const socket = rosSocket.current;
+    rosSocket.current = null;
+    socket?.close();
+    setRosStatus("disconnected");
+  };
   const [skillName, setSkillName] = useState("Pick and place");
   const [savedSkills, setSavedSkills] = useState<SavedSkill[]>(() => {
     try { return JSON.parse(window.localStorage.getItem("robotics-studio.skills") ?? "[]") as SavedSkill[]; }
@@ -103,6 +161,21 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         {tab === "experiments" && <>
           <div className={"p-3 rounded-xl border " + surface}><div className="flex items-center gap-2 mb-1"><FlaskConical size={15} className="text-indigo-500"/><b>Ground-truth benchmark</b></div><p className={"text-[10px] leading-relaxed " + muted}>Five sequential trials using MuJoCo cube positions and the same pick-height contract as visual targeting.</p><button onClick={p.onRunTrials} disabled={p.isRunningTrials} className="mt-3 w-full p-2.5 rounded-lg bg-indigo-600 text-white font-semibold disabled:opacity-50">{p.isRunningTrials ? "Running trials…" : "Run 5 trials"}</button>{p.trialStatus && <p className={"mt-2 text-[10px] " + muted}>{p.trialStatus}</p>}{p.trialSummary && <p className="mt-2 text-[10px] font-semibold">{p.trialSummary}</p>}{p.trialResults.length > 0 && <><div className="mt-3 space-y-1">{p.trialResults.map(result => <div key={result.trial} className="flex justify-between text-[10px]"><span>Trial {result.trial}</span><span className={result.success ? "text-emerald-500" : "text-rose-500"}>{result.success ? "Passed" : "Failed"} · {(result.durationMs / 1000).toFixed(1)}s</span></div>)}</div><button onClick={p.onExportTrials} className="mt-3 w-full p-2 rounded-lg border border-indigo-500/30 text-indigo-500 font-semibold">Export CSV</button></>}</div>
           <div className={"p-3 rounded-xl border " + surface}><b>Experiment design</b><p className={"mt-1 text-[10px] leading-relaxed " + muted}>Per-run seed control, metric export, model matrices, and unattended regression scheduling are next on the roadmap.</p></div>
+        </>}
+        {tab === "hardware" && <>
+          <div className={"p-3 rounded-xl border " + surface}>
+            <div className="flex items-center justify-between"><div className="flex items-center gap-2"><Wifi size={15} className="text-indigo-500"/><b>ROS 2 telemetry bridge</b></div><span className={rosStatus === "connected" ? "text-emerald-500" : rosStatus === "error" ? "text-rose-500" : muted}>{rosStatus}</span></div>
+            <p className={"mt-2 text-[10px] leading-relaxed " + muted}>Read-only connection over rosbridge WebSocket. This panel subscribes to joint states; it does not publish motion or actuator commands.</p>
+            <label className={"block mt-3 mb-1 text-[9px] uppercase tracking-wider " + muted}>WebSocket endpoint</label>
+            <input value={rosEndpoint} onChange={e => setRosEndpoint(e.target.value)} disabled={rosStatus === "connected" || rosStatus === "connecting"} spellCheck={false} className={"w-full rounded-lg border px-2 py-2 text-[10px] font-mono " + surface}/>
+            <div className="flex gap-2 mt-2">{rosStatus === "connected" ? <button onClick={disconnectRosbridge} className="flex-1 p-2 rounded-lg bg-rose-600 text-white font-semibold"><WifiOff size={13} className="inline mr-1"/>Disconnect</button> : <button onClick={connectRosbridge} disabled={rosStatus === "connecting" || !rosEndpoint.trim()} className="flex-1 p-2 rounded-lg bg-indigo-600 text-white font-semibold disabled:opacity-50"><Wifi size={13} className="inline mr-1"/>Connect</button>}</div>
+            {rosError && <p className="mt-2 text-[10px] text-rose-500">{rosError}</p>}
+          </div>
+          <div className={"p-3 rounded-xl border " + surface}>
+            <div className="flex items-center justify-between"><b>Joint state stream</b><span className={"text-[9px] " + muted}>{jointTelemetry ? new Date(jointTelemetry.receivedAt).toLocaleTimeString() : "No messages"}</span></div>
+            {jointTelemetry ? <div className="mt-2 space-y-1">{jointTelemetry.names.map((name, index) => <div key={name + index} className="flex justify-between gap-2 text-[10px]"><span className={muted}>{name}</span><span className="font-mono">{Number.isFinite(jointTelemetry.positions[index]) ? jointTelemetry.positions[index].toFixed(3) + " rad" : "—"}</span></div>)}</div> : <p className={"mt-2 text-[10px] " + muted}>Connect to rosbridge and publish sensor_msgs/msg/JointState on /joint_states to see live joint telemetry.</p>}
+          </div>
+          <div className={"p-3 rounded-xl border " + surface}><b>Hardware safety boundary</b><p className={"mt-1 text-[10px] leading-relaxed " + muted}>This first bridge is intentionally telemetry-only. Hardware motion requires a separately designed command adapter with robot-specific limits, enable state, emergency-stop handling, and explicit operator confirmation.</p></div>
         </>}
         {tab === "console" && <><div className="flex items-center justify-between"><b>Execution console</b><span className={muted}>{p.executionEvents.length} retained</span></div>{p.executionError && <div className="p-2 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-500 text-[10px]">{p.executionError}</div>}{events.length ? events.map(event => <div key={event.id} className={"p-2 rounded-lg border " + surface}><div className="flex justify-between gap-2"><b className={event.status === "failed" ? "text-rose-500" : event.status === "succeeded" ? "text-emerald-500" : "text-indigo-500"}>{event.message}</b><time className={"text-[9px] shrink-0 " + muted}>{new Date(event.timestamp).toLocaleTimeString()}</time></div>{event.target && <div className={"font-mono text-[9px] mt-1 " + muted}>XYZ {event.target.x.toFixed(3)}, {event.target.y.toFixed(3)}, {event.target.z.toFixed(3)} m</div>}{event.details && <div className={"font-mono text-[9px] mt-1 " + muted}>{Object.entries(event.details).map(([k,v]) => k + ": " + v).join(" · ")}</div>}</div>) : <p className={"text-center p-6 " + muted}>No events recorded yet.</p>}</>}
       </div>
