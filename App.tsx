@@ -815,6 +815,14 @@ export function App() {
     })));
   };
 
+  const handleMoveSceneObject = (bodyId: number, position: { x: number; y: number; z: number }) => {
+    if (!simRef.current?.setCubePosition(bodyId, position)) {
+      setWorkflowNotice("This scene object cannot be repositioned through the current live-scene adapter.");
+      return;
+    }
+    handleRefreshWorkcell();
+  };
+
   const handleExportWorkcell = () => {
     const cubes = simRef.current?.getGroundTruthCubePositions() ?? [];
     const snapshot = cubes.map(cube => ({
@@ -920,24 +928,6 @@ export function App() {
       {/* Main UI Controls */}
       {!isLoading && !loadError && (
         <>
-          <Toolbar 
-            isPaused={isPaused} 
-            togglePause={() => {
-              if (trialRunnerRef.current.isRunning) return;
-              setIsPaused(simRef.current?.togglePause() ?? false);
-            }} 
-            onReset={handleReset} 
-            showSidebar={showSidebar}
-            toggleSidebar={() => setShowSidebar(!showSidebar)}
-            isDarkMode={isDarkMode}
-            toggleDarkMode={toggleDarkMode}
-            onClickToPick={handleClickToPick}
-            isClickToPickActive={Boolean(clickToPickData || erLoading)}
-            onRunTrials={handleRunTrials}
-            isRunningTrials={trialRunnerRef.current.isRunning}
-            trialProgress={trialProgress}
-            trialStatus={trialStatus}
-          />
           <RoboticsIDE
             isDarkMode={isDarkMode}
             isPaused={isPaused}
