@@ -121,7 +121,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             <button onClick={applyTransform} className="w-full rounded-md bg-indigo-600 hover:bg-indigo-500 text-white py-2 text-[10px] font-semibold">Apply transform to simulation</button>
             <p className={"text-[9px] leading-relaxed " + subtle}>Moves this existing cube in the live MuJoCo physics state. Geometry and object creation are not yet editable; reset may randomize cube positions.</p>
           </div> : <div className={"rounded-lg border p-4 text-center text-[10px] " + subtle}>Select a cube in the scene tree to edit its world position.</div>}
-          <div className={"rounded-lg border p-3 " + (dark ? "border-white/10" : "border-slate-200")}><div className="font-semibold mb-1">Scene source</div><p className={"text-[10px] leading-relaxed " + subtle}>The runtime downloads the Panda MJCF from MuJoCo Menagerie and patches it with the demo objects. This panel edits live object transforms; a full MJCF source editor and model recompilation pipeline are not wired yet.</p></div>
+          <div className={"rounded-lg border p-3 " + (dark ? "border-white/10" : "border-slate-200")}><div className="font-semibold mb-1">Scene source</div><p className={"text-[10px] leading-relaxed " + subtle}>The runtime loads the Panda MJCF and its referenced assets. Use Edit MJCF to change the actual scene definition, then Apply & recompile to rebuild the MuJoCo model and viewport.</p></div>
         </>}
         {tab === "robot" && <>
           <div className="flex items-center gap-2"><Bot size={16} className="text-indigo-500"/><div><div className="font-semibold">Franka Panda</div><div className={"text-[9px] " + subtle}>Active simulation model</div></div></div>
