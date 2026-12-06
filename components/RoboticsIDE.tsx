@@ -4,6 +4,7 @@ import { ROBOT_ACTION_CATALOG, PRIMITIVE_ACTION_EXAMPLE_TREE } from "../behavior
 import { TARGET_LOOP_TEMPLATE } from "../behavior/pickAndPlaceScenario";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
+import { BehaviorTreeEditor } from "../packages/behavior-tree-editor/src";
 
 export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
@@ -33,7 +34,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
   const [showActions, setShowActions] = useState(true);
   const [consoleOpen, setConsoleOpen] = useState(true);
-  const [sceneEditorOpen, setSceneEditorOpen] = useState(false);
+  const [sceneEditorOpen, setSceneEditorOpen] = useState(false);\n  const [workflowEditorOpen, setWorkflowEditorOpen] = useState(false);
   const [sceneDraft, setSceneDraft] = useState(p.sceneXml);
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
   const [skillName, setSkillName] = useState("Pick and place");
@@ -167,7 +168,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           <input value={skillName} onChange={e => setSkillName(e.target.value)} placeholder="Skill name" className={"w-full rounded-md border px-2 py-1.5 text-[10px] " + input}/>
           <div className="flex gap-1.5"><button onClick={saveSkill} className="flex-1 rounded-md bg-indigo-600 text-white py-1.5 text-[10px]">Save skill</button><button onClick={exportWorkflow} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}>Export</button><button onClick={() => workflowFileRef.current?.click()} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}><Upload size={12}/></button><input ref={workflowFileRef} type="file" accept=".mdsl,.txt" className="hidden" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; p.onWorkflowDraftChange(await file.text()); setSkillName(file.name.replace(/\.(mdsl|txt)$/i, "")); e.target.value = ""; }}/></div>
           {savedSkills.length > 0 && <div className={"rounded-md border p-2 " + (dark ? "border-white/10" : "border-slate-200")}><div className={"text-[9px] uppercase tracking-wider mb-1 " + subtle}>Skill library</div>{savedSkills.map(skill => <div key={skill.id} className="flex items-center gap-2 py-1"><button onClick={() => { setSkillName(skill.name); p.onWorkflowDraftChange(skill.definition); }} className="min-w-0 flex-1 text-left text-[10px] truncate hover:text-indigo-500">{skill.name}</button><button onClick={() => setSavedSkills(s => s.filter(x => x.id !== skill.id))} className="text-[9px] text-rose-500">Delete</button></div>)}</div>}
-          <textarea value={p.workflowDraft} onChange={e => p.onWorkflowDraftChange(e.target.value)} spellCheck={false} className="w-full h-64 resize-y rounded-md border p-3 font-mono text-[10px] leading-relaxed outline-none focus:ring-2 focus:ring-indigo-500/30 bg-[#0d1016] border-white/10 text-emerald-300"/>
+          <button onClick={() => setWorkflowEditorOpen(true)} className="w-full rounded-md border border-indigo-500/40 bg-indigo-500/10 text-indigo-400 py-3 text-[10px] font-semibold"><Workflow size={13} className="inline mr-1.5"/>Open visual behavior-tree editor</button><p className={"text-[9px] " + subtle}>Edit the hierarchy and configure function arguments visually. MDSL remains available inside the editor for advanced edits.</p>
           <div className="flex gap-2"><button onClick={() => p.onLoadWorkflow(p.workflowDraft)} disabled={p.workflowRunning} className={"flex-1 rounded-md border py-2 text-[10px] font-semibold disabled:opacity-40 " + input}><Save size={12} className="inline mr-1"/>Load</button>{p.workflowRunning ? <button onClick={p.onStopWorkflow} className="flex-1 rounded-md bg-rose-600 text-white py-2 text-[10px]"><CircleStop size={12} className="inline mr-1"/>Stop</button> : <button onClick={() => p.onRunWorkflow(p.workflowDraft)} className="flex-1 rounded-md bg-indigo-600 text-white py-2 text-[10px]"><Play size={12} className="inline mr-1"/>Run workflow</button>}</div>
           <div className={"rounded-md border p-2 " + (dark ? "border-white/10" : "border-slate-200")}>
             <div className="font-semibold text-[10px] mb-2"><Braces size={12} className="inline mr-1"/>Tree node palette</div>
@@ -185,6 +186,18 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
       <div className={"h-7 shrink-0 px-3 border-t flex items-center justify-between text-[9px] " + subtle + " " + line}><span>Scene session · Panda</span><span>MuJoCo WASM</span></div>
     </aside>
+    {workflowEditorOpen && (
+      <div className={"pointer-events-auto absolute z-40 top-14 bottom-[190px] left-[340px] right-4 rounded-xl border shadow-2xl overflow-hidden flex flex-col " + (dark ? "bg-[#11151d] border-white/10" : "bg-white border-slate-200")}>
+        <div className={"h-11 shrink-0 px-3 flex items-center justify-between border-b " + line}>
+          <div className="flex items-center gap-2"><Workflow size={14} className="text-indigo-500"/><b className="text-[11px]">Behavior tree editor</b><span className={"text-[9px] " + subtle}>Mistreevous · visual authoring</span></div>
+          <button onClick={() => setWorkflowEditorOpen(false)} className={"rounded border px-2 py-1 text-[9px] " + input}>Close</button>
+        </div>
+        <div className="flex-1 min-h-0 overflow-auto p-3">
+          <BehaviorTreeEditor value={p.workflowDraft} actions={ROBOT_ACTION_CATALOG} onChange={p.onWorkflowDraftChange} dark={dark} disabled={p.workflowRunning}/>
+        </div>
+        <div className={"h-8 shrink-0 px-3 flex items-center justify-between border-t text-[9px] " + line + " " + subtle}><span>Edits update the workflow draft · Load before execution</span><span>{p.workflowRunning ? "Execution locked" : "Draft editable"}</span></div>
+      </div>
+    )}
     {sceneEditorOpen && (
       <div className={"pointer-events-auto absolute z-40 top-14 bottom-[190px] left-[340px] right-4 rounded-xl border shadow-2xl overflow-hidden flex flex-col " + (dark ? "bg-[#11151d] border-white/10" : "bg-white border-slate-200")}>
         <div className={"h-11 shrink-0 px-3 flex items-center justify-between border-b " + line}>
