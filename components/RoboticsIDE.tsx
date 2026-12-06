@@ -34,7 +34,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
   const [showActions, setShowActions] = useState(true);
   const [consoleOpen, setConsoleOpen] = useState(true);
-  const [sceneEditorOpen, setSceneEditorOpen] = useState(false);\n  const [workflowEditorOpen, setWorkflowEditorOpen] = useState(false);
+  const [sceneEditorOpen, setSceneEditorOpen] = useState(false);
+  const [workflowEditorOpen, setWorkflowEditorOpen] = useState(false);
   const [sceneDraft, setSceneDraft] = useState(p.sceneXml);
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
   const [skillName, setSkillName] = useState("Pick and place");
