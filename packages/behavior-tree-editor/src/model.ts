@@ -53,9 +53,9 @@ const formatArg = (arg: TreeArgument): string => {
   return String(arg);
 };
 
-const id = () => `node-${Math.random().toString(36).slice(2, 10)}`;
-
 export function parseMDSL(source: string): BehaviorTreeNode {
+  let sequence = 0;
+  const nextId = () => `node-${++sequence}`;
   const root: BehaviorTreeNode = { id: "root", kind: "root", args: [], children: [] };
   const stack: BehaviorTreeNode[] = [];
   const lines = source.split(/\r?\n/);
@@ -71,7 +71,7 @@ export function parseMDSL(source: string): BehaviorTreeNode {
     if (composite) {
       const kind = composite[1] as TreeNodeKind;
       const node: BehaviorTreeNode = {
-        id: kind === "root" ? "root" : id(),
+        id: kind === "root" ? "root" : nextId(),
         kind,
         args: composite[2] === undefined ? [] : parseArgs(composite[2]),
         children: [],
@@ -95,7 +95,7 @@ export function parseMDSL(source: string): BehaviorTreeNode {
       if (typeof name !== "string" || !name) throw new Error(`Action name missing on line ${lineNumber + 1}`);
       const parent = stack[stack.length - 1];
       if (!parent) throw new Error(`Action outside root on line ${lineNumber + 1}`);
-      parent.children.push({ id: id(), kind: "action", name, args, children: [] });
+      parent.children.push({ id: nextId(), kind: "action", name, args, children: [] });
       continue;
     }
     throw new Error(`Unsupported MDSL syntax on line ${lineNumber + 1}: ${line}`);
@@ -122,7 +122,7 @@ export function serializeMDSL(root: BehaviorTreeNode): string {
 }
 
 export function createNode(kind: TreeNodeKind, actionName?: string): BehaviorTreeNode {
-  return { id: id(), kind, name: kind === "action" ? actionName ?? "Wait" : undefined, args: [], children: [] };
+  return { id: `new-${Math.random().toString(36).slice(2, 10)}`, kind, name: kind === "action" ? actionName ?? "Wait" : undefined, args: [], children: [] };
 }
 
 export function updateNode(root: BehaviorTreeNode, nodeId: string, update: (node: BehaviorTreeNode) => BehaviorTreeNode): BehaviorTreeNode {
