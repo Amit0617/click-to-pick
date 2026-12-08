@@ -194,8 +194,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           <div className="flex items-center gap-2"><Workflow size={14} className="text-indigo-500"/><b className="text-[11px]">Behavior tree editor</b><span className={"text-[9px] " + subtle}>Mistreevous · visual authoring</span></div>
           <div className="flex items-center gap-2"><button onClick={() => setWorkflowSourceOpen(v => !v)} className={"rounded border px-2 py-1 text-[9px] " + input}>{workflowSourceOpen ? "Hide MDSL" : "MDSL source"}</button><button onClick={() => setWorkflowEditorOpen(false)} className={"rounded border px-2 py-1 text-[9px] " + input}>Close</button></div>
         </div>
-        <div className="flex-1 min-h-0 overflow-auto p-3">
-          <BehaviorTreeEditor value={p.workflowDraft} actions={ROBOT_ACTION_CATALOG} onChange={p.onWorkflowDraftChange} dark={dark} disabled={p.workflowRunning}/>
+        <div className="flex-1 min-h-0 overflow-hidden">
+          <BehaviorTreeEditor value={p.workflowDraft} actions={ROBOT_ACTION_CATALOG} onChange={p.onWorkflowDraftChange} dark={dark} disabled={p.workflowRunning} showSource={workflowSourceOpen} onToggleSource={() => setWorkflowSourceOpen(v => !v)}/>
         </div>
         <div className={"h-8 shrink-0 px-3 flex items-center justify-between border-t text-[9px] " + line + " " + subtle}><span>Edits update the workflow draft · Load before execution</span><span>{p.workflowRunning ? "Execution locked" : "Draft editable"}</span></div>
       </div>
