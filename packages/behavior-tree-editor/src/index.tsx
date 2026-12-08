@@ -63,7 +63,8 @@ export function BehaviorTreeEditor({ value, actions, onChange, disabled = false,
   }, [value]);
   const [selectedId, setSelectedId] = useState("root");
   const [internalShowSource, setInternalShowSource] = useState(false);
-  const showSource = controlledShowSource ?? internalShowSource;\n  const toggleSource = onToggleSource ?? (() => setInternalShowSource(value => !value));
+  const showSource = controlledShowSource ?? internalShowSource;
+  const toggleSource = onToggleSource ?? (() => setInternalShowSource(value => !value));
   const [actionSearch, setActionSearch] = useState("");
   const tree = parsed.tree;
   const selected = tree ? findNode(tree, selectedId) ?? tree : null;
