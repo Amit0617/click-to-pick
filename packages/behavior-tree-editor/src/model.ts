@@ -58,7 +58,8 @@ export function parseMDSL(source: string): BehaviorTreeNode {
   const nextId = () => `node-${++sequence}`;
   const root: BehaviorTreeNode = { id: "root", kind: "root", args: [], children: [] };
   const stack: BehaviorTreeNode[] = [];
-  const lines = source.split(/\r?\n/);
+  let rootStarted = false;
+  const lines = source.split(/\\r?\\n/);
   for (let lineNumber = 0; lineNumber < lines.length; lineNumber++) {
     const line = lines[lineNumber].trim();
     if (!line || line.startsWith("//") || line.startsWith("#")) continue;
@@ -67,28 +68,28 @@ export function parseMDSL(source: string): BehaviorTreeNode {
       stack.pop();
       continue;
     }
-    const composite = line.match(/^(root|sequence|selector|parallel|repeat|retry)(?:\s+\[([^\]]*)\])?\s*\{$/);
+    const composite = line.match(/^(root|sequence|selector|parallel|repeat|retry)(?:\\s+\\[([^\\]]*)\\])?\\s*\\{$/);
     if (composite) {
       const kind = composite[1] as TreeNodeKind;
+      if (kind === "root") {
+        if (rootStarted || stack.length) throw new Error("MDSL must contain exactly one root node");
+        rootStarted = true;
+        stack.push(root);
+        continue;
+      }
+      const parent = stack[stack.length - 1];
+      if (!parent) throw new Error(`Node outside root on line ${lineNumber + 1}`);
       const node: BehaviorTreeNode = {
-        id: kind === "root" ? "root" : nextId(),
+        id: nextId(),
         kind,
         args: composite[2] === undefined ? [] : parseArgs(composite[2]),
         children: [],
       };
-      const parent = stack[stack.length - 1];
-      if (kind === "root") {
-        if (stack.length || root.children.length) throw new Error("MDSL must contain exactly one root node");
-        root.children.push(...node.children);
-        stack.push(root);
-      } else {
-        if (!parent) throw new Error(`Node outside root on line ${lineNumber + 1}`);
-        parent.children.push(node);
-        stack.push(node);
-      }
+      parent.children.push(node);
+      stack.push(node);
       continue;
     }
-    const action = line.match(/^action\s+\[(.*)\]$/);
+    const action = line.match(/^action\\s+\\[(.*)\\]$/);
     if (action) {
       const args = parseArgs(action[1]);
       const name = args.shift();
@@ -101,8 +102,9 @@ export function parseMDSL(source: string): BehaviorTreeNode {
     throw new Error(`Unsupported MDSL syntax on line ${lineNumber + 1}: ${line}`);
   }
   if (stack.length) throw new Error("Unclosed behavior-tree block");
-  if (root.children.length !== 1) throw new Error("MDSL must contain one root block");
-  return root.children[0];
+  if (!rootStarted) throw new Error("MDSL must contain a root block");
+  if (root.children.length !== 1) throw new Error("MDSL root must contain exactly one child");
+  return root;
 }
 
 export function serializeMDSL(root: BehaviorTreeNode): string {
