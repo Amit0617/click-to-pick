@@ -35,7 +35,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [showActions, setShowActions] = useState(true);
   const [consoleOpen, setConsoleOpen] = useState(true);
   const [sceneEditorOpen, setSceneEditorOpen] = useState(false);
-  const [workflowEditorOpen, setWorkflowEditorOpen] = useState(false);
+  const [workflowEditorOpen, setWorkflowEditorOpen] = useState(false);\n  const [workflowSourceOpen, setWorkflowSourceOpen] = useState(false);
   const [sceneDraft, setSceneDraft] = useState(p.sceneXml);
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
   const [skillName, setSkillName] = useState("Pick and place");
@@ -191,7 +191,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       <div className={"pointer-events-auto absolute z-40 top-14 bottom-[190px] left-[340px] right-4 rounded-xl border shadow-2xl overflow-hidden flex flex-col " + (dark ? "bg-[#11151d] border-white/10" : "bg-white border-slate-200")}>
         <div className={"h-11 shrink-0 px-3 flex items-center justify-between border-b " + line}>
           <div className="flex items-center gap-2"><Workflow size={14} className="text-indigo-500"/><b className="text-[11px]">Behavior tree editor</b><span className={"text-[9px] " + subtle}>Mistreevous · visual authoring</span></div>
-          <div className="flex items-center gap-2"><button onClick={() => setWorkflowEditorOpen(v => !v)} className={"rounded border px-2 py-1 text-[9px] " + input}>{workflowEditorOpen ? "Hide MDSL" : "MDSL source"}</button><button onClick={() => setWorkflowEditorOpen(false)} className={"rounded border px-2 py-1 text-[9px] " + input}>Close</button></div>
+          <div className="flex items-center gap-2"><button onClick={() => setWorkflowSourceOpen(v => !v)} className={"rounded border px-2 py-1 text-[9px] " + input}>{workflowSourceOpen ? "Hide MDSL" : "MDSL source"}</button><button onClick={() => setWorkflowEditorOpen(false)} className={"rounded border px-2 py-1 text-[9px] " + input}>Close</button></div>
         </div>
         <div className="flex-1 min-h-0 overflow-auto p-3">
           <BehaviorTreeEditor value={p.workflowDraft} actions={ROBOT_ACTION_CATALOG} onChange={p.onWorkflowDraftChange} dark={dark} disabled={p.workflowRunning}/>
