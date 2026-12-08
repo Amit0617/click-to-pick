@@ -108,7 +108,7 @@ export function BehaviorTreeEditor({ value, actions, onChange, disabled = false,
   return <div className={`bt-editor ${dark ? "bt-dark" : "bt-light"}`}>
     <div className="bt-editor-toolbar">
       <div><b>Behavior tree</b><span>{tree ? "Structured editor" : "Source needs attention"}</span></div>
-      <button onClick={toggleSource}><Braces size={13}/>{showSource ? "Hide MDSL" : "MDSL source"}</button>
+      {controlledShowSource === undefined && <button onClick={toggleSource}><Braces size={13}/>{showSource ? "Hide MDSL" : "MDSL source"}</button>}
     </div>
     {parsed.error && <div className="bt-parse-error">Cannot render tree: {parsed.error}. Switch to MDSL source to repair it.</div>}
     {showSource ? <textarea className="bt-source" spellCheck={false} value={value} onChange={e => onChange(e.target.value)} disabled={disabled}/> :
