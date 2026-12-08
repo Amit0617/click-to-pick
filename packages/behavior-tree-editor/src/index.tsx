@@ -12,6 +12,8 @@ interface BehaviorTreeEditorProps {
   onChange: (definition: string) => void;
   disabled?: boolean;
   dark?: boolean;
+  showSource?: boolean;
+  onToggleSource?: () => void;
 }
 
 const CONTAINERS: TreeNodeKind[] = ["sequence", "selector", "parallel", "repeat", "retry"];
@@ -60,7 +62,8 @@ export function BehaviorTreeEditor({ value, actions, onChange, disabled = false,
     catch (error) { return { tree: null, error: error instanceof Error ? error.message : "Unable to parse MDSL" }; }
   }, [value]);
   const [selectedId, setSelectedId] = useState("root");
-  const [internalShowSource, setInternalShowSource] = useState(false);\n  const showSource = controlledShowSource ?? internalShowSource;\n  const toggleSource = onToggleSource ?? (() => setInternalShowSource(value => !value));
+  const [internalShowSource, setInternalShowSource] = useState(false);
+  const showSource = controlledShowSource ?? internalShowSource;\n  const toggleSource = onToggleSource ?? (() => setInternalShowSource(value => !value));
   const [actionSearch, setActionSearch] = useState("");
   const tree = parsed.tree;
   const selected = tree ? findNode(tree, selectedId) ?? tree : null;
