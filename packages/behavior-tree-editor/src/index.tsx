@@ -106,10 +106,10 @@ export function BehaviorTreeEditor({ value, actions, onChange, disabled = false,
   const actionArgs = selectedAction?.arguments ?? [];
 
   return <div className={`bt-editor ${dark ? "bt-dark" : "bt-light"}`}>
-    <div className="bt-editor-toolbar">
+    {controlledShowSource === undefined && <div className="bt-editor-toolbar">
       <div><b>Behavior tree</b><span>{tree ? "Structured editor" : "Source needs attention"}</span></div>
-      {controlledShowSource === undefined && <button onClick={toggleSource}><Braces size={13}/>{showSource ? "Hide MDSL" : "MDSL source"}</button>}
-    </div>
+      <button onClick={toggleSource}><Braces size={13}/>{showSource ? "Hide MDSL" : "MDSL source"}</button>
+    </div>}
     {parsed.error && <div className="bt-parse-error">Cannot render tree: {parsed.error}. Switch to MDSL source to repair it.</div>}
     {showSource ? <textarea className="bt-source" spellCheck={false} value={value} onChange={e => onChange(e.target.value)} disabled={disabled}/> :
       <div className="bt-editor-body">
@@ -131,7 +131,7 @@ export function BehaviorTreeEditor({ value, actions, onChange, disabled = false,
           {pendingParent && <div className="bt-action-picker"><div className="bt-picker-heading">Choose function <button onClick={() => setPendingParent(null)}><X size={12}/></button></div><input autoFocus placeholder="Search functions…" value={actionSearch} onChange={e => setActionSearch(e.target.value)}/><div className="bt-action-list">{filteredActions.map(action => <button key={action.name} onClick={() => setAction(action.name)}><b>{action.name}</b><small>{action.category} · {action.description}</small></button>)}</div></div>}
         </aside>
       </div>}
-    <div className="bt-editor-footer"><span>{tree ? countNodes(tree) + " nodes" : "Invalid source"}</span><span>Changes serialize to Mistreevous MDSL</span></div>
+    {controlledShowSource === undefined && <div className="bt-editor-footer"><span>{tree ? countNodes(tree) + " nodes" : "Invalid source"}</span><span>Changes serialize to Mistreevous MDSL</span></div>}
   </div>;
 }
 
