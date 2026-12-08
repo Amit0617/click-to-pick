@@ -59,7 +59,7 @@ export function parseMDSL(source: string): BehaviorTreeNode {
   const root: BehaviorTreeNode = { id: "root", kind: "root", args: [], children: [] };
   const stack: BehaviorTreeNode[] = [];
   let rootStarted = false;
-  const lines = source.split(/\\r?\\n/);
+  const lines = source.split(/\r?\n/);
   for (let lineNumber = 0; lineNumber < lines.length; lineNumber++) {
     const line = lines[lineNumber].trim();
     if (!line || line.startsWith("//") || line.startsWith("#")) continue;
@@ -68,7 +68,7 @@ export function parseMDSL(source: string): BehaviorTreeNode {
       stack.pop();
       continue;
     }
-    const composite = line.match(/^(root|sequence|selector|parallel|repeat|retry)(?:\\s+\\[([^\\]]*)\\])?\\s*\\{$/);
+    const composite = line.match(/^(root|sequence|selector|parallel|repeat|retry)(?:\s+\[(.*?)\])?\s*\{$/);
     if (composite) {
       const kind = composite[1] as TreeNodeKind;
       if (kind === "root") {
@@ -89,7 +89,7 @@ export function parseMDSL(source: string): BehaviorTreeNode {
       stack.push(node);
       continue;
     }
-    const action = line.match(/^action\\s+\\[(.*)\\]$/);
+    const action = line.match(/^action\s+\[(.*)\]$/);
     if (action) {
       const args = parseArgs(action[1]);
       const name = args.shift();
