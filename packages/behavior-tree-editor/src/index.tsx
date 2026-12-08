@@ -54,13 +54,13 @@ function TreeNodeView({ node, depth, selectedId, onSelect, onAdd, onRemove, onMo
   </div>;
 }
 
-export function BehaviorTreeEditor({ value, actions, onChange, disabled = false, dark = true }: BehaviorTreeEditorProps) {
+export function BehaviorTreeEditor({ value, actions, onChange, disabled = false, dark = true, showSource: controlledShowSource, onToggleSource }: BehaviorTreeEditorProps) {
   const parsed = useMemo(() => {
     try { return { tree: parseMDSL(value), error: null as string | null }; }
     catch (error) { return { tree: null, error: error instanceof Error ? error.message : "Unable to parse MDSL" }; }
   }, [value]);
   const [selectedId, setSelectedId] = useState("root");
-  const [showSource, setShowSource] = useState(false);
+  const [internalShowSource, setInternalShowSource] = useState(false);\n  const showSource = controlledShowSource ?? internalShowSource;\n  const toggleSource = onToggleSource ?? (() => setInternalShowSource(value => !value));
   const [actionSearch, setActionSearch] = useState("");
   const tree = parsed.tree;
   const selected = tree ? findNode(tree, selectedId) ?? tree : null;
@@ -73,7 +73,7 @@ export function BehaviorTreeEditor({ value, actions, onChange, disabled = false,
     if (kind === "action" && !actionName) {
       setSelectedId(parentId);
       setActionSearch("");
-      setShowSource(false);
+      if (showSource) toggleSource();
       setPendingParent(parentId);
       return;
     }
@@ -104,7 +104,7 @@ export function BehaviorTreeEditor({ value, actions, onChange, disabled = false,
   return <div className={`bt-editor ${dark ? "bt-dark" : "bt-light"}`}>
     <div className="bt-editor-toolbar">
       <div><b>Behavior tree</b><span>{tree ? "Structured editor" : "Source needs attention"}</span></div>
-      <button onClick={() => setShowSource(v => !v)}><Braces size={13}/>{showSource ? "Hide MDSL" : "MDSL source"}</button>
+      <button onClick={toggleSource}><Braces size={13}/>{showSource ? "Hide MDSL" : "MDSL source"}</button>
     </div>
     {parsed.error && <div className="bt-parse-error">Cannot render tree: {parsed.error}. Switch to MDSL source to repair it.</div>}
     {showSource ? <textarea className="bt-source" spellCheck={false} value={value} onChange={e => onChange(e.target.value)} disabled={disabled}/> :
