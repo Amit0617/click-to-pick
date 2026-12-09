@@ -824,6 +824,9 @@ export function App() {
     if (resolved.includes("AcquireTargets") && !resolved.includes("EndTargetLoop")) {
       resolved = resolved.replace(/(\n\s*sequence\s*\{\s*\n\s*action \[MoveToHome)/, "\n    action [EndTargetLoop]$1");
     }
+    // Repeat/Retry counts are discrete iteration limits, never durations.
+    resolved = resolved.replace(/\b(repeat|retry)\s+\[\s*(-?\d+(?:\.\d+)?)\s*\]/g,
+      (_match, kind, rawCount) => `${kind} [${Math.max(1, Math.round(Number(rawCount)))}]`);
     return resolved;
   };
 
