@@ -65,6 +65,7 @@ export class MujocoSim {
   private trayBodyId = -1;
   private droppedCount = 0;
   private workflowTargets: PickTargetSelection[] = [];
+  private targetAcquirer: ((provider: string) => Promise<{ targets: PickTargetSelection[]; markerIds?: number[] }>) | null = null;
   private workflowMarkerIds: number[] = [];
   private workflowTargetIndex = -1;
   private workflowApproachHeight = 0.45;
@@ -150,8 +151,8 @@ export class MujocoSim {
       {
         ExecutePickAndPlaceBatch: () =>
           this.trackExecutionAction("Pick and place batch", () => this.executeLegacyPickAndPlaceBatch()),
-        AcquireTargets: () => this.trackExecutionAction(
-          "Acquire targets", () => this.acquireWorkflowTargets(),
+        AcquireTargets: (provider = "ground-truth") => this.trackExecutionAction(
+          "Acquire targets", () => this.acquireWorkflowTargets(String(provider)), undefined, { provider: String(provider) },
         ),
         CheckTargetAvailable: () => this.workflowTargets.length > 0 ? State.SUCCEEDED : State.FAILED,
         SelectNextTarget: () => this.selectNextWorkflowTarget(),
@@ -765,18 +766,24 @@ export class MujocoSim {
     this.currentWorkflowPlan = null;
   }
 
-  private acquireWorkflowTargets(): State {
-    if (!this.workflowTargets.length) {
-      this.lastExecutionError = "No targets acquired. Use Target to select objects before running the workflow.";
+  setTargetAcquirer(acquirer: (provider: string) => Promise<{ targets: PickTargetSelection[]; markerIds?: number[] }>): void {
+    this.targetAcquirer = acquirer;
+  }
+
+  private async acquireWorkflowTargets(provider: string): Promise<State> {
+    try {
+      if (!this.targetAcquirer) throw new Error("Target acquisition is not connected to the workspace");
+      this.recordExecutionEvent({ kind: "target", status: "started", message: `Acquiring targets · ${provider}`, details: { provider } });
+      const result = await this.targetAcquirer(provider);
+      if (!result.targets.length) throw new Error("Target acquisition returned no objects");
+      this.setWorkflowTargets(result.targets, result.markerIds ?? []);
+      this.recordExecutionEvent({ kind: "target", status: "succeeded", message: `Acquired ${result.targets.length} target(s)`, details: { count: result.targets.length, provider } });
+      return State.SUCCEEDED;
+    } catch (error) {
+      this.lastExecutionError = error instanceof Error ? error.message : String(error);
+      this.recordExecutionEvent({ kind: "target", status: "failed", message: this.lastExecutionError, details: { provider } });
       return State.FAILED;
     }
-    this.recordExecutionEvent({
-      kind: "target",
-      status: "info",
-      message: `Acquired ${this.workflowTargets.length} target(s) for workflow`,
-      details: { count: this.workflowTargets.length },
-    });
-    return State.SUCCEEDED;
   }
 
   private selectNextWorkflowTarget(): State {
