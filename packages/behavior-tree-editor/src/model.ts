@@ -6,6 +6,8 @@ export interface BehaviorTreeNode {
   kind: TreeNodeKind;
   name?: string;
   args: TreeArgument[];
+  whileCondition?: string;
+  whileSucceedOnAbort?: boolean;
   children: BehaviorTreeNode[];
 }
 
@@ -68,7 +70,7 @@ export function parseMDSL(source: string): BehaviorTreeNode {
       stack.pop();
       continue;
     }
-    const composite = line.match(/^(root|sequence|selector|parallel|repeat|retry)(?:\s+\[(.*?)\])?\s*\{$/);
+    const composite = line.match(/^(root|sequence|selector|parallel|repeat|retry)(?:\s+\[(.*?)\])?(?:\s+while\(([^)]*)\)(?:\s+then\s+(succeed|fail))?)?\s*\{$/);
     if (composite) {
       const kind = composite[1] as TreeNodeKind;
       if (kind === "root") {
@@ -83,6 +85,8 @@ export function parseMDSL(source: string): BehaviorTreeNode {
         id: nextId(),
         kind,
         args: composite[2] === undefined ? [] : parseArgs(composite[2]),
+        whileCondition: composite[3]?.trim() || undefined,
+        whileSucceedOnAbort: composite[4] === "succeed",
         children: [],
       };
       parent.children.push(node);
@@ -114,8 +118,9 @@ export function serializeMDSL(root: BehaviorTreeNode): string {
       return [`${indent}action [${[node.name ?? "", ...node.args.map(formatArg)].join(", ")}]`];
     }
     const args = node.args.length ? ` [${node.args.map(formatArg).join(", ")}]` : "";
+    const guard = node.whileCondition ? ` while(${node.whileCondition})${node.whileSucceedOnAbort ? " then succeed" : ""}` : "";
     return [
-      `${indent}${node.kind}${args} {`,
+      `${indent}${node.kind}${args}${guard} {`,
       ...node.children.flatMap(child => render(child, depth + 1)),
       `${indent}}`,
     ];
