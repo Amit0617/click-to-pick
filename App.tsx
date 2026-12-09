@@ -998,6 +998,7 @@ export function App() {
         <>
           <RoboticsIDE
             isDarkMode={isDarkMode}
+            onWorkspaceOffsetChange={(offsetPx) => simRef.current?.renderSys.setWorkspaceHorizontalOffset(offsetPx)}
             isPaused={isPaused}
             speedMultiplier={playbackSpeed}
             onSpeedChange={handleSpeedChange}
