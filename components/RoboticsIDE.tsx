@@ -56,8 +56,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   }, [selectedObject?.bodyId, selectedObject?.position.x, selectedObject?.position.y, selectedObject?.position.z, p.objects.length]);
   const saveSkill = () => {
     const name = skillName.trim(); if (!name || !p.workflowDraft.trim()) return;
-    const skill: SavedSkill = { id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name, definition: p.workflowDraft, updatedAt: new Date().toISOString() };
-    setSavedSkills(current => [skill, ...current.filter(item => item.id !== skill.id)]);
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const skill: SavedSkill = { id, name, definition: p.workflowDraft, updatedAt: new Date().toISOString() };
+    setSavedSkills(current => [skill, ...current.filter(item => item.id !== id)]);
   };
   const downloadWorkflow = (definition: string, name: string) => {
     const blob = new Blob([definition], { type: "text/plain;charset=utf-8" });
@@ -193,7 +194,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           </div>
           <div className="flex gap-1.5">
             <input value={skillName} onChange={e => setSkillName(e.target.value)} placeholder="Skill name" className={"min-w-0 flex-1 rounded-md border px-2 py-1.5 text-[10px] " + input}/>
-            <button onClick={saveSkill} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}>Save</button>
+            <button onClick={saveSkill} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}>Save BT</button>
             <button onClick={exportWorkflow} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}>Export</button>
             <button onClick={() => workflowFileRef.current?.click()} className={"rounded-md border px-2 py-1.5 text-[9px] " + input}><Upload size={11} className="inline mr-1"/>Import</button>
             <input ref={workflowFileRef} type="file" accept=".mdsl,.txt" className="hidden" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; p.onWorkflowDraftChange(await file.text()); setSkillName(file.name.replace(/\.(mdsl|txt)$/i, "")); e.target.value = ""; }}/>
