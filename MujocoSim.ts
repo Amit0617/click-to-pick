@@ -147,17 +147,16 @@ export class MujocoSim {
     // Both the compatibility batch action and reusable primitives are exposed
     // to scenarios. The default tree still uses the proven legacy batch while
     // new trees can compose MoveToPose/OpenGripper/CloseGripper independently.
-    const simulation = this;
     this.behaviorTreeRunner = new BehaviorTreeRunner(
       DEFAULT_PICK_AND_PLACE_TREE,
       {
-        get workflowTargetCount() { return simulation.workflowTargets.length; },
         ExecutePickAndPlaceBatch: () =>
           this.trackExecutionAction("Pick and place batch", () => this.executeLegacyPickAndPlaceBatch()),
         AcquireTargets: (provider = "ground-truth") => this.trackExecutionAction(
           "Acquire targets", () => this.acquireWorkflowTargets(String(provider)), undefined, { provider: String(provider) },
         ),
         EndTargetLoop: () => { this.workflowTargetLoopExhausted = false; return State.SUCCEEDED; },
+        HasNextWorkflowTarget: () => this.workflowTargetIndex + 1 < this.workflowTargets.length,
         SelectNextTarget: () => this.selectNextWorkflowTarget(),
         MoveCurrentTarget: (stage: string, duration = 2, cylindrical = false) =>
           this.moveToWorkflowTarget(stage, duration, cylindrical),
