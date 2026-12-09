@@ -195,10 +195,20 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             <input value={skillName} onChange={e => setSkillName(e.target.value)} placeholder="Skill name" className={"min-w-0 flex-1 rounded-md border px-2 py-1.5 text-[10px] " + input}/>
             <button onClick={saveSkill} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}>Save</button>
             <button onClick={exportWorkflow} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}>Export</button>
-            <button onClick={() => workflowFileRef.current?.click()} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}><Upload size={12}/></button>
+            <button onClick={() => workflowFileRef.current?.click()} className={"rounded-md border px-2 py-1.5 text-[9px] " + input}><Upload size={11} className="inline mr-1"/>Import</button>
             <input ref={workflowFileRef} type="file" accept=".mdsl,.txt" className="hidden" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; p.onWorkflowDraftChange(await file.text()); setSkillName(file.name.replace(/\.(mdsl|txt)$/i, "")); e.target.value = ""; }}/>
           </div>
-          {savedSkills.length > 0 && <div className={"rounded-md border p-2 " + (dark ? "border-white/10" : "border-slate-200")}><div className={"text-[9px] uppercase tracking-wider mb-1 " + subtle}>Saved skills</div>{savedSkills.map(skill => <div key={skill.id} className="flex items-center gap-2 py-1"><button onClick={() => { setSkillName(skill.name); p.onWorkflowDraftChange(skill.definition); }} className="min-w-0 flex-1 text-left text-[10px] truncate hover:text-indigo-500">{skill.name}</button><button onClick={() => setSavedSkills(s => s.filter(x => x.id !== skill.id))} className="text-[9px] text-rose-500">Delete</button></div>)}</div>}
+          <div className={"rounded-md border p-2 " + (dark ? "border-white/10" : "border-slate-200")}>
+            <div className="flex items-center justify-between mb-1.5"><div className={"text-[9px] uppercase tracking-wider font-semibold " + subtle}>Behavior tree library</div><span className={"text-[9px] " + subtle}>{savedSkills.length} saved</span></div>
+            {savedSkills.length ? savedSkills.map(skill => <div key={skill.id} className={"py-1.5 border-t first:border-t-0 " + line}>
+              <div className="flex items-center justify-between gap-2"><b className="min-w-0 truncate text-[10px]">{skill.name}</b><span className={"shrink-0 text-[8px] " + subtle}>{new Date(skill.updatedAt).toLocaleDateString()}</span></div>
+              <div className="flex gap-1 mt-1.5">
+                <button onClick={() => { setSkillName(skill.name); p.onWorkflowDraftChange(skill.definition); setWorkflowSourceOpen(false); }} className={"flex-1 rounded border px-1.5 py-1 text-[9px] " + input}>Reload</button>
+                <button onClick={() => downloadWorkflow(skill.definition, skill.name)} className={"rounded border px-2 py-1 text-[9px] " + input}>Export</button>
+                <button onClick={() => setSavedSkills(current => current.filter(item => item.id !== skill.id))} className="rounded border border-rose-500/20 px-2 py-1 text-[9px] text-rose-500">Delete</button>
+              </div>
+            </div>) : <p className={"py-2 text-[9px] " + subtle}>Save the current draft here to reuse it later. Library entries persist in this browser.</p>}
+          </div>
         </>}
                 {tab === "experiments" && <>
           <div className="flex items-center gap-2"><FlaskConical size={16} className="text-indigo-500"/><div><b>Ground-truth benchmark</b><div className={"text-[9px] " + subtle}>Five sequential pick-and-place trials</div></div></div>
