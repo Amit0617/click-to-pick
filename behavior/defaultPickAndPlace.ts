@@ -107,6 +107,12 @@ export const ROBOT_ACTION_CATALOG = [
     arguments: [{ name: "provider", type: "enum", default: "ground-truth", options: ["ground-truth", "click-to-pick", "gemini-flash-latest", "gemini-robotics-er-2-preview"] }],
   },
   {
+    name: "StopTargetLoop",
+    category: "targeting",
+    description: "Finish the bounded target loop after the collection is exhausted.",
+    arguments: [],
+  },
+  {
     name: "SelectNextTarget",
     category: "targeting",
     description: "Bind the next acquired target as the current loop item.",
