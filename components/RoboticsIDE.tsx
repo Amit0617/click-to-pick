@@ -10,6 +10,7 @@ interface WorkspaceObject { bodyId: number; name: string; position: { x: number;
 interface SavedSkill { id: string; name: string; definition: string; updatedAt: string }
 interface RoboticsIDEProps {
   isDarkMode: boolean; onToggleTheme: () => void;
+  onWorkspaceOffsetChange: (offsetPx: number) => void;
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; objects: WorkspaceObject[];
@@ -30,6 +31,8 @@ const NAV = [
 export function RoboticsIDE(p: RoboticsIDEProps) {
   const [tab, setTab] = useState<WorkspaceTab>("scene");
   const [panelWidth, setPanelWidth] = useState(360);
+  const consoleHeight = consoleOpen ? 178 : 36;
+  const workspaceBottom = consoleHeight + 12;
   const [selectedBody, setSelectedBody] = useState<number | null>(null);
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
   const [showActions, setShowActions] = useState(true);
@@ -40,6 +43,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
   const [skillName, setSkillName] = useState("Pick and place");
   useEffect(() => { if (!sceneEditorOpen) setSceneDraft(p.sceneXml); }, [p.sceneXml, sceneEditorOpen]);
+  useEffect(() => { p.onWorkspaceOffsetChange((48 + panelWidth) / 2); }, [panelWidth, p.onWorkspaceOffsetChange]);
   const [savedSkills, setSavedSkills] = useState<SavedSkill[]>(() => {
     try { return JSON.parse(window.localStorage.getItem("robotics-studio.skills") ?? "[]") as SavedSkill[]; }
     catch { return []; }
@@ -55,10 +59,17 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const skill: SavedSkill = { id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name, definition: p.workflowDraft, updatedAt: new Date().toISOString() };
     setSavedSkills(current => [skill, ...current.filter(item => item.id !== skill.id)]);
   };
-  const exportWorkflow = () => {
-    const blob = new Blob([p.workflowDraft], { type: "text/plain;charset=utf-8" }); const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = (skillName.trim() || "workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".mdsl"; anchor.click(); URL.revokeObjectURL(url);
+  const downloadWorkflow = (definition: string, name: string) => {
+    const blob = new Blob([definition], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = (name.trim() || "workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".mdsl";
+    anchor.click();
+    URL.revokeObjectURL(url);
   };
+  const exportWorkflow = () => downloadWorkflow(p.workflowDraft, skillName);
+
   const insertAction = (name: string) => {
     const trimmed = p.workflowDraft.trimEnd();
     const closing = trimmed.lastIndexOf("\n  }\n}");
@@ -198,11 +209,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
       <div className={"h-7 shrink-0 px-3 border-t flex items-center justify-between text-[9px] " + subtle + " " + line}><span>Scene session · Panda</span><span>MuJoCo WASM</span></div>
     </aside>
-    <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" onPointerDown={startPanelResize} className="pointer-events-auto absolute top-12 bottom-[190px] z-40 w-2 cursor-col-resize touch-none group" style={{ left: 48 + panelWidth - 4 }}>
+    <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" onPointerDown={startPanelResize} className="pointer-events-auto absolute top-12 z-40 w-2 cursor-col-resize touch-none group" style={{ left: 48 + panelWidth - 4, bottom: workspaceBottom }}>
       <div className="absolute inset-y-0 left-[3px] w-px bg-transparent group-hover:bg-indigo-500 group-active:bg-indigo-500 transition-colors"/>
     </div>
     {sceneEditorOpen && (
-      <div className={"pointer-events-auto absolute z-40 top-14 bottom-[190px] right-4 rounded-xl border shadow-2xl overflow-hidden flex flex-col " + (dark ? "bg-[#11151d] border-white/10" : "bg-white border-slate-200")} style={{ left: 52 + panelWidth }}>
+      <div className={"pointer-events-auto absolute z-40 top-14 right-4 rounded-xl border shadow-2xl overflow-hidden flex flex-col " + (dark ? "bg-[#11151d] border-white/10" : "bg-white border-slate-200")} style={{ left: 52 + panelWidth, bottom: workspaceBottom }}>
         <div className={"h-11 shrink-0 px-3 flex items-center justify-between border-b " + line}>
           <div className="flex items-center gap-2"><FileCode2 size={14} className="text-indigo-500"/><b className="text-[11px]">scene.xml</b><span className={"text-[9px] " + subtle}>MuJoCo MJCF source · metres · Z-up</span></div>
           <div className="flex gap-1.5">
@@ -216,11 +227,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         <div className={"h-7 shrink-0 px-3 flex items-center justify-between border-t text-[9px] " + line + " " + subtle}><span>MJCF source · changes are applied only after recompilation</span><span>{sceneDraft.split("\n").length} lines · {sceneDraft.length} chars</span></div>
       </div>
     )}
-    <main className="pointer-events-none absolute top-12 right-0 bottom-[190px]" style={{ left: 52 + panelWidth }}>
+    <main className="pointer-events-none absolute top-12 right-0" style={{ left: 52 + panelWidth }}>
       <div className="absolute top-3 right-4 flex gap-2"><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>3D VIEWPORT</span><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>Orbit · Pan · Zoom</span></div>
       <div className="absolute bottom-3 left-4 flex gap-2"><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>WORLD · METRES</span><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>{p.objects.length} OBJECTS</span></div>
     </main>
-    <section className={"pointer-events-auto absolute left-12 right-0 bottom-0 h-[178px] border-t flex flex-col " + panel}>
+    <section className={"pointer-events-auto absolute left-12 right-0 bottom-0 border-t flex flex-col " + panel}>
       <div className={"h-9 shrink-0 px-3 flex items-center justify-between border-b " + line}>
         <div className="flex items-center gap-3"><button onClick={() => setConsoleOpen(v => !v)} className={"flex items-center gap-1.5 text-[10px] font-semibold " + (consoleOpen ? "text-indigo-500" : subtle)}><Terminal size={13}/> CONSOLE</button><span className={"text-[9px] " + subtle}>EXECUTION EVENTS · {p.executionEvents.length}</span><span className={"text-[9px] " + (p.workflowRunning ? "text-amber-500" : "text-emerald-500")}>{p.workflowRunning ? "● RUNNING" : "● IDLE"}</span></div>
         <div className="flex items-center gap-2"><button onClick={() => setTab("experiments")} className={"text-[9px] " + subtle}>Trials</button><button onClick={() => setTab("workflow")} className={"text-[9px] " + subtle}>Workflow</button><button onClick={() => setConsoleOpen(v => !v)} className={"text-[9px] " + subtle}>{consoleOpen ? "Collapse" : "Expand"}</button></div>
