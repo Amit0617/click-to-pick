@@ -29,6 +29,7 @@ const NAV = [
 ];
 export function RoboticsIDE(p: RoboticsIDEProps) {
   const [tab, setTab] = useState<WorkspaceTab>("scene");
+  const [panelWidth, setPanelWidth] = useState(360);
   const [selectedBody, setSelectedBody] = useState<number | null>(null);
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
   const [showActions, setShowActions] = useState(true);
@@ -87,6 +88,20 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const subtle = dark ? "text-slate-400" : "text-slate-500";
   const input = dark ? "bg-[#0d1016] border-white/10 text-slate-100" : "bg-white border-slate-200 text-slate-800";
   const line = dark ? "border-white/10" : "border-slate-200";
+  const startPanelResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = panelWidth;
+    const move = (next: PointerEvent) => setPanelWidth(Math.max(260, Math.min(720, startWidth + next.clientX - startX)));
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+  };
   const applyTransform = () => { if (selectedObject) p.onMoveSceneObject(selectedObject.bodyId, draftPosition); };
   const downloadJson = () => {
     const payload = { frame: "world", units: "meters", savedAt: new Date().toISOString(), objects: p.objects };
@@ -112,7 +127,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => setTab(n.id)} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
       <div className="flex-1"/><button onClick={() => setConsoleOpen(v => !v)} title="Toggle console" className={"w-9 h-9 rounded-md flex items-center justify-center " + (consoleOpen ? "text-indigo-500 bg-indigo-500/10" : subtle)}><Terminal size={17}/></button>
     </nav>
-    <aside className={"pointer-events-auto absolute top-12 bottom-0 left-12 " + (tab === "workflow" ? "w-[360px]" : "w-[280px]") + " max-w-[calc(100vw-3rem)] border-r flex flex-col shadow-xl " + panel}>
+    <aside style={{ width: panelWidth, maxWidth: "calc(100vw - 3rem)" }} className={"pointer-events-auto absolute top-12 bottom-0 left-12 border-r flex flex-col shadow-xl " + panel}>
       <div className={"h-11 shrink-0 px-3 border-b flex items-center justify-between " + line}>
         <div className="flex items-center gap-2"><span className="text-[10px] font-bold tracking-widest uppercase">{tab === "scene" ? "Scene explorer" : NAV.find(n => n.id === tab)?.label}</span><span className={"text-[9px] " + subtle}>/{tab}</span></div>
         <button onClick={() => setConsoleOpen(v => !v)} title="Toggle bottom console" className={"p-1 rounded " + subtle}><Terminal size={13}/></button>
@@ -183,8 +198,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
       <div className={"h-7 shrink-0 px-3 border-t flex items-center justify-between text-[9px] " + subtle + " " + line}><span>Scene session · Panda</span><span>MuJoCo WASM</span></div>
     </aside>
+    <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" onPointerDown={startPanelResize} className="pointer-events-auto absolute top-12 bottom-[190px] z-40 w-2 cursor-col-resize touch-none group" style={{ left: 48 + panelWidth - 4 }}>
+      <div className="absolute inset-y-0 left-[3px] w-px bg-transparent group-hover:bg-indigo-500 group-active:bg-indigo-500 transition-colors"/>
+    </div>
     {sceneEditorOpen && (
-      <div className={"pointer-events-auto absolute z-40 top-14 bottom-[190px] left-[340px] right-4 rounded-xl border shadow-2xl overflow-hidden flex flex-col " + (dark ? "bg-[#11151d] border-white/10" : "bg-white border-slate-200")}>
+      <div className={"pointer-events-auto absolute z-40 top-14 bottom-[190px] right-4 rounded-xl border shadow-2xl overflow-hidden flex flex-col " + (dark ? "bg-[#11151d] border-white/10" : "bg-white border-slate-200")}>
         <div className={"h-11 shrink-0 px-3 flex items-center justify-between border-b " + line}>
           <div className="flex items-center gap-2"><FileCode2 size={14} className="text-indigo-500"/><b className="text-[11px]">scene.xml</b><span className={"text-[9px] " + subtle}>MuJoCo MJCF source · metres · Z-up</span></div>
           <div className="flex gap-1.5">
@@ -198,7 +216,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         <div className={"h-7 shrink-0 px-3 flex items-center justify-between border-t text-[9px] " + line + " " + subtle}><span>MJCF source · changes are applied only after recompilation</span><span>{sceneDraft.split("\n").length} lines · {sceneDraft.length} chars</span></div>
       </div>
     )}
-    <main className={"pointer-events-none absolute top-12 " + (tab === "workflow" ? "left-[412px]" : "left-[332px]") + " right-0 bottom-[190px]"}>
+    <main className="pointer-events-none absolute top-12 right-0 bottom-[190px]" style={{ left: 52 + panelWidth }}>
       <div className="absolute top-3 right-4 flex gap-2"><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>3D VIEWPORT</span><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>Orbit · Pan · Zoom</span></div>
       <div className="absolute bottom-3 left-4 flex gap-2"><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>WORLD · METRES</span><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>{p.objects.length} OBJECTS</span></div>
     </main>
