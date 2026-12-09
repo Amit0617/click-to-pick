@@ -68,6 +68,7 @@ export class MujocoSim {
   private targetAcquirer: ((provider: string) => Promise<{ targets: PickTargetSelection[]; markerIds?: number[] }>) | null = null;
   private workflowMarkerIds: number[] = [];
   private workflowTargetIndex = -1;
+  private workflowTargetLoopExhausted = false;
   private workflowApproachHeight = 0.45;
   private currentWorkflowPlan: ReturnType<typeof resolvePickAndPlaceTargets> | null = null;
   private workflowTrayPosition = new THREE.Vector3();
@@ -154,8 +155,7 @@ export class MujocoSim {
         AcquireTargets: (provider = "ground-truth") => this.trackExecutionAction(
           "Acquire targets", () => this.acquireWorkflowTargets(String(provider)), undefined, { provider: String(provider) },
         ),
-        CheckTargetAvailable: () => this.workflowTargetIndex + 1 < this.workflowTargets.length ? State.SUCCEEDED : State.FAILED,
-        StopTargetLoop: () => State.SUCCEEDED,
+        EndTargetLoop: () => { this.workflowTargetLoopExhausted = false; return State.SUCCEEDED; },
         SelectNextTarget: () => this.selectNextWorkflowTarget(),
         MoveCurrentTarget: (stage: string, duration = 2, cylindrical = false) =>
           this.moveToWorkflowTarget(stage, duration, cylindrical),
@@ -204,10 +204,10 @@ export class MujocoSim {
             ),
             { x, y, z },
           ),
-        OpenGripper: (duration = 0.5) =>
+        OpenGripper: (duration = 0.5) => this.workflowTargetLoopExhausted ? State.SUCCEEDED :
           this.trackExecutionAction("Open gripper", () =>
             this.gripperController.open(duration, this.mjData, this.gripperActuatorId)),
-        CloseGripper: (duration = 0.5) =>
+        CloseGripper: (duration = 0.5) => this.workflowTargetLoopExhausted ? State.SUCCEEDED :
           this.trackExecutionAction("Close gripper", () =>
             this.gripperController.close(duration, this.mjData, this.gripperActuatorId)),
         BeginGraspVerification: (bodyId: number) =>
@@ -229,7 +229,7 @@ export class MujocoSim {
             ),
             { x: 0, y: 0, z: 0.45 },
           ),
-        Wait: (duration: number) =>
+        Wait: (duration: number) => this.workflowTargetLoopExhausted ? State.SUCCEEDED :
           this.trackExecutionAction("Wait", () => this.waitController.wait(duration)),
         CompleteTarget: (markerId: number, bodyId = -1) => {
           if (markerId >= 0) this.renderSys.removeMarkerById(markerId);
@@ -763,6 +763,7 @@ export class MujocoSim {
     this.workflowTargets = targets.map(target => ({ ...target, position: { ...target.position } })) as PickTargetSelection[];
     this.workflowMarkerIds = targets.map((_, index) => markerIds[index] ?? -1);
     this.workflowTargetIndex = -1;
+    this.workflowTargetLoopExhausted = false;
     this.workflowApproachHeight = Math.max(0.45, this.ikSys.target.position.z);
     this.currentWorkflowPlan = null;
   }
@@ -788,6 +789,7 @@ export class MujocoSim {
   }
 
   private selectNextWorkflowTarget(): State {
+    if (this.workflowTargetLoopExhausted) return State.SUCCEEDED;
     if (!this.mjData || this.trayBodyId < 0) {
       this.lastExecutionError = "Simulation or drop zone is not initialized";
       return State.FAILED;
@@ -795,8 +797,10 @@ export class MujocoSim {
     this.workflowTargetIndex++;
     const target = this.workflowTargets[this.workflowTargetIndex];
     if (!target) {
-      this.lastExecutionError = "Target loop advanced beyond the acquired target collection";
-      return State.FAILED;
+      this.workflowTargetLoopExhausted = true;
+      this.currentWorkflowPlan = null;
+      this.recordExecutionEvent({ kind: "target", status: "info", message: "Target collection exhausted" });
+      return State.SUCCEEDED;
     }
     this.mujoco.mj_forward(this.mjModel!, this.mjData);
     const offset = this.trayBodyId * 3;
@@ -825,6 +829,7 @@ export class MujocoSim {
   private moveToWorkflowTarget(stage: string, duration = 2, cylindrical = false): State | Promise<State> {
     const plan = this.currentWorkflowPlan;
     const target = this.workflowTargets[this.workflowTargetIndex];
+    if (this.workflowTargetLoopExhausted) return State.SUCCEEDED;
     if (!plan || !target) {
       this.lastExecutionError = "SelectNextTarget must run before target-relative motion";
       return State.FAILED;
@@ -863,6 +868,7 @@ export class MujocoSim {
   }
 
   private completeWorkflowTarget(): State {
+    if (this.workflowTargetLoopExhausted) return State.SUCCEEDED;
     const target = this.workflowTargets[this.workflowTargetIndex];
     if (!target) return State.FAILED;
     const markerId = this.workflowMarkerIds[this.workflowTargetIndex] ?? -1;
