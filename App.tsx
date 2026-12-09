@@ -819,7 +819,7 @@ export function App() {
     setWorkcellObjects([]);
   };
 
-  const resolveWorkflowDefinition = (definition: string): string => definition.includes("{{TARGET_COUNT}}") ? definition.replace("{{TARGET_COUNT}}", String(detectedTargets.current.length)) : definition;
+  const resolveWorkflowDefinition = (definition: string): string => definition.replace("{{TARGET_COUNT}}", "25");
 
   const handleLoadWorkflow = (definition: string) => {
     if (!simRef.current) return;
