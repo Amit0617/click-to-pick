@@ -819,7 +819,13 @@ export function App() {
     setWorkcellObjects([]);
   };
 
-  const resolveWorkflowDefinition = (definition: string): string => definition.replace("{{TARGET_COUNT}}", "25");
+  const resolveWorkflowDefinition = (definition: string): string => {
+    let resolved = definition.replace("{{TARGET_COUNT}}", "25");
+    if (resolved.includes("AcquireTargets") && !resolved.includes("EndTargetLoop")) {
+      resolved = resolved.replace(/(\n\s*sequence\s*\{\s*\n\s*action \[MoveToHome)/, "\n    action [EndTargetLoop]$1");
+    }
+    return resolved;
+  };
 
   const handleLoadWorkflow = (definition: string) => {
     if (!simRef.current) return;
