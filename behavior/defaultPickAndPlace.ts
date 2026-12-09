@@ -103,8 +103,8 @@ export const ROBOT_ACTION_CATALOG = [
   {
     name: "AcquireTargets",
     category: "targeting",
-    description: "Use the collection acquired through Ground Truth, Click-to-Pick, or Vision.",
-    arguments: [],
+    description: "Acquire objects when execution reaches this node. The provider determines how targets are obtained.",
+    arguments: [{ name: "provider", type: "enum", default: "ground-truth", options: ["ground-truth", "click-to-pick", "gemini-flash-latest", "gemini-robotics-er-2-preview"] }],
   },
   {
     name: "SelectNextTarget",
