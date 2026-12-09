@@ -11,7 +11,7 @@ export interface BehaviorTreeNode {
 
 export interface ActionArgumentDefinition {
   name: string;
-  type: "string" | "number" | "boolean";
+  type: "string" | "number" | "boolean" | "enum";
   unit?: string;
   required?: boolean;
   default?: string | number | boolean;
