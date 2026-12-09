@@ -1,5 +1,5 @@
 import { Bot, Braces, CircleStop, FlaskConical, Layers3, Play, RotateCcw, Save, Settings2, Terminal, Workflow, Sun, Moon, Box, ChevronRight, FileCode2, Crosshair, Download, Upload, Activity } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ROBOT_ACTION_CATALOG, PRIMITIVE_ACTION_EXAMPLE_TREE } from "../behavior/defaultPickAndPlace";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
@@ -88,7 +88,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const subtle = dark ? "text-slate-400" : "text-slate-500";
   const input = dark ? "bg-[#0d1016] border-white/10 text-slate-100" : "bg-white border-slate-200 text-slate-800";
   const line = dark ? "border-white/10" : "border-slate-200";
-  const startPanelResize = (event: React.PointerEvent<HTMLDivElement>) => {
+  const startPanelResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     const startX = event.clientX;
     const startWidth = panelWidth;
