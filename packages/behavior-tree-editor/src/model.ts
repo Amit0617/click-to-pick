@@ -50,7 +50,7 @@ const parseArgs = (source: string): TreeArgument[] => {
 };
 
 const formatArg = (arg: TreeArgument): string => {
-  if (typeof arg === "string") return arg.startsWith("$") ? arg : JSON.stringify(arg);
+  if (typeof arg === "string") return JSON.stringify(arg);
   if (arg === null) return "null";
   return String(arg);
 };
