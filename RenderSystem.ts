@@ -44,6 +44,7 @@ export class RenderSystem {
     private camAnimEndTarget = new THREE.Vector3();
     private camAnimStartTime = 0;
     private camAnimDuration = 0;
+    private workspaceOffsetPx = 0;
 
     constructor(container: HTMLElement, mujoco: MujocoModule) {
         this.container = container;
@@ -229,6 +230,28 @@ export class RenderSystem {
             this.camAnimTargetRot.copy(dummyCam.quaternion);
             setTimeout(resolve, durationMs);
         });
+    }
+
+    /**
+     * Shift the camera framing so the workcell stays centered in the visible
+     * simulation area when the IDE's left workspace panel is resized.
+     * offsetPx is the horizontal distance from the canvas center to the
+     * visible workspace center.
+     */
+    setWorkspaceHorizontalOffset(offsetPx: number) {
+        const nextOffset = Math.max(0, offsetPx);
+        const deltaPx = nextOffset - this.workspaceOffsetPx;
+        if (Math.abs(deltaPx) < 0.1 || this.container.clientHeight <= 0) return;
+        this.camera.updateMatrixWorld();
+        const distance = this.camera.position.distanceTo(this.controls.target);
+        const worldPerPixel = (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / this.container.clientHeight;
+        const cameraRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion).normalize();
+        const shift = cameraRight.multiplyScalar(-deltaPx * worldPerPixel);
+        this.camera.position.add(shift);
+        this.controls.target.add(shift);
+        this.controls.update();
+        this.workspaceOffsetPx = nextOffset;
+        this.renderer.render(this.scene, this.camera);
     }
 
     getCameraState() {
