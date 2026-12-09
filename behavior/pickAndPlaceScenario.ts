@@ -87,7 +87,7 @@ export function buildPickAndPlaceScenario(options: PickAndPlaceScenarioOptions):
 export const TARGET_LOOP_TEMPLATE = `root {
   sequence {
     action [AcquireTargets, "ground-truth"]
-    repeat [25] {
+    repeat [$workflowTargetCount] {
       sequence {
         action [SelectNextTarget]
         action [MoveCurrentTarget, "approach", 2, true]
