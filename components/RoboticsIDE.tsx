@@ -237,11 +237,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         <div className={"h-7 shrink-0 px-3 flex items-center justify-between border-t text-[9px] " + line + " " + subtle}><span>MJCF source · changes are applied only after recompilation</span><span>{sceneDraft.split("\n").length} lines · {sceneDraft.length} chars</span></div>
       </div>
     )}
-    <main className="pointer-events-none absolute top-12 right-0" style={{ left: 52 + panelWidth }}>
+    <main className="pointer-events-none absolute top-12 right-0" style={{ left: 52 + panelWidth, bottom: workspaceBottom }}>
       <div className="absolute top-3 right-4 flex gap-2"><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>3D VIEWPORT</span><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>Orbit · Pan · Zoom</span></div>
       <div className="absolute bottom-3 left-4 flex gap-2"><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>WORLD · METRES</span><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>{p.objects.length} OBJECTS</span></div>
     </main>
-    <section className={"pointer-events-auto absolute left-12 right-0 bottom-0 border-t flex flex-col " + panel}>
+    <section style={{ height: consoleHeight }} className={"pointer-events-auto absolute left-12 right-0 bottom-0 border-t flex flex-col transition-[height] duration-200 " + panel}>
       <div className={"h-9 shrink-0 px-3 flex items-center justify-between border-b " + line}>
         <div className="flex items-center gap-3"><button onClick={() => setConsoleOpen(v => !v)} className={"flex items-center gap-1.5 text-[10px] font-semibold " + (consoleOpen ? "text-indigo-500" : subtle)}><Terminal size={13}/> CONSOLE</button><span className={"text-[9px] " + subtle}>EXECUTION EVENTS · {p.executionEvents.length}</span><span className={"text-[9px] " + (p.workflowRunning ? "text-amber-500" : "text-emerald-500")}>{p.workflowRunning ? "● RUNNING" : "● IDLE"}</span></div>
         <div className="flex items-center gap-2"><button onClick={() => setTab("experiments")} className={"text-[9px] " + subtle}>Trials</button><button onClick={() => setTab("workflow")} className={"text-[9px] " + subtle}>Workflow</button><button onClick={() => setConsoleOpen(v => !v)} className={"text-[9px] " + subtle}>{consoleOpen ? "Collapse" : "Expand"}</button></div>
