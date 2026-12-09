@@ -202,7 +202,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       <div className="absolute inset-y-0 left-[3px] w-px bg-transparent group-hover:bg-indigo-500 group-active:bg-indigo-500 transition-colors"/>
     </div>
     {sceneEditorOpen && (
-      <div className={"pointer-events-auto absolute z-40 top-14 bottom-[190px] right-4 rounded-xl border shadow-2xl overflow-hidden flex flex-col " + (dark ? "bg-[#11151d] border-white/10" : "bg-white border-slate-200")}>
+      <div className={"pointer-events-auto absolute z-40 top-14 bottom-[190px] right-4 rounded-xl border shadow-2xl overflow-hidden flex flex-col " + (dark ? "bg-[#11151d] border-white/10" : "bg-white border-slate-200")} style={{ left: 52 + panelWidth }}>
         <div className={"h-11 shrink-0 px-3 flex items-center justify-between border-b " + line}>
           <div className="flex items-center gap-2"><FileCode2 size={14} className="text-indigo-500"/><b className="text-[11px]">scene.xml</b><span className={"text-[9px] " + subtle}>MuJoCo MJCF source · metres · Z-up</span></div>
           <div className="flex gap-1.5">
