@@ -31,12 +31,12 @@ const NAV = [
 export function RoboticsIDE(p: RoboticsIDEProps) {
   const [tab, setTab] = useState<WorkspaceTab>("scene");
   const [panelWidth, setPanelWidth] = useState(360);
-  const consoleHeight = consoleOpen ? 178 : 36;
-  const workspaceBottom = consoleHeight + 12;
   const [selectedBody, setSelectedBody] = useState<number | null>(null);
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
   const [showActions, setShowActions] = useState(true);
   const [consoleOpen, setConsoleOpen] = useState(true);
+  const consoleHeight = consoleOpen ? 178 : 36;
+  const workspaceBottom = consoleHeight + 12;
   const [sceneEditorOpen, setSceneEditorOpen] = useState(false);
   const [workflowSourceOpen, setWorkflowSourceOpen] = useState(false);
   const [sceneDraft, setSceneDraft] = useState(p.sceneXml);
