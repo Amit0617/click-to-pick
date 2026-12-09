@@ -118,7 +118,8 @@ export function App() {
   const [logs, setLogs] = useState<Array<LogEntry>>([]);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
   const [flash, setFlash] = useState(false); 
-  const detectedTargets = useRef<Array<{pos: THREE.Vector3, markerId: number, selection: PickTargetSelection}>>([]); 
+  const detectedTargets = useRef<Array<{pos: THREE.Vector3, markerId: number, selection: PickTargetSelection}>>([]);
+  const workflowTargetResolver = useRef<{ resolve: (value: { targets: PickTargetSelection[]; markerIds: number[] }) => void; reject: (reason: Error) => void } | null>(null); 
   const [detectedCount, setDetectedCount] = useState(0); 
   
   const [isPickingUp, setIsPickingUp] = useState(false);
@@ -185,6 +186,21 @@ export function App() {
       
       try {
           simRef.current = new MujocoSim(containerRef.current, mujocoModuleRef.current);
+          simRef.current.setTargetAcquirer(async (provider) => {
+            if (provider === "ground-truth") handleGroundTruth(true);
+            else if (provider === "click-to-pick") {
+              return await new Promise((resolve, reject) => {
+                workflowTargetResolver.current = { resolve, reject };
+                void handleClickToPick("Points", true).catch(error => { workflowTargetResolver.current = null; reject(error instanceof Error ? error : new Error(String(error))); });
+              });
+            } else if (provider === "gemini-flash-latest" || provider === "gemini-robotics-er-2-preview") {
+              await handleErSend("cubes", "Points", 0.1, false, provider, true);
+            } else throw new Error(`Unknown target provider: ${provider}`);
+            const targets = detectedTargets.current.map(item => item.selection);
+            const markerIds = detectedTargets.current.map(item => item.markerId);
+            if (!targets.length) throw new Error("No targets were acquired");
+            return { targets, markerIds };
+          });
           simRef.current.renderSys.setDarkMode(isDarkMode);
           
           simRef.current.init("franka_panda_stack", "scene.xml", (msg) => {
@@ -285,13 +301,13 @@ export function App() {
     return () => window.removeEventListener('click', handleClick);
   }, [isLoading, erLoading]);
 
-  const handleErSend = async (prompt: string, type: DetectType, temperature: number, enableThinking: boolean, modelId: string) => {
-      if (!simRef.current || erLoading) return;
+  const handleErSend = async (prompt: string, type: DetectType, temperature: number, enableThinking: boolean, modelId: string, fromWorkflow = false) => {
+      if (!simRef.current || erLoading || (isPickingUp && !fromWorkflow)) return;
       setErLoading(true);
       simRef.current.renderSys.clearErMarkers();
       detectedTargets.current = []; 
       setDetectedCount(0);
-      setIsPickingUp(false);
+      if (!fromWorkflow) setIsPickingUp(false);
       setPlaybackSpeed(1);
 
       const savedState = simRef.current.renderSys.getCameraState();
@@ -430,13 +446,13 @@ export function App() {
       }
   };
 
-  const handleClickToPick = async (selectedType: DetectType = 'Points') => {
-    if (!simRef.current || erLoading || isPickingUp) return;
+  const handleClickToPick = async (selectedType: DetectType = 'Points', fromWorkflow = false) => {
+    if (!simRef.current || erLoading || (isPickingUp && !fromWorkflow)) throw new Error("Target selection is unavailable");
     setErLoading(true);
     simRef.current.renderSys.clearErMarkers();
     detectedTargets.current = [];
     setDetectedCount(0);
-    setIsPickingUp(false);
+    if (!fromWorkflow) setIsPickingUp(false);
     setPlaybackSpeed(1);
 
     const savedState = simRef.current.renderSys.getCameraState();
@@ -527,7 +543,11 @@ export function App() {
     };
     setLogs(prev => [newLog, ...prev]);
     setErLoading(false);
-
+    if (workflowTargetResolver.current) {
+      const pending = workflowTargetResolver.current; workflowTargetResolver.current = null;
+      if (detectedTargets.current.length) pending.resolve({ targets: detectedTargets.current.map(item => item.selection), markerIds: detectedTargets.current.map(item => item.markerId) });
+      else pending.reject(new Error("Click-to-Pick did not produce any valid targets"));
+    }
     if (autoPickup && detectedTargets.current.length > 0) {
       handlePickup();
     }
@@ -537,14 +557,14 @@ export function App() {
    * Ground-truth mode bypasses visual selection and AI inference entirely.
    * Cube origins come directly from MuJoCo's live world-space body positions.
    */
-  const handleGroundTruth = () => {
-    if (!simRef.current || erLoading || isPickingUp) return;
+  const handleGroundTruth = (fromWorkflow = false) => {
+    if (!simRef.current || erLoading || (isPickingUp && !fromWorkflow)) return;
 
     setErLoading(true);
     simRef.current.renderSys.clearErMarkers();
     detectedTargets.current = [];
     setDetectedCount(0);
-    setIsPickingUp(false);
+    if (!fromWorkflow) setIsPickingUp(false);
     setPlaybackSpeed(1);
 
     const cubes = simRef.current.getGroundTruthCubePositions();
@@ -623,6 +643,7 @@ export function App() {
     }
     const { savedState } = clickToPickData;
     setClickToPickData(null);
+    if (workflowTargetResolver.current) { workflowTargetResolver.current.reject(new Error("Target selection cancelled")); workflowTargetResolver.current = null; }
     await simRef.current.renderSys.moveCameraTo(savedState.position, savedState.target, 1500);
   };
 
@@ -798,48 +819,21 @@ export function App() {
     setWorkcellObjects([]);
   };
 
-  const resolveWorkflowDefinition = (definition: string): string | null => {
-    const requiresTargets = definition.includes("{{TARGET_COUNT}}") || definition.includes("AcquireTargets");
-    const targets = detectedTargets.current;
-    if (requiresTargets && targets.length === 0) {
-      setWorkflowNotice("No targets acquired. Open Target and choose Ground Truth, Click-to-Pick, or Vision first.");
-      return null;
-    }
-    if (requiresTargets && simRef.current) {
-      simRef.current.setWorkflowTargets(
-        targets.map(item => item.selection),
-        targets.map(item => item.markerId),
-      );
-    }
-    if (definition.includes("{{TARGET_COUNT}}")) {
-      return definition.replace("{{TARGET_COUNT}}", String(targets.length));
-    }
-    return definition;
-  };
+  const resolveWorkflowDefinition = (definition: string): string => definition.includes("{{TARGET_COUNT}}") ? definition.replace("{{TARGET_COUNT}}", String(detectedTargets.current.length)) : definition;
 
   const handleLoadWorkflow = (definition: string) => {
     if (!simRef.current) return;
-    const resolved = resolveWorkflowDefinition(definition);
-    if (!resolved) return;
-    const loaded = simRef.current.loadBehaviorTree(resolved);
+    const loaded = simRef.current.loadBehaviorTree(definition);
     setWorkflowNotice(loaded ? "Workflow validated and loaded." : simRef.current.getExecutionSnapshot().error ?? "Workflow could not be loaded.");
   };
 
   const handleRunWorkflow = (definition: string) => {
     if (!simRef.current || isPickingUp || erLoading) return;
     const resolved = resolveWorkflowDefinition(definition);
-    if (!resolved) return;
-    if (isPaused) {
-      simRef.current.togglePause();
-      setIsPaused(false);
-    }
+    if (isPaused) { simRef.current.togglePause(); setIsPaused(false); }
     const loaded = simRef.current.loadBehaviorTree(resolved);
-    if (!loaded) {
-      setWorkflowNotice(simRef.current.getExecutionSnapshot().error ?? "Workflow validation failed.");
-      return;
-    }
-    workflowWasRunning.current = false;
-    setIsPickingUp(true);
+    if (!loaded) { setWorkflowNotice(simRef.current.getExecutionSnapshot().error ?? "Workflow validation failed."); return; }
+    workflowWasRunning.current = false; setIsPickingUp(true);
     const started = simRef.current.startBehaviorTree();
     setWorkflowNotice(started ? "Workflow deployed." : simRef.current.getExecutionSnapshot().error ?? "Workflow failed to start.");
     if (!started) setIsPickingUp(false);
