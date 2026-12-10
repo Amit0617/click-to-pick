@@ -111,7 +111,35 @@ export function App() {
   const [isPaused, setIsPaused] = useState(false);
   // Initialize sidebar based on screen width (hidden on mobile by default)
   const [showSidebar, setShowSidebar] = useState(false); 
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [themePreference, setThemePreference] = useState<"system" | "light" | "dark">(() => {
+    try {
+      const saved = window.localStorage.getItem("robotics-studio.theme");
+      return saved === "light" || saved === "dark" ? saved : "system";
+    } catch { return "system"; }
+  });
+  const [systemPrefersDark, setSystemPrefersDark] = useState(() =>
+    window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false
+  );
+  const isDarkMode = themePreference === "system" ? systemPrefersDark : themePreference === "dark";
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setSystemPrefersDark(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (themePreference === "system") window.localStorage.removeItem("robotics-studio.theme");
+      else window.localStorage.setItem("robotics-studio.theme", themePreference);
+    } catch { /* storage unavailable */ }
+  }, [themePreference]);
+
+  useEffect(() => {
+    simRef.current?.renderSys.setDarkMode(isDarkMode);
+  }, [isDarkMode]);
   
   const [erLoading, setErLoading] = useState(false);
   const [clickToPickData, setClickToPickData] = useState<ClickToPickData | null>(null);
@@ -281,10 +309,11 @@ export function App() {
       return () => cancelAnimationFrame(animId);
   }, [isLoading]);
 
-  const toggleDarkMode = () => {
-    const next = !isDarkMode;
-    setIsDarkMode(next);
-    simRef.current?.renderSys.setDarkMode(next);
+  const cycleTheme = () => {
+    setThemePreference(current =>
+      current === "system" ? (isDarkMode ? "light" : "dark") :
+      current === "light" ? "dark" : "system"
+    );
   };
 
   useEffect(() => {
