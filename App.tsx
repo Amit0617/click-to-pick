@@ -139,7 +139,7 @@ export function App() {
 
   useEffect(() => {
     simRef.current?.renderSys.setDarkMode(isDarkMode);
-  }, [isDarkMode]);
+  }, [isDarkMode, mujocoReady]);
   
   const [erLoading, setErLoading] = useState(false);
   const [clickToPickData, setClickToPickData] = useState<ClickToPickData | null>(null);
