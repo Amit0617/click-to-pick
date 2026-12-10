@@ -1,4 +1,4 @@
-import { Bot, Braces, CircleStop, FlaskConical, Layers3, Play, RotateCcw, Save, Settings2, Terminal, Workflow, Sun, Moon, Box, ChevronRight, FileCode2, Crosshair, Download, Upload, Activity } from "lucide-react";
+import { Bot, Braces, CircleStop, FlaskConical, Layers3, Play, RotateCcw, Save, Settings2, Terminal, Workflow, Sun, Moon, Monitor, Box, ChevronRight, FileCode2, Crosshair, Download, Upload, Activity } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ROBOT_ACTION_CATALOG, PRIMITIVE_ACTION_EXAMPLE_TREE } from "../behavior/defaultPickAndPlace";
 import type { ExecutionEvent } from "../MujocoSim";
@@ -9,7 +9,7 @@ export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
 interface SavedSkill { id: string; name: string; definition: string; updatedAt: string }
 interface RoboticsIDEProps {
-  isDarkMode: boolean; onToggleTheme: () => void;
+  isDarkMode: boolean; themePreference: "system" | "light" | "dark"; onToggleTheme: () => void;
   onWorkspaceOffsetChange: (offsetPx: number) => void;
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
@@ -132,7 +132,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         <select aria-label="Simulation speed" value={p.speedMultiplier} onChange={e => p.onSpeedChange(Number(e.target.value))} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={5}>5×</option><option value={10}>10×</option><option value={20}>20×</option></select>
         <button onClick={p.onTogglePause} className={"rounded-md border px-2.5 py-1.5 text-[10px] font-semibold " + input}>{p.isPaused ? <><Play size={11} className="inline mr-1"/>Resume</> : "Pause"}</button>
         <button onClick={p.onReset} title="Reset simulation" className={"rounded-md border p-1.5 " + input}><RotateCcw size={13}/></button>
-        <button onClick={p.onToggleTheme} title="Toggle theme" className={"rounded-md border p-1.5 " + input}>{dark ? <Sun size={13}/> : <Moon size={13}/>}</button>
+        <button onClick={p.onToggleTheme} title={"Theme: " + p.themePreference + ". Click to cycle System → Light → Dark."} aria-label={"Theme: " + p.themePreference + ". Change theme"} className={"rounded-md border p-1.5 " + input}>{p.themePreference === "system" ? <Monitor size={13}/> : dark ? <Moon size={13}/> : <Sun size={13}/>}</button>
       </div>
     </header>
     <nav className={"pointer-events-auto absolute top-12 bottom-0 left-0 w-12 border-r flex flex-col items-center py-2 gap-1 " + shell}>
