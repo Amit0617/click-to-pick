@@ -311,8 +311,7 @@ export function App() {
 
   const cycleTheme = () => {
     setThemePreference(current =>
-      current === "system" ? (isDarkMode ? "light" : "dark") :
-      current === "light" ? "dark" : "system"
+      current === "system" ? "light" : current === "light" ? "dark" : "system"
     );
   };
 
