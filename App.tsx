@@ -310,9 +310,10 @@ export function App() {
   }, [isLoading]);
 
   const cycleTheme = () => {
-    setThemePreference(current =>
-      current === "system" ? "light" : current === "light" ? "dark" : "system"
-    );
+    setThemePreference(current => {
+      if (current === "system") return systemPrefersDark ? "light" : "dark";
+      return current === "light" ? "dark" : "system";
+    });
   };
 
   useEffect(() => {
@@ -1030,6 +1031,7 @@ export function App() {
           <RoboticsIDE
             isDarkMode={isDarkMode}
             themePreference={themePreference}
+            onToggleTheme={cycleTheme}
             onWorkspaceOffsetChange={(offsetPx) => simRef.current?.renderSys.setWorkspaceHorizontalOffset(offsetPx)}
             isPaused={isPaused}
             speedMultiplier={playbackSpeed}
