@@ -1,13 +1,12 @@
-import { Bot, FlaskConical, Layers3, RotateCcw, Settings2, Terminal, Workflow, Sun, Moon, Monitor, Box, ChevronRight, FileCode2, Download } from "lucide-react";
+import { Bot, FlaskConical, Layers3, RotateCcw, Play, Settings2, Terminal, Workflow, Sun, Moon, Monitor, Box, ChevronRight, FileCode2, Download } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import type { DockviewApi, DockviewReadyEvent } from "dockview-react";
+import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 import { IDEWorkbench } from "./IDEWorkbench";
 
 export type WorkspaceTab = "scene" | "robot" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
-interface SavedSkill { id: string; name: string; definition: string; updatedAt: string }
 interface RoboticsIDEProps {
   isDarkMode: boolean; themePreference: "system" | "light" | "dark"; onToggleTheme: () => void;
   sceneContainerRef: (element: HTMLDivElement | null) => void;
@@ -34,7 +33,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [selectedBody, setSelectedBody] = useState<number | null>(null);
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
   const [consoleOpen, setConsoleOpen] = useState(true);
-  const dockApiRef = useRef<DockviewApi | null>(null);
+  const dockApiRef = useRef<DockviewReadyEvent["api"] | null>(null);
   const toggleConsole = () => {
     const next = !consoleOpen;
     setConsoleOpen(next);
@@ -75,11 +74,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       catch { /* storage unavailable */ }
     });
   };
-  const selectedObject = p.objects.find(o => o.bodyId === selectedBody) ?? null;
-  useEffect(() => {
-    if (selectedObject) setDraftPosition({ ...selectedObject.position });
-    else if (p.objects.length) setSelectedBody(p.objects[0].bodyId);
-  }, [selectedObject?.bodyId, selectedObject?.position.x, selectedObject?.position.y, selectedObject?.position.z, p.objects.length]);
   const selectedObject = p.objects.find(o => o.bodyId === selectedBody) ?? null;
   useEffect(() => {
     if (selectedObject) setDraftPosition({ ...selectedObject.position });
