@@ -200,9 +200,7 @@ export function ClickToPickModal({
         }
       : null;
 
-  const panelBase = isDarkMode
-    ? 'bg-slate-900/90 border-white/10 text-slate-100'
-    : 'bg-white/90 border-white/80 text-slate-800';
+  const panelBase = "robotics-modal";
 
   return (
     <div
@@ -216,7 +214,7 @@ export function ClickToPickModal({
         {/* Header */}
         <div
           className={`p-6 border-b flex justify-between items-center shrink-0 ${
-            isDarkMode ? 'border-white/5 bg-white/5' : 'border-slate-100 bg-white/40'
+            "robotics-toolbar"
           }`}
         >
           <div className="flex items-center gap-3">
@@ -227,7 +225,7 @@ export function ClickToPickModal({
               <h3 className="text-lg font-bold leading-tight">Click to Pick</h3>
               <p
                 className={`text-xs font-medium ${
-                  isDarkMode ? 'text-slate-400' : 'text-slate-500'
+                  "robotics-muted"
                 }`}
               >
                 {activeType === 'Points'
@@ -241,7 +239,7 @@ export function ClickToPickModal({
             {/* Mode Toggle inside Modal */}
             <div
               className={`p-1 rounded-xl flex border ${
-                isDarkMode ? 'bg-slate-800/80 border-white/10' : 'bg-slate-100 border-slate-200'
+                "robotics-surface"
               }`}
             >
               <button
@@ -318,7 +316,7 @@ export function ClickToPickModal({
         {/* Snapshot Interactive Display */}
         <div
           className={`relative p-6 flex flex-col items-center justify-center overflow-hidden select-none ${
-            isDarkMode ? 'bg-slate-950/60' : 'bg-slate-100/60'
+            "robotics-modal-stage"
           }`}
         >
           <div className="relative inline-block rounded-2xl overflow-hidden shadow-2xl border-2 border-indigo-500/30 group">
@@ -577,7 +575,7 @@ export function ClickToPickModal({
             ) : (
               <div
                 className={`text-xs italic ${
-                  isDarkMode ? 'text-slate-500' : 'text-slate-400'
+                  "robotics-muted"
                 }`}
               >
                 {activeType === 'Points'
@@ -591,9 +589,7 @@ export function ClickToPickModal({
             <button
               onClick={onCancel}
               className={`px-5 py-2.5 rounded-2xl font-bold text-xs transition-colors border ${
-                isDarkMode
-                  ? 'bg-slate-800 text-slate-300 border-white/10 hover:bg-slate-700'
-                  : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                "robotics-control"
               }`}
             >
               Cancel
