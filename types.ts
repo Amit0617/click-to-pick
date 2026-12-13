@@ -113,6 +113,7 @@ export interface MujocoModule {
       writeFile: (path: string, content: string | Uint8Array) => void;
       mkdir: (path: string) => void;
       unmount: (path: string) => void;
+      readFile: (path: string, options?: { encoding?: string }) => string | Uint8Array;
   };
   [key: string]: unknown;
 }
