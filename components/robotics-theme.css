@@ -108,3 +108,5 @@
   cursor: not-allowed;
   box-shadow: none;
 }
+
+.robotics-viewport-bg { background: var(--app-bg); }
