@@ -116,7 +116,7 @@
 .robotics-app-theme .text-indigo-500,
 .robotics-app-theme .text-indigo-600 { color: var(--app-accent) !important; }
 .robotics-app-theme .bg-indigo-600 { background-color: var(--app-accent) !important; }
-.robotics-app-theme .hover\\:bg-indigo-500:hover { background-color: color-mix(in srgb, var(--app-accent) 86%, black) !important; }
+.robotics-app-theme [class~="hover:bg-indigo-500"]:hover { background-color: color-mix(in srgb, var(--app-accent) 86%, black) !important; }
 .robotics-app-theme .border-indigo-500 { border-color: var(--app-accent) !important; }
-.robotics-app-theme .bg-indigo-500\\/10 { background-color: color-mix(in srgb, var(--app-accent) 10%, transparent) !important; }
-.robotics-app-theme .border-indigo-400\\/20 { border-color: color-mix(in srgb, var(--app-accent) 20%, transparent) !important; }
+.robotics-app-theme [class~="bg-indigo-500/10"] { background-color: color-mix(in srgb, var(--app-accent) 10%, transparent) !important; }
+.robotics-app-theme [class~="border-indigo-400/20"] { border-color: color-mix(in srgb, var(--app-accent) 20%, transparent) !important; }
