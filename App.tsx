@@ -141,7 +141,7 @@ export function App() {
     const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
     simRef.current.renderSys.setTheme(
       read("--dv-background-color", isDarkMode ? "#020617" : "#dbeafe"),
-      read("--dv-separator-border", isDarkMode ? "#1e293b" : "#bfdbfe"),
+      read("--dv-tab-divider-color", isDarkMode ? "#1e293b" : "#bfdbfe"),
       read("--dv-tabs-and-actions-container-background-color", isDarkMode ? "#0f172a" : "#eff6ff"),
     );
   }, [dockThemeName, isDarkMode]);
