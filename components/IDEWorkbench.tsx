@@ -63,7 +63,7 @@ function WorkflowDocumentPanel() {
         <button onClick={() => p.onWorkflowDraftChange(PRIMITIVE_ACTION_EXAMPLE_TREE)} className="px-2 py-1.5 text-[10px] text-indigo-500">Example</button>
       </div>
     </div>
-    {p.workflowNotice && <div className={"mx-4 mt-3 rounded border px-3 py-2 text-[10px] " + (p.dark ? "border-indigo-400/20 bg-indigo-400/10 text-indigo-200" : "border-indigo-200 bg-indigo-50 text-indigo-700")}>{p.workflowNotice}</div>}
+    {p.workflowNotice && <div className="robotics-notice mx-4 mt-3 rounded border px-3 py-2 text-[10px]">{p.workflowNotice}</div>}
     <div className="min-h-0 flex-1 p-3">
       <BehaviorTreeEditor value={p.workflowDraft} actions={ROBOT_ACTION_CATALOG} onChange={p.onWorkflowDraftChange} dark={p.dark} disabled={p.workflowRunning} showSource={sourceOpen} onToggleSource={() => setSourceOpen(v => !v)}/>
     </div>
