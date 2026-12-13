@@ -1,6 +1,36 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { Activity, Braces, FileCode2, Download } from "lucide-react";
-import { DockviewReact, themeAbyss, themeLight, type DockviewReadyEvent } from "dockview-react";
+import {
+  DockviewReact,
+  themeAbyss, themeAbyssSpaced, themeLight, themeLightSpaced, themeDark,
+  themeVisualStudio, themeDracula, themeNord, themeNordSpaced,
+  themeCatppuccinMocha, themeCatppuccinMochaSpaced, themeMonokai,
+  themeSolarizedLight, themeSolarizedLightSpaced, themeGithubDark,
+  themeGithubDarkSpaced, themeGithubLight, themeGithubLightSpaced,
+  type DockviewReadyEvent,
+} from "dockview-react";
+
+export const DOCK_THEMES = {
+  abyss: themeAbyss,
+  "abyss-spaced": themeAbyssSpaced,
+  dark: themeDark,
+  light: themeLight,
+  "light-spaced": themeLightSpaced,
+  "visual-studio": themeVisualStudio,
+  dracula: themeDracula,
+  nord: themeNord,
+  "nord-spaced": themeNordSpaced,
+  catppuccin: themeCatppuccinMocha,
+  "catppuccin-spaced": themeCatppuccinMochaSpaced,
+  monokai: themeMonokai,
+  "solarized-light": themeSolarizedLight,
+  "solarized-light-spaced": themeSolarizedLightSpaced,
+  "github-dark": themeGithubDark,
+  "github-dark-spaced": themeGithubDarkSpaced,
+  "github-light": themeGithubLight,
+  "github-light-spaced": themeGithubLightSpaced,
+} as const;
+export type DockThemeName = keyof typeof DOCK_THEMES;
 import "dockview-react/dist/styles/dockview.css";
 import { BehaviorTreeEditor } from "../packages/behavior-tree-editor/src";
 import { PRIMITIVE_ACTION_EXAMPLE_TREE, ROBOT_ACTION_CATALOG } from "../behavior/defaultPickAndPlace";
@@ -8,6 +38,7 @@ import type { ExecutionEvent } from "../MujocoSim";
 
 export interface IDEWorkbenchProps {
   dark: boolean;
+  theme: (typeof DOCK_THEMES)[DockThemeName];
   sceneContainerRef: (element: HTMLDivElement | null) => void;
   objectCount: number;
   sceneXml: string;
@@ -124,7 +155,7 @@ export function IDEWorkbench({ context, onReady }: { context: IDEWorkbenchProps;
   return <WorkbenchContext.Provider value={context}>
     <DockviewReact
       className="h-full w-full select-text robotics-dockview"
-      theme={context.dark ? themeAbyss : themeLight}
+      theme={context.theme}
       components={dockComponents}
       onReady={onReady}
     />
