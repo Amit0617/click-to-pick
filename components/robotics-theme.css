@@ -6,7 +6,7 @@
   --app-raised: var(--dv-tabs-and-actions-container-background-color, var(--app-panel));
   --app-text: var(--dv-activegroup-visiblepanel-tab-color, #e5e7eb);
   --app-muted: var(--dv-inactivegroup-visiblepanel-tab-color, #929bad);
-  --app-border: var(--dv-separator-border, rgba(128, 128, 128, .24));
+  --app-border: var(--dv-tab-divider-color, rgba(128, 128, 128, .24));
   --app-hover: var(--dv-icon-hover-background-color, rgba(128, 128, 128, .12));
   --app-selection: var(--dv-activegroup-visiblepanel-tab-background-color, rgba(99, 102, 241, .22));
   color: var(--app-text);
