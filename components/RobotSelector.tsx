@@ -14,9 +14,9 @@ interface RobotSelectorProps {
  * Overlay displaying current robot info.
  */
 export function RobotSelector({ gizmoStats, isDarkMode }: RobotSelectorProps) {
-  const panelStyle = isDarkMode ? "bg-slate-900/80 border-white/10 text-slate-100 shadow-slate-900/20" : "bg-white/70 border-white/80 text-slate-800 shadow-slate-100/10";
-  const labelStyle = isDarkMode ? "text-slate-400" : "text-slate-400";
-  const valueStyle = isDarkMode ? "text-slate-300" : "text-slate-600";
+  const panelStyle = "robotics-surface border";
+  const labelStyle = "robotics-muted";
+  const valueStyle = "robotics-app-text";
 
   return (
     // Changed: left-1/2 -translate-x-1/2 for mobile centering, min-[660px]:left-10 min-[660px]:translate-x-0 for desktop
@@ -26,7 +26,7 @@ export function RobotSelector({ gizmoStats, isDarkMode }: RobotSelectorProps) {
       </div>
       
       {gizmoStats && (
-        <div className={`glass-card px-5 py-3 rounded-2xl flex flex-col gap-2 shadow-sm ${isDarkMode ? 'bg-slate-800/60 border-white/5' : 'bg-white/40 border-white/50'}`}>
+        <div className="robotics-surface glass-card px-5 py-3 rounded-2xl flex flex-col gap-2 shadow-sm border">
           <div className="font-mono text-[9px] space-y-0.5">
             <p className="flex justify-between gap-4"><span className={labelStyle}>POSITION:</span> <span className={`${valueStyle} font-semibold`}>{gizmoStats.pos}</span></p>
             <p className="flex justify-between gap-4"><span className={labelStyle}>ROTATION:</span> <span className={`${valueStyle} font-semibold`}>{gizmoStats.rot}</span></p>
