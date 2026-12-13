@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Activity, Braces, CircleStop, Download, FileCode2, Play, Save, Upload } from "lucide-react";
-import { DockviewReact, type DockviewReadyEvent } from "dockview-react";
+import { DockviewReact, themeAbyss, themeLight, type DockviewReadyEvent } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import { BehaviorTreeEditor } from "../packages/behavior-tree-editor/src";
 import { PRIMITIVE_ACTION_EXAMPLE_TREE, ROBOT_ACTION_CATALOG } from "../behavior/defaultPickAndPlace";
@@ -167,7 +167,8 @@ const dockComponents = {
 export function IDEWorkbench({ context, onReady }: { context: IDEWorkbenchProps; onReady: (event: DockviewReadyEvent) => void }) {
   return <WorkbenchContext.Provider value={context}>
     <DockviewReact
-      className={"h-full w-full " + (context.dark ? "dockview-theme-abyss" : "dockview-theme-light") + " robotics-dockview"}
+      className="h-full w-full select-text robotics-dockview"
+      theme={context.dark ? themeAbyss : themeLight}
       components={dockComponents}
       onReady={onReady}
     />
