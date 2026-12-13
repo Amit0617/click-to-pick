@@ -290,9 +290,7 @@ export function ClickToPickModal({
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 ${
                 isMultiMode
                   ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                  : isDarkMode
-                  ? 'bg-slate-800 text-slate-400 border-white/10 hover:text-slate-200'
-                  : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                  : "robotics-control"
               }`}
               title="Toggle selecting multiple objects"
             >
@@ -302,9 +300,7 @@ export function ClickToPickModal({
             <button
               onClick={onCancel}
               className={`w-9 h-9 flex items-center justify-center rounded-full shadow-sm border transition-colors ${
-                isDarkMode
-                  ? 'bg-slate-800 border-white/10 text-slate-400 hover:text-slate-200'
-                  : 'bg-white border-slate-200 text-slate-400 hover:text-slate-600'
+                "robotics-control"
               }`}
               title="Close and cancel (Esc)"
             >
@@ -513,9 +509,7 @@ export function ClickToPickModal({
             {hoverCoords && (
               <div
                 className={`absolute bottom-3 left-3 px-2.5 py-1 rounded-lg font-mono text-[11px] font-bold pointer-events-none backdrop-blur-md shadow-md border ${
-                  isDarkMode
-                    ? 'bg-slate-900/80 text-indigo-300 border-white/10'
-                    : 'bg-white/90 text-indigo-700 border-slate-200'
+                  "robotics-coordinate-chip"
                 }`}
               >
                 X: {hoverCoords.x} &nbsp; Y: {hoverCoords.y}
@@ -527,7 +521,7 @@ export function ClickToPickModal({
           <div className="mt-3 flex items-center justify-between w-full max-w-md px-2 text-[11px]">
             <span
               className={`font-medium ${
-                isDarkMode ? 'text-slate-400' : 'text-slate-500'
+                "robotics-muted"
               }`}
             >
               {!hasSelection
@@ -554,16 +548,14 @@ export function ClickToPickModal({
         {/* Action Controls Footer */}
         <div
           className={`p-6 border-t flex flex-wrap gap-3 items-center justify-between shrink-0 ${
-            isDarkMode ? 'border-white/5 bg-white/5' : 'border-slate-100 bg-white/40'
+            "robotics-toolbar"
           }`}
         >
           <div className="flex items-center gap-2">
             {hasSelection ? (
               <div
                 className={`text-xs px-3 py-1.5 rounded-xl font-mono border ${
-                  isDarkMode
-                    ? 'bg-slate-800/80 border-white/10 text-slate-300'
-                    : 'bg-slate-100 border-slate-200 text-slate-700'
+                  "robotics-control"
                 }`}
               >
                 {activeType === 'Points'
@@ -600,8 +592,8 @@ export function ClickToPickModal({
               disabled={!hasSelection}
               className={`px-5 py-2.5 rounded-2xl font-bold text-xs flex items-center gap-2 transition-all shadow-lg active:scale-95 ${
                 !hasSelection
-                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed dark:bg-slate-800 dark:text-slate-600 shadow-none'
-                  : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/25'
+                  ? "robotics-disabled"
+                  : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/25"
               }`}
             >
               <Check className="w-4 h-4" />
@@ -613,8 +605,8 @@ export function ClickToPickModal({
               disabled={!hasSelection}
               className={`px-5 py-2.5 rounded-2xl font-bold text-xs flex items-center gap-2 transition-all shadow-lg active:scale-95 ${
                 !hasSelection
-                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed dark:bg-slate-800 dark:text-slate-600 shadow-none'
-                  : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/25'
+                  ? "robotics-disabled"
+                  : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/25"
               }`}
               title="Confirm targets and immediately initiate robot pickup sequence"
             >
