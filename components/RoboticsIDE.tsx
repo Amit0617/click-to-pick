@@ -202,7 +202,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <input ref={workflowFileRef} type="file" accept=".mdsl,.txt" className="hidden" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; p.onWorkflowDraftChange(await file.text()); e.target.value = ""; }} />
             </div>
           </div>
-          <div className={"rounded-md border p-3 space-y-2 " + (dark ? "border-white/10" : "border-slate-200")}>
+          <div className="robotics-surface rounded-md border p-3 space-y-2">
             <div className="font-semibold text-[10px]">Skill library</div>
             <div className="flex gap-1.5">
               <input value={skillName} onChange={e => setSkillName(e.target.value)} placeholder="Skill name" className={"min-w-0 flex-1 rounded border px-2 py-1.5 text-[10px] " + input}/>
@@ -214,7 +214,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <button onClick={() => setSavedSkills(items => items.filter(item => item.id !== skill.id))} title="Delete skill" className="text-[12px] text-rose-500">×</button>
             </div>) : <p className={"text-[9px] " + subtle}>No saved skills yet.</p>}
           </div>
-          {p.workflowNotice && <div className={"rounded-md border px-3 py-2 text-[10px] " + (dark ? "border-indigo-400/20 bg-indigo-400/10 text-indigo-200" : "border-indigo-200 bg-indigo-50 text-indigo-700")}>{p.workflowNotice}</div>}
+          {p.workflowNotice && <div className="robotics-notice rounded-md border px-3 py-2 text-[10px]">{p.workflowNotice}</div>}
           <div className="robotics-surface rounded-md border p-3">
             <div className="flex justify-between text-[10px]"><span className={subtle}>Runtime</span><b className={p.workflowRunning ? "text-amber-500" : "text-emerald-500"}>{p.workflowRunning ? "Running" : "Idle"}</b></div>
             <p className={"mt-1 text-[9px] " + subtle}>The workflow document is open in the central editor. These controls remain available while switching documents.</p>
@@ -224,7 +224,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           <div className="flex items-center gap-2"><Bot size={16} className="text-indigo-500"/><div><div className="font-semibold">Franka Panda</div><div className={"text-[9px] " + subtle}>Active simulation model</div></div></div>
           <div className={"rounded-lg border p-3 space-y-2 " + input}><div className="flex justify-between"><span className={subtle}>Model</span><b>Franka Emika Panda</b></div><div className="flex justify-between"><span className={subtle}>Degrees of freedom</span><b>7</b></div><div className="flex justify-between"><span className={subtle}>End effector</span><b>Parallel jaw</b></div><div className="flex justify-between"><span className={subtle}>TCP site</span><b>tcp</b></div><div className="flex justify-between"><span className={subtle}>IK backend</span><b>Analytical</b></div></div>
           <div className="robotics-warning rounded-lg border p-3"><b className="text-amber-600">Robot switching disabled</b><p className={"mt-1 text-[10px] leading-relaxed " + subtle}>Only the Panda model is loaded in this branch. UR5e selection will be enabled when its MJCF, actuator map, TCP and IK profile can be swapped as one validated configuration.</p></div>
-          <div className={"rounded-lg border p-3 " + (dark ? "border-white/10" : "border-slate-200")}><b>Simulation controls</b><div className="flex gap-2 mt-2"><button onClick={p.onTogglePause} className={"flex-1 rounded-md border py-2 text-[10px] " + input}>{p.isPaused ? "Resume" : "Pause"}</button><button onClick={p.onReset} className={"flex-1 rounded-md border py-2 text-[10px] " + input}>Reset pose</button></div></div>
+          <div className="robotics-surface rounded-lg border p-3"><b>Simulation controls</b><div className="flex gap-2 mt-2"><button onClick={p.onTogglePause} className={"flex-1 rounded-md border py-2 text-[10px] " + input}>{p.isPaused ? "Resume" : "Pause"}</button><button onClick={p.onReset} className={"flex-1 rounded-md border py-2 text-[10px] " + input}>Reset pose</button></div></div>
         </>}
         {tab === "experiments" && <>
           <div className="flex items-center gap-2"><FlaskConical size={16} className="text-indigo-500"/><div><b>Ground-truth benchmark</b><div className={"text-[9px] " + subtle}>Five sequential pick-and-place trials</div></div></div>
