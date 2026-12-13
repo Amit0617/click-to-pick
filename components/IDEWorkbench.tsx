@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Activity, Braces, CircleStop, Download, FileCode2, Play, Save, Upload } from "lucide-react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { Activity, Braces, FileCode2, Download } from "lucide-react";
 import { DockviewReact, themeAbyss, themeLight, type DockviewReadyEvent } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import { BehaviorTreeEditor } from "../packages/behavior-tree-editor/src";
@@ -45,34 +45,9 @@ function SceneViewportPanel() {
   </div>;
 }
 
-interface SavedSkill { id: string; name: string; definition: string; updatedAt: string }
 function WorkflowDocumentPanel() {
   const p = useWorkbench();
   const [sourceOpen, setSourceOpen] = useState(false);
-  const [skillName, setSkillName] = useState("Pick and place");
-  const [savedSkills, setSavedSkills] = useState<SavedSkill[]>(() => {
-    try { return JSON.parse(window.localStorage.getItem("robotics-studio.skills") ?? "[]") as SavedSkill[]; }
-    catch { return []; }
-  });
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  useEffect(() => {
-    try { window.localStorage.setItem("robotics-studio.skills", JSON.stringify(savedSkills)); }
-    catch { /* storage unavailable */ }
-  }, [savedSkills]);
-  const download = (definition: string, name: string) => {
-    const url = URL.createObjectURL(new Blob([definition], { type: "text/plain" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".mdsl";
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-  const save = () => {
-    const name = skillName.trim();
-    if (!name || !p.workflowDraft.trim()) return;
-    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    setSavedSkills(current => [{ id, name, definition: p.workflowDraft, updatedAt: new Date().toISOString() }, ...current.filter(item => item.id !== id)]);
-  };
   const subtle = p.dark ? "text-slate-400" : "text-slate-500";
   const input = p.dark ? "bg-[#0d1016] border-white/10 text-slate-100" : "bg-white border-slate-200 text-slate-800";
   const line = p.dark ? "border-white/10" : "border-slate-200";
