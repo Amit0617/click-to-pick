@@ -39,7 +39,7 @@ function SceneViewportPanel() {
   return <div className="relative h-full w-full overflow-hidden">
     <div ref={p.sceneContainerRef} className="absolute inset-0 bg-slate-200"/>
     <div className="pointer-events-none absolute top-3 right-4 flex gap-2">
-      <span className="rounded border border-white/10 bg-slate-950/55 px-2 py-1 text-[9px] text-white backdrop-blur">3D VIEWPORT</span>
+      <span className="robotics-viewport-chip rounded border px-2 py-1 text-[9px] backdrop-blur">3D VIEWPORT</span>
       <span className="rounded border border-white/10 bg-slate-950/55 px-2 py-1 text-[9px] text-white backdrop-blur">Orbit · Pan · Zoom</span>
     </div>
     <div className="pointer-events-none absolute bottom-3 left-4 flex gap-2">
@@ -78,7 +78,7 @@ function MjcfDocumentPanel() {
   const dark = p.dark;
   const input = "robotics-control";
   const line = "robotics-border";
-  const subtle = dark ? "text-slate-400" : "text-slate-500";
+  const subtle = "robotics-muted";
   const exportFile = () => {
     const url = URL.createObjectURL(new Blob([draft], { type: "application/xml" }));
     const a = document.createElement("a"); a.href = url; a.download = "scene.xml"; a.click(); URL.revokeObjectURL(url);
