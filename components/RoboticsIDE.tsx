@@ -140,7 +140,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         <button onClick={() => openDocument("mjcf")} title="Open scene.xml" className={"flex items-center gap-1 rounded border px-2 py-1.5 text-[9px] " + input}><Code2 size={11}/> scene.xml</button>
         <button onClick={() => openDocument("console")} title="Restore console" className={"flex items-center gap-1 rounded border px-2 py-1.5 text-[9px] " + input}><Terminal size={11}/> Console</button>
       </div>
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs>
+      <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs">
         {tab === "scene" && <>
           <div className="flex items-center justify-between"><div><div className="font-semibold flex items-center gap-1.5"><FileCode2 size={13} className="text-indigo-500"/> scene.xml <span className={"font-normal " + subtle}>· loaded</span></div><div className={"text-[9px] mt-1 " + subtle}>MJCF · {p.sceneXml.length.toLocaleString()} chars</div></div><div className="flex gap-1"><button onClick={() => openDocument("mjcf")} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold">Edit MJCF</button><button onClick={downloadJson} title="Export scene layout" className={"p-1.5 rounded border " + input}><Download size={13}/></button></div></div>
           <div className={"rounded-lg border overflow-hidden " + (dark ? "border-white/10" : "border-slate-200")}>
