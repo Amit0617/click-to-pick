@@ -14,7 +14,7 @@ interface RoboticsIDEProps {
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; objects: WorkspaceObject[];
-  sceneXml: string; onReloadScene: (xml: string) => void;
+  sceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
   targetCount: number;
   workflowRunning: boolean; workflowDraft: string; workflowNotice: string | null; onWorkflowDraftChange: (value: string) => void;
   onLoadWorkflow: (definition: string) => void; onRunWorkflow: (definition: string) => void; onStopWorkflow: () => void;
@@ -246,7 +246,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       <IDEWorkbench
         context={{
           dark, theme: dockTheme, sceneContainerRef: p.sceneContainerRef, objectCount: p.objects.length,
-          sceneXml: p.sceneXml, onReloadScene: p.onReloadScene,
+          sceneXml: p.sceneXml, onReloadScene: p.onReloadScene, sceneNotice: p.sceneNotice,
           workflowRunning: p.workflowRunning, workflowDraft: p.workflowDraft,
           workflowNotice: p.workflowNotice, onWorkflowDraftChange: p.onWorkflowDraftChange,
           onLoadWorkflow: p.onLoadWorkflow, onRunWorkflow: p.onRunWorkflow, onStopWorkflow: p.onStopWorkflow,
