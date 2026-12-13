@@ -100,6 +100,22 @@ export class RenderSystem {
         this.scene.add(this.grid);
     }
 
+    /**
+     * Reattach the existing renderer when its Dockview panel is closed and
+     * later restored. The WebGL context and scene stay alive; only the host
+     * element and resize observation move.
+     */
+    setContainer(container: HTMLElement) {
+        if (this.container === container) return;
+        this.resizeObserver.disconnect();
+        this.container = container;
+        if (this.renderer.domElement.parentElement !== container) {
+            container.appendChild(this.renderer.domElement);
+        }
+        this.resizeObserver.observe(container);
+        this.onResize();
+    }
+
     setDarkMode(enabled: boolean) {
         if (enabled) {
             this.scene.background = new THREE.Color(0x020617);
