@@ -7,7 +7,7 @@ import { GoogleGenAI } from "@google/genai";
 import { AlertCircle, Loader2, X } from "lucide-react";
 import loadMujoco from "@mujoco/mujoco";
 import mujocoWasmUrl from "@mujoco/mujoco/mujoco.wasm?url";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { v4 as uuidv4 } from "uuid";
 import { MujocoSim } from "./MujocoSim";
@@ -106,7 +106,12 @@ export function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadingStatus, setLoadingStatus] = useState("Initializing Spatial Engine...");
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [mujocoReady, setMujocoReady] = useState(false); 
+  const [mujocoReady, setMujocoReady] = useState(false);
+  const [sceneContainerReady, setSceneContainerReady] = useState(false);
+  const attachSceneContainer = useCallback((element: HTMLDivElement | null) => {
+    containerRef.current = element;
+    setSceneContainerReady(Boolean(element));
+  }, []); 
   
   const [isPaused, setIsPaused] = useState(false);
   // Initialize sidebar based on screen width (hidden on mobile by default)
@@ -205,7 +210,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-      if (!mujocoReady || !containerRef.current || !mujocoModuleRef.current) return;
+      if (!mujocoReady || !sceneContainerReady || !containerRef.current || !mujocoModuleRef.current) return;
       setIsLoading(true); 
       setLoadError(null); 
       setIsPaused(false);
@@ -256,7 +261,7 @@ export function App() {
       } catch (err: unknown) { 
           if (isMounted.current) { setLoadError((err as Error).message); setIsLoading(false); } 
       }
-  }, [mujocoReady]);
+  }, [mujocoReady, sceneContainerReady]);
 
   // Effect to move camera when sidebar toggles
   useEffect(() => {
@@ -983,9 +988,6 @@ export function App() {
 
   return (
     <div className={`w-full h-full relative overflow-hidden font-sans transition-colors duration-500 ${isDarkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-800'}`}>
-      {/* 3D Container */}
-      <div ref={containerRef} className="w-full h-full absolute inset-0 bg-slate-200" />
-      
       {/* Robot Info Overlay */}
       {!loadError && <RobotSelector gizmoStats={gizmoStats} isDarkMode={isDarkMode} />}
       
@@ -1026,13 +1028,13 @@ export function App() {
       )}
       
       {/* Main UI Controls */}
-      {!isLoading && !loadError && (
+      {!loadError && (
         <>
           <RoboticsIDE
             isDarkMode={isDarkMode}
             themePreference={themePreference}
             onToggleTheme={cycleTheme}
-            onWorkspaceOffsetChange={(offsetPx) => simRef.current?.renderSys.setWorkspaceHorizontalOffset(offsetPx)}
+            sceneContainerRef={attachSceneContainer}
             isPaused={isPaused}
             speedMultiplier={playbackSpeed}
             onSpeedChange={handleSpeedChange}
@@ -1065,6 +1067,7 @@ export function App() {
             isRunningTrials={trialRunnerRef.current.isRunning}
           />
           
+          {!isLoading && <>
           <UnifiedSidebar 
             isOpen={showSidebar}
             onClose={() => setShowSidebar(false)}
@@ -1204,6 +1207,7 @@ export function App() {
               </div>
             </div>
           )}
+          </>}
         </>
       )}
     </div>
