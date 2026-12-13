@@ -107,11 +107,11 @@ export function BehaviorTreeEditor({ value, actions, onChange, disabled = false,
   const sourceTextareaRef = useRef<HTMLTextAreaElement>(null);
   const sourceGutterRef = useRef<HTMLDivElement>(null);
   const [sourcePosition, setSourcePosition] = useState({ line: 1, column: 1 });
-  const sourceLineCount = value.split("\\n").length;
+  const sourceLineCount = value.split("\n").length;
   const updateSourcePosition = (element = sourceTextareaRef.current) => {
     if (!element) return;
     const before = element.value.slice(0, element.selectionStart);
-    const lines = before.split("\\n");
+    const lines = before.split("\n");
     setSourcePosition({ line: lines.length, column: lines[lines.length - 1].length + 1 });
   };
 
