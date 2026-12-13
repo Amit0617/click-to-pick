@@ -1,0 +1,77 @@
+/* One palette flows from Dockview into the complete robotics workspace. */
+.robotics-app-theme {
+  --app-bg: var(--dv-background-color, #111318);
+  --app-panel: var(--dv-group-view-background-color, #171a21);
+  --app-surface: var(--dv-activegroup-hiddenpanel-tab-background-color, var(--app-panel));
+  --app-raised: var(--dv-tabs-and-actions-container-background-color, var(--app-panel));
+  --app-text: var(--dv-activegroup-visiblepanel-tab-color, #e5e7eb);
+  --app-muted: var(--dv-inactivegroup-visiblepanel-tab-color, #929bad);
+  --app-border: var(--dv-separator-border, rgba(128, 128, 128, .24));
+  --app-hover: var(--dv-icon-hover-background-color, rgba(128, 128, 128, .12));
+  --app-selection: var(--dv-activegroup-visiblepanel-tab-background-color, rgba(99, 102, 241, .22));
+  color: var(--app-text);
+  background: var(--app-bg);
+  color-scheme: var(--dv-color-scheme, dark);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.robotics-shell,
+.robotics-panel,
+.robotics-document,
+.robotics-surface,
+.robotics-toolbar,
+.robotics-control,
+.robotics-code-editor {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.robotics-shell {
+  color: var(--app-text);
+  background: var(--app-raised);
+  border-color: var(--app-border);
+}
+.robotics-panel,
+.robotics-document {
+  color: var(--app-text);
+  background: var(--app-panel);
+  border-color: var(--app-border);
+}
+.robotics-surface {
+  color: var(--app-text);
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+.robotics-toolbar {
+  color: var(--app-muted);
+  background: var(--app-raised);
+  border-color: var(--app-border);
+}
+.robotics-muted { color: var(--app-muted) !important; }
+.robotics-border { border-color: var(--app-border) !important; }
+.robotics-control {
+  color: var(--app-text);
+  background: var(--app-bg);
+  border-color: var(--app-border);
+}
+.robotics-control:focus-visible {
+  outline: 1px solid var(--app-text);
+  outline-offset: 1px;
+}
+.robotics-code-editor {
+  color: var(--app-text);
+  background: var(--app-bg);
+  caret-color: var(--app-text);
+}
+.robotics-warning {
+  color: var(--app-text);
+  background: color-mix(in srgb, #d97706 10%, var(--app-panel));
+  border-color: color-mix(in srgb, #d97706 30%, var(--app-border));
+}
+.robotics-app-theme .robotics-dockview {
+  color-scheme: var(--dv-color-scheme, dark);
+}
+.robotics-app-theme button:focus-visible,
+.robotics-app-theme select:focus-visible,
+.robotics-app-theme input:focus-visible {
+  outline-color: var(--app-text);
+}
