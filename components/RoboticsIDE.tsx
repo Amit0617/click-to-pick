@@ -142,12 +142,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             p.onThemeChange(next);
           }} className="max-w-36 bg-transparent text-[10px] outline-none">
             <optgroup label="Dark">
-              <option value="abyss">Abyss</option><option value="dark">Dark</option><option value="visual-studio">Visual Studio</option><option value="dracula">Dracula</option><option value="nord">Nord</option><option value="nord-spaced">Nord · Spaced</option><option value="catppuccin">Catppuccin Mocha</option><option value="catppuccin-spaced">Catppuccin · Spaced</option><option value="monokai">Monokai</option><option value="github-dark">GitHub Dark</option><option value="github-dark-spaced">GitHub Dark · Spaced</option>
+              <option value="abyss">Abyss</option><option value="abyss-spaced">Abyss · Spaced</option><option value="dark">Dark</option><option value="visual-studio">Visual Studio</option><option value="dracula">Dracula</option><option value="nord">Nord</option><option value="nord-spaced">Nord · Spaced</option><option value="catppuccin">Catppuccin Mocha</option><option value="catppuccin-spaced">Catppuccin · Spaced</option><option value="monokai">Monokai</option><option value="github-dark">GitHub Dark</option><option value="github-dark-spaced">GitHub Dark · Spaced</option>
             </optgroup>
             <optgroup label="Light">
               <option value="light">Light</option><option value="light-spaced">Light · Spaced</option><option value="solarized-light">Solarized Light</option><option value="solarized-light-spaced">Solarized · Spaced</option><option value="github-light">GitHub Light</option><option value="github-light-spaced">GitHub Light · Spaced</option>
             </optgroup>
-            <optgroup label="Compact variants"><option value="abyss-spaced">Abyss · Spaced</option></optgroup>
           </select>
         </label>
       </div>
