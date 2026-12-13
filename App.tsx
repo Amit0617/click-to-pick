@@ -110,6 +110,7 @@ export function App() {
   const [sceneContainerReady, setSceneContainerReady] = useState(false);
   const attachSceneContainer = useCallback((element: HTMLDivElement | null) => {
     containerRef.current = element;
+    if (element) simRef.current?.renderSys.setContainer(element);
     setSceneContainerReady(Boolean(element));
   }, []); 
   
