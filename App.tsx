@@ -183,6 +183,7 @@ export function App() {
   const [workflowNotice, setWorkflowNotice] = useState<string | null>(null);
   const [workcellObjects, setWorkcellObjects] = useState<Array<{ bodyId: number; name: string; position: { x: number; y: number; z: number } }>>([]);
   const [sceneXml, setSceneXml] = useState("");
+  const [sceneNotice, setSceneNotice] = useState<string | null>(null);
 
   const [gizmoStats, setGizmoStats] = useState<{pos: string, rot: string} | null>(null);
 
@@ -908,8 +909,8 @@ export function App() {
     const sim = simRef.current;
     if (!sim) return;
     try {
-      setWorkflowNotice("Validating and compiling edited MJCF…");
-      await sim.applySceneXml(editedXml, setWorkflowNotice);
+      setSceneNotice("Validating and compiling edited MJCF…");
+      await sim.applySceneXml(editedXml, setSceneNotice);
       if (!isMounted.current) return;
       setSceneXml(sim.getSceneXml() ?? editedXml);
       const cubes = sim.getGroundTruthCubePositions();
@@ -917,10 +918,10 @@ export function App() {
         bodyId: cube.bodyId, name: cube.name,
         position: { x: cube.position.x, y: cube.position.y, z: cube.position.z },
       })));
-      setWorkflowNotice("Scene applied successfully.");
+      setSceneNotice("Scene applied successfully.");
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      setWorkflowNotice(`Apply failed — active simulation retained. ${message}`);
+      setSceneNotice(`Apply failed — active simulation retained. ${message}`);
     }
   };
 
@@ -1031,6 +1032,7 @@ export function App() {
             onExportWorkcell={handleExportWorkcell}
             sceneXml={sceneXml}
             onReloadScene={handleReloadScene}
+            sceneNotice={sceneNotice}
             objects={workcellObjects}
             workflowRunning={executionSnapshot?.isRunning ?? false}
             targetCount={detectedCount}
