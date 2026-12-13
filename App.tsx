@@ -994,10 +994,10 @@ export function App() {
       {isLoading && (
         <div className="absolute inset-0 z-50 pointer-events-none">
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-3">
-            <div className={`w-11 h-11 rounded-full flex items-center justify-center border shadow-lg backdrop-blur ${isDarkMode ? "bg-slate-900/80 border-white/10" : "bg-white/85 border-slate-200"}`}>
+            <div className="robotics-surface w-11 h-11 rounded-full flex items-center justify-center border shadow-lg backdrop-blur">
               <Loader2 className="w-5 h-5 text-indigo-500 animate-spin" />
             </div>
-            <div className={`rounded-md px-3 py-1.5 text-[11px] font-medium shadow backdrop-blur ${isDarkMode ? "bg-slate-900/80 text-slate-200 border border-white/10" : "bg-white/85 text-slate-700 border border-slate-200"}`}>
+            <div className="robotics-surface rounded-md px-3 py-1.5 text-[11px] font-medium shadow backdrop-blur border">
               {loadingStatus}
             </div>
           </div>
@@ -1102,11 +1102,11 @@ export function App() {
               onClick={() => setExpandedLogId(null)}
             >
               <div
-                className={`glass-panel overflow-hidden flex flex-col shadow-2xl transition-colors fixed top-4 bottom-4 left-4 right-4 rounded-[2.5rem] min-[660px]:relative min-[660px]:inset-auto min-[660px]:w-full min-[660px]:max-w-4xl min-[660px]:max-h-[85vh] ${isDarkMode ? "bg-slate-900 border-white/10 text-slate-100" : "bg-white border-white/80 text-slate-800"}`}
+                className="robotics-modal glass-panel overflow-hidden flex flex-col shadow-2xl transition-colors fixed top-4 bottom-4 left-4 right-4 rounded-[2.5rem] min-[660px]:relative min-[660px]:inset-auto min-[660px]:w-full min-[660px]:max-w-4xl min-[660px]:max-h-[85vh] border"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div
-                  className={`p-6 border-b flex justify-between items-center shrink-0 ${isDarkMode ? "border-white/5 bg-white/5" : "border-slate-100 bg-white/40"}`}
+                  className="robotics-toolbar p-6 border-b flex justify-between items-center shrink-0"
                 >
                   <div>
                     <div className="flex items-center gap-2">
@@ -1128,7 +1128,7 @@ export function App() {
                       )}
                     </div>
                     <p
-                      className={`text-xs font-medium ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}
+                      className="robotics-muted text-xs font-medium"
                     >
                       {activeLog.timestamp.toLocaleString()}{" "}
                       {activeLog.pickedAt
@@ -1138,17 +1138,17 @@ export function App() {
                   </div>
                   <button
                     onClick={() => setExpandedLogId(null)}
-                    className={`w-10 h-10 flex items-center justify-center rounded-full shadow-sm border transition-colors ${isDarkMode ? "bg-slate-800 border-white/10 text-slate-400 hover:text-slate-200" : "bg-white border-slate-100 text-slate-400 hover:text-slate-600"}`}
+                    className="robotics-control w-10 h-10 flex items-center justify-center rounded-full shadow-sm border transition-colors"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
                 <div className="flex-1 flex max-[659px]:flex-col max-[659px]:overflow-y-auto custom-scrollbar min-[660px]:flex-row min-[660px]:overflow-hidden">
                   <div
-                    className={`flex items-center justify-center border-b min-[660px]:border-b-0 min-[660px]:border-r min-[660px]:flex-1 min-[660px]:p-6 min-[660px]:overflow-hidden max-[659px]:shrink-0 max-[659px]:p-6 ${isDarkMode ? "bg-slate-950/50 border-white/5" : "bg-slate-50/30 border-slate-100"}`}
+                    className="robotics-modal-stage flex items-center justify-center border-b min-[660px]:border-b-0 min-[660px]:border-r min-[660px]:flex-1 min-[660px]:p-6 min-[660px]:overflow-hidden max-[659px]:shrink-0 max-[659px]:p-6"
                   >
                     <div
-                      className={`relative rounded-2xl overflow-hidden shadow-lg border-2 flex items-center justify-center min-[660px]:w-auto min-[660px]:h-auto min-[660px]:max-w-full min-[660px]:max-h-full max-[659px]:w-full max-[659px]:h-auto ${isDarkMode ? "border-white/10 bg-black/20" : "border-white bg-black/5"}`}
+                      className="robotics-surface relative rounded-2xl overflow-hidden shadow-lg border-2 flex items-center justify-center min-[660px]:w-auto min-[660px]:h-auto min-[660px]:max-w-full min-[660px]:max-h-full max-[659px]:w-full max-[659px]:h-auto"
                     >
                       <img
                         src={activeLog.imageSrc}
@@ -1159,7 +1159,7 @@ export function App() {
                     </div>
                   </div>
                   <div
-                    className={`min-[660px]:w-[320px] p-6 flex flex-col gap-5 min-[660px]:overflow-y-auto min-[660px]:custom-scrollbar ${isDarkMode ? "bg-white/5" : "bg-white/20"}`}
+                    className="robotics-modal-side min-[660px]:w-[320px] p-6 flex flex-col gap-5 min-[660px]:overflow-y-auto min-[660px]:custom-scrollbar"
                   >
                     <div className="space-y-1">
                       <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
@@ -1174,7 +1174,7 @@ export function App() {
                         Metadata / Instructions
                       </h4>
                       <p
-                        className={`text-[10px] font-mono p-3 rounded-xl leading-relaxed border whitespace-pre-wrap ${isDarkMode ? "bg-slate-950 border-white/5 text-slate-400" : "bg-slate-50 border-slate-200/50 text-slate-500"}`}
+                        className="robotics-code-block text-[10px] font-mono p-3 rounded-xl leading-relaxed border whitespace-pre-wrap"
                       >
                         {activeLog.fullPrompt}
                       </p>
@@ -1184,7 +1184,7 @@ export function App() {
                         Spatial Target Coordinates
                       </h4>
                       <div
-                        className={`p-3 rounded-xl font-mono text-[10px] border overflow-y-auto shadow-inner min-[660px]:flex-1 max-[659px]:h-96 ${isDarkMode ? "bg-slate-950 border-white/5 text-indigo-400" : "bg-slate-50/50 border-slate-100 text-indigo-600"}`}
+                        className="robotics-coordinate-block p-3 rounded-xl font-mono text-[10px] border overflow-y-auto shadow-inner min-[660px]:flex-1 max-[659px]:h-96"
                       >
                         {activeLog.result === null ? (
                           <div className="h-full flex flex-col items-center justify-center gap-3 text-indigo-400 animate-pulse">
