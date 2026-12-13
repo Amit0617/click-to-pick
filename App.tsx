@@ -116,31 +116,15 @@ export function App() {
   const [isPaused, setIsPaused] = useState(false);
   // Initialize sidebar based on screen width (hidden on mobile by default)
   const [showSidebar, setShowSidebar] = useState(false); 
-  const [themePreference, setThemePreference] = useState<"system" | "light" | "dark">(() => {
-    try {
-      const saved = window.localStorage.getItem("robotics-studio.theme");
-      return saved === "light" || saved === "dark" ? saved : "system";
-    } catch { return "system"; }
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    try { return window.localStorage.getItem("robotics-studio.dock-theme") !== "light"; }
+    catch { return true; }
   });
-  const [systemPrefersDark, setSystemPrefersDark] = useState(() =>
-    window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false
-  );
-  const isDarkMode = themePreference === "system" ? systemPrefersDark : themePreference === "dark";
 
   useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const update = () => setSystemPrefersDark(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-
-  useEffect(() => {
-    try {
-      if (themePreference === "system") window.localStorage.removeItem("robotics-studio.theme");
-      else window.localStorage.setItem("robotics-studio.theme", themePreference);
-    } catch { /* storage unavailable */ }
-  }, [themePreference]);
+    try { window.localStorage.setItem("robotics-studio.dock-theme", isDarkMode ? "abyss" : "light"); }
+    catch { /* storage unavailable */ }
+  }, [isDarkMode]);
 
   useEffect(() => {
     simRef.current?.renderSys.setDarkMode(isDarkMode);
@@ -314,12 +298,7 @@ export function App() {
       return () => cancelAnimationFrame(animId);
   }, [isLoading]);
 
-  const cycleTheme = () => {
-    setThemePreference(current => {
-      if (current === "system") return systemPrefersDark ? "light" : "dark";
-      return current === "light" ? "dark" : "system";
-    });
-  };
+  const handleDockviewThemeChange = (dark: boolean) => setIsDarkMode(dark);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -1032,8 +1011,7 @@ export function App() {
         <>
           <RoboticsIDE
             isDarkMode={isDarkMode}
-            themePreference={themePreference}
-            onToggleTheme={cycleTheme}
+            onThemeChange={handleDockviewThemeChange}
             sceneContainerRef={attachSceneContainer}
             isPaused={isPaused}
             speedMultiplier={playbackSpeed}
