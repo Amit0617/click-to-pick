@@ -34,10 +34,10 @@ export function UnifiedSidebar({ isOpen, onClose, onSend, onClickToPick, onGroun
   const isClick = targetMode === "click-to-pick";
   const isGroundTruth = targetMode === "ground-truth";
   const isAi = !isClick && !isGroundTruth;
-  const panel = isDarkMode ? "bg-[#171a21] border-white/10 text-slate-100" : "bg-white border-slate-200 text-slate-800";
-  const input = isDarkMode ? "bg-[#0d1016] border-white/10 text-slate-100" : "bg-white border-slate-200 text-slate-800";
+  const panel = "robotics-panel";
+  const input = "robotics-control";
   return <section className={"absolute z-40 top-16 right-4 w-[320px] max-w-[calc(100%-2rem)] rounded-xl border shadow-2xl overflow-hidden " + panel}>
-    <header className={"h-11 px-3 flex items-center justify-between border-b " + (isDarkMode ? "border-white/10 bg-white/[0.03]" : "border-slate-200 bg-slate-50")}>
+    <header className={"h-11 px-3 flex items-center justify-between border-b " + "robotics-toolbar"}>
       <div className="flex items-center gap-2 text-[11px] font-semibold"><Crosshair size={14} className="text-indigo-500"/> Target source</div>
       <button onClick={onClose} title="Close" className="p-1 rounded hover:bg-slate-500/10"><X size={14}/></button>
     </header>
