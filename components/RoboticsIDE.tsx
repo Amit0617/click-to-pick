@@ -7,6 +7,7 @@ import { IDEWorkbench } from "./IDEWorkbench";
 
 export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
+interface SavedWorkflowSkill { id: string; name: string; definition: string; updatedAt: string }
 interface RoboticsIDEProps {
   isDarkMode: boolean; onThemeChange: (dark: boolean) => void;
   sceneContainerRef: (element: HTMLDivElement | null) => void;
@@ -33,6 +34,21 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [selectedBody, setSelectedBody] = useState<number | null>(null);
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
+  const [skillName, setSkillName] = useState("Pick and place");
+  const [savedSkills, setSavedSkills] = useState<SavedWorkflowSkill[]>(() => {
+    try { return JSON.parse(window.localStorage.getItem("robotics-studio.skills") ?? "[]") as SavedWorkflowSkill[]; }
+    catch { return []; }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("robotics-studio.skills", JSON.stringify(savedSkills)); }
+    catch { /* storage unavailable */ }
+  }, [savedSkills]);
+  const saveWorkflow = () => {
+    const name = skillName.trim();
+    if (!name || !p.workflowDraft.trim()) return;
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    setSavedSkills(items => [{ id, name, definition: p.workflowDraft, updatedAt: new Date().toISOString() }, ...items.filter(item => item.id !== id)]);
+  };
   const downloadWorkflow = (definition: string) => {
     const url = URL.createObjectURL(new Blob([definition], { type: "text/plain" }));
     const a = document.createElement("a"); a.href = url; a.download = "workflow.mdsl"; a.click(); URL.revokeObjectURL(url);
@@ -180,6 +196,18 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <button onClick={() => workflowFileRef.current?.click()} className={"flex-1 rounded border py-2 text-[10px] " + input}><Upload size={11} className="inline mr-1"/>Import</button>
               <input ref={workflowFileRef} type="file" accept=".mdsl,.txt" className="hidden" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; p.onWorkflowDraftChange(await file.text()); e.target.value = ""; }} />
             </div>
+          </div>
+          <div className={"rounded-md border p-3 space-y-2 " + (dark ? "border-white/10" : "border-slate-200")}>
+            <div className="font-semibold text-[10px]">Skill library</div>
+            <div className="flex gap-1.5">
+              <input value={skillName} onChange={e => setSkillName(e.target.value)} placeholder="Skill name" className={"min-w-0 flex-1 rounded border px-2 py-1.5 text-[10px] " + input}/>
+              <button onClick={saveWorkflow} disabled={!skillName.trim() || !p.workflowDraft.trim()} className="rounded bg-indigo-600 px-2.5 py-1.5 text-[10px] text-white disabled:opacity-40">Save</button>
+            </div>
+            {savedSkills.length ? savedSkills.map(skill => <div key={skill.id} className={"flex items-center gap-2 border-t pt-2 " + line}>
+              <button onClick={() => { setSkillName(skill.name); p.onWorkflowDraftChange(skill.definition); }} className="min-w-0 flex-1 truncate text-left text-[10px] hover:text-indigo-500">{skill.name}</button>
+              <button onClick={() => downloadWorkflow(skill.definition)} title="Export skill" className={"text-[9px] " + subtle}><Download size={12}/></button>
+              <button onClick={() => setSavedSkills(items => items.filter(item => item.id !== skill.id))} title="Delete skill" className="text-[12px] text-rose-500">×</button>
+            </div>) : <p className={"text-[9px] " + subtle}>No saved skills yet.</p>}
           </div>
           {p.workflowNotice && <div className={"rounded-md border px-3 py-2 text-[10px] " + (dark ? "border-indigo-400/20 bg-indigo-400/10 text-indigo-200" : "border-indigo-200 bg-indigo-50 text-indigo-700")}>{p.workflowNotice}</div>}
           <div className={"rounded-md border p-3 " + (dark ? "border-white/10" : "border-slate-200")}>
