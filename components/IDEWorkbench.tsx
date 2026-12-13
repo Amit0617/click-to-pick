@@ -88,26 +88,7 @@ function WorkflowDocumentPanel() {
     <div className="min-h-0 flex-1 p-3">
       <BehaviorTreeEditor value={p.workflowDraft} actions={ROBOT_ACTION_CATALOG} onChange={p.onWorkflowDraftChange} dark={p.dark} disabled={p.workflowRunning} showSource={sourceOpen} onToggleSource={() => setSourceOpen(v => !v)}/>
     </div>
-    <div className={"shrink-0 border-t px-3 py-2.5 " + line}>
-      <div className="flex flex-wrap items-center gap-2">
-        <button onClick={() => p.onLoadWorkflow(p.workflowDraft)} disabled={p.workflowRunning} className={"rounded border px-3 py-2 text-[10px] font-semibold disabled:opacity-40 " + input}><Save size={12} className="mr-1 inline"/>Validate & load</button>
-        {p.workflowRunning ? <button onClick={p.onStopWorkflow} className="rounded bg-rose-600 px-3 py-2 text-[10px] text-white"><CircleStop size={12} className="mr-1 inline"/>Stop</button> : <button onClick={() => p.onRunWorkflow(p.workflowDraft)} className="rounded bg-indigo-600 px-3 py-2 text-[10px] text-white"><Play size={12} className="mr-1 inline"/>Run workflow</button>}
-        <div className="flex-1"/>
-        <input value={skillName} onChange={e => setSkillName(e.target.value)} placeholder="Skill name" className={"min-w-28 rounded border px-2 py-2 text-[10px] " + input}/>
-        <button onClick={save} className={"rounded border px-2.5 py-2 text-[10px] " + input}>Save skill</button>
-        <button onClick={() => download(p.workflowDraft, skillName || "workflow")} className={"rounded border px-2.5 py-2 text-[10px] " + input}><Download size={12} className="mr-1 inline"/>Export</button>
-        <button onClick={() => fileRef.current?.click()} className={"rounded border px-2.5 py-2 text-[10px] " + input}><Upload size={12} className="mr-1 inline"/>Import</button>
-        <input ref={fileRef} type="file" accept=".mdsl,.txt" className="hidden" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; p.onWorkflowDraftChange(await file.text()); setSkillName(file.name.replace(/\.(mdsl|txt)$/i, "")); e.target.value = ""; }}/>
-      </div>
-      <div className="mt-2 flex min-w-0 items-center gap-2 overflow-x-auto">
-        <span className={"shrink-0 text-[9px] uppercase tracking-wider " + subtle}>Library</span>
-        {savedSkills.length ? savedSkills.map(skill => <div key={skill.id} className={"flex shrink-0 items-center gap-1 border-l pl-2 " + line}>
-          <button title="Open saved skill" onClick={() => { setSkillName(skill.name); p.onWorkflowDraftChange(skill.definition); setSourceOpen(false); }} className="max-w-36 truncate text-[10px] hover:text-indigo-500">{skill.name}</button>
-          <button title="Export skill" onClick={() => download(skill.definition, skill.name)} className={"px-1 text-[9px] " + subtle}><Download size={11}/></button>
-          <button title="Delete skill" onClick={() => setSavedSkills(current => current.filter(item => item.id !== skill.id))} className="px-1 text-[9px] text-rose-500">×</button>
-        </div>) : <span className={"text-[9px] " + subtle}>No saved skills yet.</span>}
-      </div>
-    </div>
+
   </div>;
 }
 
