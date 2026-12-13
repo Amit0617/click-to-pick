@@ -12,6 +12,8 @@ import * as THREE from "three";
 import { v4 as uuidv4 } from "uuid";
 import { MujocoSim } from "./MujocoSim";
 import { RoboticsIDE } from "./components/RoboticsIDE";
+import { DOCK_THEMES, type DockThemeName } from "./components/dockThemes";
+import "./components/robotics-theme.css";
 import { PRIMITIVE_ACTION_EXAMPLE_TREE } from "./behavior/defaultPickAndPlace";
 import { TARGET_LOOP_TEMPLATE } from "./behavior/pickAndPlaceScenario";
 import { TrialRunner, TrialResult } from "./testing/TrialRunner";
@@ -117,15 +119,20 @@ export function App() {
   const [isPaused, setIsPaused] = useState(false);
   // Initialize sidebar based on screen width (hidden on mobile by default)
   const [showSidebar, setShowSidebar] = useState(false); 
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    try { return window.localStorage.getItem("robotics-studio.dock-theme") !== "light"; }
-    catch { return true; }
+  const [dockThemeName, setDockThemeName] = useState<DockThemeName>(() => {
+    try {
+      const saved = window.localStorage.getItem("robotics-studio.dock-theme");
+      if (saved && saved in DOCK_THEMES) return saved as DockThemeName;
+    } catch { /* storage unavailable */ }
+    return "abyss";
   });
+  const dockTheme = DOCK_THEMES[dockThemeName];
+  const isDarkMode = dockTheme.colorScheme !== "light";
 
   useEffect(() => {
-    try { window.localStorage.setItem("robotics-studio.dock-theme", isDarkMode ? "abyss" : "light"); }
+    try { window.localStorage.setItem("robotics-studio.dock-theme", dockThemeName); }
     catch { /* storage unavailable */ }
-  }, [isDarkMode]);
+  }, [dockThemeName]);
 
   useEffect(() => {
     simRef.current?.renderSys.setDarkMode(isDarkMode);
@@ -299,7 +306,7 @@ export function App() {
       return () => cancelAnimationFrame(animId);
   }, [isLoading]);
 
-  const handleDockviewThemeChange = (dark: boolean) => setIsDarkMode(dark);
+  const handleDockviewThemeChange = (theme: DockThemeName) => setDockThemeName(theme);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -967,7 +974,7 @@ export function App() {
   };
 
   return (
-    <div className={`w-full h-full relative overflow-hidden font-sans transition-colors duration-500 ${isDarkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-800'}`}>
+    <div className={`robotics-app-theme ${dockTheme.className} w-full h-full relative overflow-hidden font-sans transition-colors duration-300`}>
       {/* Robot Info Overlay */}
       {!loadError && <RobotSelector gizmoStats={gizmoStats} isDarkMode={isDarkMode} />}
       
@@ -1012,6 +1019,7 @@ export function App() {
         <>
           <RoboticsIDE
             isDarkMode={isDarkMode}
+            themeName={dockThemeName}
             onThemeChange={handleDockviewThemeChange}
             sceneContainerRef={attachSceneContainer}
             isPaused={isPaused}
