@@ -195,7 +195,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-      if (!mujocoReady || !sceneContainerReady || !containerRef.current || !mujocoModuleRef.current) return;
+      if (!mujocoReady || !sceneContainerReady || !containerRef.current || !mujocoModuleRef.current || simRef.current) return;
       setIsLoading(true); 
       setLoadError(null); 
       setIsPaused(false);
