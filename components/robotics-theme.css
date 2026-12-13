@@ -75,3 +75,36 @@
 .robotics-app-theme input:focus-visible {
   outline-color: var(--app-text);
 }
+
+.robotics-notice {
+  color: var(--app-text);
+  background: color-mix(in srgb, #6366f1 10%, var(--app-panel));
+  border-color: color-mix(in srgb, #6366f1 32%, var(--app-border));
+}
+.robotics-app-text { color: var(--app-text); }
+.robotics-viewport-chip,
+.robotics-coordinate-chip {
+  color: var(--app-text);
+  background: color-mix(in srgb, var(--app-raised) 88%, transparent);
+  border-color: var(--app-border);
+}
+.robotics-modal {
+  color: var(--app-text);
+  background: var(--app-panel);
+  border-color: var(--app-border);
+}
+.robotics-modal-side { background: var(--app-panel); }
+.robotics-modal-stage { background: color-mix(in srgb, var(--app-bg) 82%, transparent); }
+.robotics-code-block,
+.robotics-coordinate-block {
+  color: var(--app-muted);
+  background: var(--app-bg);
+  border-color: var(--app-border);
+}
+.robotics-disabled {
+  color: var(--app-muted);
+  background: var(--app-raised);
+  border: 1px solid var(--app-border);
+  cursor: not-allowed;
+  box-shadow: none;
+}
