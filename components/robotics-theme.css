@@ -2,13 +2,14 @@
 .robotics-app-theme {
   --app-bg: var(--dv-background-color, #111318);
   --app-panel: var(--dv-group-view-background-color, #171a21);
-  --app-surface: var(--dv-activegroup-hiddenpanel-tab-background-color, var(--app-panel));
+  --app-surface: color-mix(in srgb, var(--app-panel) 94%, var(--app-text) 6%);
   --app-raised: var(--dv-tabs-and-actions-container-background-color, var(--app-panel));
   --app-text: var(--dv-activegroup-visiblepanel-tab-color, #e5e7eb);
   --app-muted: var(--dv-inactivegroup-visiblepanel-tab-color, #929bad);
   --app-border: var(--dv-tab-divider-color, rgba(128, 128, 128, .24));
   --app-hover: var(--dv-icon-hover-background-color, rgba(128, 128, 128, .12));
   --app-selection: var(--dv-activegroup-visiblepanel-tab-background-color, rgba(99, 102, 241, .22));
+  --app-accent: var(--dv-active-sash-color, #6366f1);
   color: var(--app-text);
   background: var(--app-bg);
   color-scheme: var(--dv-color-scheme, dark);
@@ -110,3 +111,12 @@
 }
 
 .robotics-viewport-bg { background: var(--app-bg); }
+
+/* Keep the action color coherent with the selected editor theme. */
+.robotics-app-theme .text-indigo-500,
+.robotics-app-theme .text-indigo-600 { color: var(--app-accent) !important; }
+.robotics-app-theme .bg-indigo-600 { background-color: var(--app-accent) !important; }
+.robotics-app-theme .hover\\:bg-indigo-500:hover { background-color: color-mix(in srgb, var(--app-accent) 86%, black) !important; }
+.robotics-app-theme .border-indigo-500 { border-color: var(--app-accent) !important; }
+.robotics-app-theme .bg-indigo-500\\/10 { background-color: color-mix(in srgb, var(--app-accent) 10%, transparent) !important; }
+.robotics-app-theme .border-indigo-400\\/20 { border-color: color-mix(in srgb, var(--app-accent) 20%, transparent) !important; }
