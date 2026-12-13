@@ -16,6 +16,7 @@ export interface IDEWorkbenchProps {
   objectCount: number;
   sceneXml: string;
   onReloadScene: (xml: string) => Promise<void>;
+  sceneNotice: string | null;
   workflowRunning: boolean;
   workflowDraft: string;
   workflowNotice: string | null;
@@ -93,7 +94,7 @@ function MjcfDocumentPanel() {
         <button onClick={apply} disabled={!dirty || !draft.trim() || applying || p.workflowRunning} className="rounded bg-indigo-600 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">{applying ? "Compiling…" : "Apply"}</button>
       </div>
     </div>
-    {p.workflowNotice && <div className={"shrink-0 border-b px-4 py-2 text-[10px] " + (p.workflowNotice.startsWith("Apply failed") ? "text-rose-500" : subtle)}>{p.workflowNotice}</div>}
+    {p.sceneNotice && <div className={"shrink-0 border-b px-4 py-2 text-[10px] " + (p.sceneNotice.startsWith("Apply failed") ? "text-rose-500" : subtle)}>{p.sceneNotice}</div>}
     <div className="relative flex min-h-0 flex-1 overflow-hidden">
       <div aria-hidden="true" className={"w-12 shrink-0 overflow-hidden border-r py-4 text-right font-mono text-[11px] leading-[1.65] " + line + " " + subtle} style={{ transform: `translateY(-${scrollTop}px)` }}>
         {Array.from({ length: lineCount }, (_, index) => <div key={index} className="px-2">{index + 1}</div>)}
