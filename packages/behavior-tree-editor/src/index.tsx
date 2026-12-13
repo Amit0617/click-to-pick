@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Activity, ArrowDown, ArrowUp, Braces, CircleDot, GitBranch, Layers, Plus, Trash2, X } from "lucide-react";
 import type { ActionDefinition, BehaviorTreeNode, TreeArgument, TreeNodeKind } from "./model";
 import { addChild, createNode, moveChild, parseMDSL, removeNode, serializeMDSL, updateNode } from "./model";
@@ -104,6 +104,16 @@ export function BehaviorTreeEditor({ value, actions, onChange, disabled = false,
     setSelectedId(parent.id);
   };
   const actionArgs = selectedAction?.arguments ?? [];
+  const sourceTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const sourceGutterRef = useRef<HTMLDivElement>(null);
+  const [sourcePosition, setSourcePosition] = useState({ line: 1, column: 1 });
+  const sourceLineCount = value.split("\\n").length;
+  const updateSourcePosition = (element = sourceTextareaRef.current) => {
+    if (!element) return;
+    const before = element.value.slice(0, element.selectionStart);
+    const lines = before.split("\\n");
+    setSourcePosition({ line: lines.length, column: lines[lines.length - 1].length + 1 });
+  };
 
   return <div className={`bt-editor ${dark ? "bt-dark" : "bt-light"}`}>
     {controlledShowSource === undefined && <div className="bt-editor-toolbar">
@@ -111,7 +121,37 @@ export function BehaviorTreeEditor({ value, actions, onChange, disabled = false,
       <button onClick={toggleSource}><Braces size={13}/>{showSource ? "Hide MDSL" : "MDSL source"}</button>
     </div>}
     {parsed.error && <div className="bt-parse-error">Cannot render tree: {parsed.error}. Switch to MDSL source to repair it.</div>}
-    {showSource ? <textarea className="bt-source" spellCheck={false} value={value} onChange={e => onChange(e.target.value)} disabled={disabled}/> :
+    {showSource ? <div className="bt-source-editor">
+      <div className="bt-source-gutter" ref={sourceGutterRef} aria-hidden="true">{Array.from({ length: sourceLineCount }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
+      <textarea
+        ref={sourceTextareaRef}
+        className="bt-source"
+        spellCheck={false}
+        wrap="off"
+        value={value}
+        disabled={disabled}
+        onChange={event => { onChange(event.target.value); updateSourcePosition(event.currentTarget); }}
+        onClick={event => updateSourcePosition(event.currentTarget)}
+        onKeyUp={event => updateSourcePosition(event.currentTarget)}
+        onSelect={event => updateSourcePosition(event.currentTarget)}
+        onScroll={event => { if (sourceGutterRef.current) sourceGutterRef.current.scrollTop = event.currentTarget.scrollTop; }}
+        onKeyDown={event => {
+          if (event.key !== "Tab") return;
+          event.preventDefault();
+          const element = event.currentTarget;
+          const start = element.selectionStart;
+          const end = element.selectionEnd;
+          const next = value.slice(0, start) + "  " + value.slice(end);
+          onChange(next);
+          requestAnimationFrame(() => {
+            element.focus();
+            element.setSelectionRange(start + 2, start + 2);
+            updateSourcePosition(element);
+          });
+        }}
+      />
+      <div className="bt-source-status"><span>MDSL · UTF-8</span><span>Ln {sourcePosition.line}, Col {sourcePosition.column}</span><span>{sourceLineCount} lines</span></div>
+    </div> :
       <div className="bt-editor-body">
         <div className="bt-tree-canvas">
           {tree ? <TreeNodeView node={tree} depth={0} selectedId={selectedId} onSelect={setSelectedId} onAdd={add} onRemove={id => { const n = removeNode(tree, id); commit(n); }} onMove={(parentId, from, to) => commit(moveChild(tree, parentId, from, to))} disabled={disabled}/> : <div className="bt-empty">The current definition cannot be represented in the visual editor.</div>}
