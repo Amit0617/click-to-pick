@@ -1,4 +1,4 @@
-import { Bot, FlaskConical, Layers3, RotateCcw, Play, Settings2, Terminal, Workflow, Box, ChevronRight, FileCode2, Download, Upload, PanelTop, Code2 } from "lucide-react";
+import { Bot, FlaskConical, Layers3, RotateCcw, Play, Settings2, Terminal, Workflow, Box, ChevronRight, FileCode2, Download, Upload } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
@@ -72,11 +72,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const api = event.api;
     dockApiRef.current = api;
     try {
-      const saved = window.localStorage.getItem("robotics-studio.dock-layout.v2");
+      const saved = window.localStorage.getItem("robotics-studio.dock-layout.v3");
       if (saved) api.fromJSON(JSON.parse(saved));
     } catch { /* invalid or outdated layout; rebuild the default workspace */ }
     if (!api.getPanel("scene")) {
-      api.addPanel({ id: "scene", component: "scene", title: "3D Scene", closeable: true });
+      api.addPanel({ id: "scene", component: "scene", title: "3D Scene", closeable: false });
     }
     if (!api.getPanel("console")) {
       api.addPanel({
@@ -142,19 +142,13 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
     </header>
     <nav className={"pointer-events-auto absolute top-12 bottom-0 left-0 w-12 border-r flex flex-col items-center py-2 gap-1 " + shell}>
-      {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => { setTab(n.id); if (n.id === "workflow") openDocument("workflow"); }} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
+      {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => { setTab(n.id); if (n.id === "workflow") openDocument("workflow"); else if (n.id === "scene") openDocument("scene"); }} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
       <div className="flex-1"/><button onClick={() => openDocument("console")} title="Open console" className={"w-9 h-9 rounded-md flex items-center justify-center " + subtle + " hover:bg-indigo-500/10"}><Terminal size={17}/></button>
     </nav>
     <aside style={{ width: panelWidth, maxWidth: "calc(100vw - 3rem)" }} className={"pointer-events-auto absolute top-12 bottom-0 left-12 border-r flex flex-col shadow-xl " + panel}>
       <div className={"h-11 shrink-0 px-3 border-b flex items-center justify-between " + line}>
         <div className="flex items-center gap-2"><span className="text-[10px] font-bold tracking-widest uppercase">{tab === "scene" ? "Scene explorer" : NAV.find(n => n.id === tab)?.label}</span><span className={"text-[9px] " + subtle}>/{tab}</span></div>
-        <button onClick={() => openDocument("console")} title="Restore console" className={"p-1 rounded " + subtle}><Terminal size={13}/></button>
-      </div>
-      <div className={"shrink-0 border-b px-2 py-2 flex flex-wrap gap-1 " + line}>
-        <button onClick={() => openDocument("scene")} title="Restore 3D viewport" className={"flex items-center gap-1 rounded border px-2 py-1.5 text-[9px] " + input}><PanelTop size={11}/> 3D view</button>
-        <button onClick={() => { setTab("workflow"); openDocument("workflow"); }} title="Open workflow editor" className={"flex items-center gap-1 rounded border px-2 py-1.5 text-[9px] " + input}><Workflow size={11}/> Workflow</button>
-        <button onClick={() => openDocument("mjcf")} title="Open scene.xml" className={"flex items-center gap-1 rounded border px-2 py-1.5 text-[9px] " + input}><Code2 size={11}/> scene.xml</button>
-        <button onClick={() => openDocument("console")} title="Restore console" className={"flex items-center gap-1 rounded border px-2 py-1.5 text-[9px] " + input}><Terminal size={11}/> Console</button>
+        
       </div>
       <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs">
         {tab === "scene" && <>
