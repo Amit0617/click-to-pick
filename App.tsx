@@ -905,37 +905,22 @@ export function App() {
   };
 
   const handleReloadScene = async (editedXml: string) => {
-    if (!containerRef.current || !mujocoModuleRef.current || !simRef.current) return;
-    if (trialRunnerRef.current.isRunning) trialRunnerRef.current.cancel();
-    setIsLoading(true);
-    setLoadError(null);
-    setLoadingStatus("Compiling edited MJCF...");
-    setIsPaused(false);
-
-    simRef.current.dispose();
+    const sim = simRef.current;
+    if (!sim) return;
     try {
-      const nextSim = new MujocoSim(containerRef.current, mujocoModuleRef.current);
-      simRef.current = nextSim;
-      applyRendererTheme();
-      await nextSim.init("franka_panda_stack", "scene.xml", msg => {
-        if (isMounted.current) setLoadingStatus(msg);
-      }, editedXml);
+      setWorkflowNotice("Validating and compiling edited MJCF…");
+      await sim.applySceneXml(editedXml, setWorkflowNotice);
       if (!isMounted.current) return;
-      nextSim.setIkEnabled(false);
-      setSceneXml(nextSim.getSceneXml() ?? editedXml);
-      const cubes = nextSim.getGroundTruthCubePositions();
+      setSceneXml(sim.getSceneXml() ?? editedXml);
+      const cubes = sim.getGroundTruthCubePositions();
       setWorkcellObjects(cubes.map(cube => ({
-        bodyId: cube.bodyId,
-        name: cube.name,
+        bodyId: cube.bodyId, name: cube.name,
         position: { x: cube.position.x, y: cube.position.y, z: cube.position.z },
       })));
-      setWorkflowNotice("Scene compiled and reloaded.");
-      setIsLoading(false);
+      setWorkflowNotice("Scene applied successfully.");
     } catch (error) {
-      if (isMounted.current) {
-        setLoadError(error instanceof Error ? error.message : String(error));
-        setIsLoading(false);
-      }
+      const message = error instanceof Error ? error.message : String(error);
+      setWorkflowNotice(`Apply failed — active simulation retained. ${message}`);
     }
   };
 
