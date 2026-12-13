@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      dockview-react:
+        specifier: ^8.11.1
+        version: 8.11.1(react@19.2.5)(react-dom@19.2.5(react@19.2.5))
       '@google/genai':
         specifier: ^1.28.0
         version: 1.50.1
@@ -50,6 +53,20 @@ importers:
         version: 6.4.2(@types/node@22.19.17)
 
 packages:
+
+  dockview-core@8.11.1:
+    resolution: {tarball: https://registry.npmjs.org/dockview-core/-/dockview-core-8.11.1.tgz}
+
+  dockview-react@8.11.1:
+    resolution: {tarball: https://registry.npmjs.org/dockview-react/-/dockview-react-8.11.1.tgz}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
+  dockview@8.11.1:
+    resolution: {tarball: https://registry.npmjs.org/dockview/-/dockview-8.11.1.tgz}
+    dependencies:
+      dockview-core: 8.11.1
 
   '@babel/code-frame@7.29.0':
     resolution: {integrity: sha512-9NhCeYjq9+3uxgdtp20LSiJXJvN0FeCtNGpJxuMFZ1Kv3cWUNb6DOhJwUvcVCzKGR66cw4njwM6hrJLqgOwbcw==}
@@ -1067,6 +1084,19 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
+
+  dockview-core@8.11.1: {}
+
+  dockview-react@8.11.1(react@19.2.5)(react-dom@19.2.5(react@19.2.5)):
+    dependencies:
+      dockview: 8.11.1
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
+  dockview@8.11.1:
+    dependencies:
+      dockview-core: 8.11.1
 
   '@babel/code-frame@7.29.0':
     dependencies:
