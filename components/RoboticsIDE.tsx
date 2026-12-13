@@ -86,7 +86,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       });
     }
     api.onDidLayoutChange(() => {
-      try { window.localStorage.setItem("robotics-studio.dock-layout.v1", JSON.stringify(api.toJSON())); }
+      try { window.localStorage.setItem("robotics-studio.dock-layout.v2", JSON.stringify(api.toJSON())); }
       catch { /* storage unavailable */ }
     });
   };
