@@ -5,7 +5,7 @@ import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 import { IDEWorkbench } from "./IDEWorkbench";
 
-export type WorkspaceTab = "scene" | "robot" | "experiments";
+export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
 interface RoboticsIDEProps {
   isDarkMode: boolean; onThemeChange: (dark: boolean) => void;
