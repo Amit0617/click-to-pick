@@ -134,9 +134,21 @@ export function App() {
     catch { /* storage unavailable */ }
   }, [dockThemeName]);
 
+  const applyRendererTheme = useCallback(() => {
+    const root = document.querySelector<HTMLElement>(".robotics-app-theme");
+    if (!root || !simRef.current) return;
+    const styles = window.getComputedStyle(root);
+    const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
+    simRef.current.renderSys.setTheme(
+      read("--dv-background-color", isDarkMode ? "#020617" : "#dbeafe"),
+      read("--dv-separator-border", isDarkMode ? "#1e293b" : "#bfdbfe"),
+      read("--dv-tabs-and-actions-container-background-color", isDarkMode ? "#0f172a" : "#eff6ff"),
+    );
+  }, [dockThemeName, isDarkMode]);
+
   useEffect(() => {
-    simRef.current?.renderSys.setDarkMode(isDarkMode);
-  }, [isDarkMode, mujocoReady]);
+    applyRendererTheme();
+  }, [applyRendererTheme, mujocoReady]);
   
   const [erLoading, setErLoading] = useState(false);
   const [clickToPickData, setClickToPickData] = useState<ClickToPickData | null>(null);
@@ -226,7 +238,7 @@ export function App() {
             if (!targets.length) throw new Error("No targets were acquired");
             return { targets, markerIds };
           });
-          simRef.current.renderSys.setDarkMode(isDarkMode);
+          applyRendererTheme();
           
           simRef.current.init("franka_panda_stack", "scene.xml", (msg) => {
              if (isMounted.current) setLoadingStatus(msg);
@@ -905,7 +917,7 @@ export function App() {
     try {
       const nextSim = new MujocoSim(containerRef.current, mujocoModuleRef.current);
       simRef.current = nextSim;
-      nextSim.renderSys.setDarkMode(isDarkMode);
+      applyRendererTheme();
       await nextSim.init("franka_panda_stack", "scene.xml", msg => {
         if (isMounted.current) setLoadingStatus(msg);
       }, editedXml);
@@ -974,7 +986,7 @@ export function App() {
   };
 
   return (
-    <div className={`robotics-app-theme ${dockTheme.className} w-full h-full relative overflow-hidden font-sans transition-colors duration-300`}>
+    <div className={`robotics-app-theme ${dockTheme.className} w-full h-full relative overflow-hidden font-sans transition-colors duration-300`} style={{ colorScheme: dockTheme.colorScheme ?? "dark" }}>
       {/* Robot Info Overlay */}
       {!loadError && <RobotSelector gizmoStats={gizmoStats} isDarkMode={isDarkMode} />}
       
