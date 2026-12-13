@@ -116,22 +116,21 @@ export class RenderSystem {
         this.onResize();
     }
 
+    setTheme(backgroundColor: string, majorGridColor: string, minorGridColor: string) {
+        this.scene.background = new THREE.Color(backgroundColor);
+        this.scene.remove(this.grid);
+        this.grid = new THREE.GridHelper(5, 50, new THREE.Color(majorGridColor), new THREE.Color(minorGridColor));
+        this.grid.rotation.x = Math.PI / 2;
+        this.grid.position.z = -0.001;
+        this.scene.add(this.grid);
+    }
+
     setDarkMode(enabled: boolean) {
-        if (enabled) {
-            this.scene.background = new THREE.Color(0x020617);
-            this.scene.remove(this.grid);
-            this.grid = new THREE.GridHelper(5, 50, 0x1e293b, 0x0f172a);
-            this.grid.rotation.x = Math.PI / 2;
-            this.grid.position.z = -0.001;
-            this.scene.add(this.grid);
-        } else {
-            this.scene.background = new THREE.Color(0xdbeafe);
-            this.scene.remove(this.grid);
-            this.grid = new THREE.GridHelper(5, 50, 0xbfdbfe, 0xeff6ff);
-            this.grid.rotation.x = Math.PI / 2;
-            this.grid.position.z = -0.001;
-            this.scene.add(this.grid);
-        }
+        this.setTheme(
+            enabled ? "#020617" : "#dbeafe",
+            enabled ? "#1e293b" : "#bfdbfe",
+            enabled ? "#0f172a" : "#eff6ff",
+        );
     }
 
     initScene(mjModel: MujocoModel) {
