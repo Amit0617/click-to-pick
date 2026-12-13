@@ -1009,7 +1009,7 @@ export function App() {
       
       {/* Error State */}
       {loadError && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/40 backdrop-blur-xl z-50">
+          <div className="robotics-modal-stage absolute inset-0 flex flex-col items-center justify-center backdrop-blur-xl z-50">
               <div className="glass-panel p-10 rounded-[2.5rem] border-red-100 max-w-md text-center">
                   <div className="w-16 h-16 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6">
                     <AlertCircle className="w-8 h-8" />
@@ -1018,7 +1018,7 @@ export function App() {
                   <p className="text-slate-500 mb-8 leading-relaxed">{loadError}</p>
                   <button 
                     onClick={() => window.location.reload()} 
-                    className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-black transition-all shadow-xl active:scale-95"
+                    className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-500 transition-all shadow-xl active:scale-95"
                   >
                     Restart System
                   </button>
@@ -1098,7 +1098,7 @@ export function App() {
           {/* Expanded View Modal - Overlay everything */}
           {activeLog && (
             <div
-              className="fixed inset-0 z-[100] flex items-center justify-center min-[660px]:p-10 bg-slate-950/20 backdrop-blur-xl animate-in fade-in"
+              className="robotics-modal-stage fixed inset-0 z-[100] flex items-center justify-center min-[660px]:p-10 backdrop-blur-xl animate-in fade-in"
               onClick={() => setExpandedLogId(null)}
             >
               <div
