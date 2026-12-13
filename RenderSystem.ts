@@ -45,6 +45,7 @@ export class RenderSystem {
     private camAnimStartTime = 0;
     private camAnimDuration = 0;
     private workspaceOffsetPx = 0;
+    private resizeObserver: ResizeObserver;
 
     constructor(container: HTMLElement, mujoco: MujocoModule) {
         this.container = container;
@@ -86,6 +87,8 @@ export class RenderSystem {
         this.renderer.render(this.scene, this.camera);
 
         window.addEventListener('resize', this.onResize);
+        this.resizeObserver = new ResizeObserver(this.onResize);
+        this.resizeObserver.observe(container);
     }
 
     private initGrid() {
@@ -338,7 +341,7 @@ export class RenderSystem {
     }
 
     onResize = () => {
-        if (!this.container) return;
+        if (!this.container || this.container.clientWidth <= 0 || this.container.clientHeight <= 0) return;
         this.camera.aspect = this.container.clientWidth / this.container.clientHeight;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
@@ -347,6 +350,7 @@ export class RenderSystem {
 
     dispose() {
         window.removeEventListener('resize', this.onResize);
+        this.resizeObserver.disconnect();
         this.renderer.dispose();
         this.controls.dispose();
         if (this.renderer.domElement.parentElement === this.container) {
