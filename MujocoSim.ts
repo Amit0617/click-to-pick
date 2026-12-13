@@ -62,6 +62,7 @@ export class MujocoSim {
   private lastExecutionError: string | null = null;
   private firstIkEnable = true; // Track first enable to enforce default rotation
   private isStacking = false;
+  private activeRobotId = "franka_panda_stack";
   private trayBodyId = -1;
   private droppedCount = 0;
   private workflowTargets: PickTargetSelection[] = [];
@@ -267,6 +268,7 @@ export class MujocoSim {
     onProgress?: (msg: string) => void,
     sceneOverride?: string,
   ) {
+    this.activeRobotId = robotId;
     const loader = new RobotLoader(this.mujoco);
     const { isDouble, isStacking } = await loader.load(
       robotId,
@@ -335,20 +337,18 @@ export class MujocoSim {
     }
   }
 
-  private setInitialPose() {
-    if (!this.mjModel || !this.mjData) return;
+  private setInitialPoseFor(model: MujocoModel, data: MujocoData) {
     const initVals = [1.707, -1.754, 0.003, -2.702, 0.003, 0.951, 2.49, 0.0];
-
-    for (let i = 0; i < Math.min(initVals.length, this.mjModel.nu); i++) {
-      this.mjData.ctrl[i] = initVals[i];
-      if (this.mjModel.actuator_trnid[2 * i + 1] === 1) {
-        const jointId = this.mjModel.actuator_trnid[2 * i];
-        if (jointId >= 0 && jointId < this.mjModel.njnt) {
-          const qposAdr = this.mjModel.jnt_qposadr[jointId];
-          this.mjData.qpos[qposAdr] = initVals[i];
-        }
+    for (let i = 0; i < Math.min(initVals.length, model.nu); i++) {
+      data.ctrl[i] = initVals[i];
+      if (model.actuator_trnid[2 * i + 1] === 1) {
+        const jointId = model.actuator_trnid[2 * i];
+        if (jointId >= 0 && jointId < model.njnt) data.qpos[model.jnt_qposadr[jointId]] = initVals[i];
       }
     }
+  }
+  private setInitialPose() {
+    if (this.mjModel && this.mjData) this.setInitialPoseFor(this.mjModel, this.mjData);
   }
 
   private randomizeCubes() {
@@ -651,6 +651,57 @@ export class MujocoSim {
     } catch (error) {
       console.error("[Scene] Unable to read active MJCF", error);
       return null;
+    }
+  }
+
+  /** Compile and install edited MJCF without destroying the active model on failure. */
+  async applySceneXml(xml: string, onProgress?: (message: string) => void): Promise<void> {
+    if (!this.mjModel || !this.mjData) throw new Error("No active simulation to replace");
+    if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running || this.motionController.isMoving || this.gripperController.isActive || this.waitController.isWaiting) throw new Error("Stop the active workflow before applying a scene");
+    const loader = new RobotLoader(this.mujoco);
+    let nextModel: MujocoModel | null = null, nextData: MujocoData | null = null;
+    await loader.load(this.activeRobotId, "scene.xml", onProgress, xml);
+    try {
+      onProgress?.("Compiling edited MJCF...");
+      nextModel = this.mujoco.MjModel.from_xml_path("/working/scene.xml");
+      nextData = new this.mujoco.MjData(nextModel);
+      this.setInitialPoseFor(nextModel, nextData);
+      this.mujoco.mj_forward(nextModel, nextData);
+    } catch (error) {
+      nextData?.delete(); nextModel?.delete();
+      throw new Error(`MJCF compile failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const previousModel = this.mjModel, previousData = this.mjData;
+    try {
+      this.mjModel = nextModel; this.mjData = nextData;
+      this.isStacking = this.activeRobotId === "franka_panda_stack";
+      this.trayBodyId = -1; this.droppedCount = 0; this.graspCandidate = null;
+      this.lastExecutionError = null; this.executionEvents = []; this.executionEventSequence = 0;
+      this.workflowTargets = []; this.workflowMarkerIds = []; this.workflowTargetIndex = -1; this.currentWorkflowPlan = null;
+      this.behaviorTreeRunner.reset(); this.sequenceAnimator.reset();
+      this.motionController.cancel(); this.gripperController.cancel(); this.waitController.cancel();
+      this.cancelActiveBatch?.(); this.cancelActiveBatch = null; this.pendingPickAndPlace = null;
+      this.failActiveScenario("Scene replaced");
+      for (let bodyId = 0; bodyId < nextModel.nbody; bodyId++) {
+        const name = getName(nextModel, nextModel.name_bodyadr[bodyId]);
+        if (name === "stack_base" || (!this.isStacking && name === "tray")) this.trayBodyId = bodyId;
+      }
+      this.ikSys.gripperSiteId = -1; this.gripperActuatorId = -1;
+      for (let i = 0; i < nextModel.nsite; i++) if (getName(nextModel, nextModel.name_siteadr[i]).includes("tcp")) { this.ikSys.gripperSiteId = i; break; }
+      for (let i = 0; i < nextModel.nu; i++) if (getName(nextModel, nextModel.name_actuatoradr[i]).includes("gripper")) { this.gripperActuatorId = i; break; }
+      this.renderSys.clearErMarkers();
+      this.renderSys.initScene(nextModel);
+      this.ikSys.init(nextModel, false); this.ikSys.syncToSite(nextData);
+      this.ikSys.target.quaternion.setFromEuler(new THREE.Euler(Math.PI, 0, 0));
+      this.ikSys.target.position.set(0, 0, 0.45);
+      this.firstIkEnable = true; this.userIkEnabled = false;
+      this.sequenceAnimator.init(nextModel, this.isStacking, addr => getName(nextModel!, addr));
+      previousData.delete(); previousModel.delete();
+      onProgress?.("Scene applied successfully");
+    } catch (error) {
+      this.mjModel = previousModel; this.mjData = previousData;
+      nextData.delete(); nextModel.delete();
+      throw new Error(`Unable to install compiled scene: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
