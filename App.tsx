@@ -139,11 +139,10 @@ export function App() {
     if (!root || !simRef.current) return;
     const styles = window.getComputedStyle(root);
     const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
-    simRef.current.renderSys.setTheme(
-      read("--dv-background-color", isDarkMode ? "#020617" : "#dbeafe"),
-      read("--dv-tab-divider-color", isDarkMode ? "#1e293b" : "#bfdbfe"),
-      read("--dv-tabs-and-actions-container-background-color", isDarkMode ? "#0f172a" : "#eff6ff"),
-    );
+    const bg = read("--app-bg", isDarkMode ? "#020617" : "#f8fafc");
+    const major = read("--app-border", isDarkMode ? "#1e293b" : "#cbd5e1");
+    const minor = "#" + new THREE.Color(bg).lerp(new THREE.Color(major), 0.45).getHexString();
+    simRef.current.renderSys.setTheme(bg, major, minor);
   }, [dockThemeName, isDarkMode]);
 
   useEffect(() => {
@@ -1010,12 +1009,12 @@ export function App() {
       {/* Error State */}
       {loadError && (
           <div className="robotics-modal-stage absolute inset-0 flex flex-col items-center justify-center backdrop-blur-xl z-50">
-              <div className="glass-panel p-10 rounded-[2.5rem] border-red-100 max-w-md text-center">
-                  <div className="w-16 h-16 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6">
+              <div className="robotics-modal p-10 rounded-[2.5rem] border max-w-md text-center shadow-2xl">
+                  <div className="w-16 h-16 bg-rose-500/15 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-6">
                     <AlertCircle className="w-8 h-8" />
                   </div>
-                  <h3 className="text-2xl text-slate-800 font-bold mb-2">Simulation Halted</h3>
-                  <p className="text-slate-500 mb-8 leading-relaxed">{loadError}</p>
+                  <h3 className="text-2xl font-bold mb-2">Simulation Halted</h3>
+                  <p className="robotics-muted mb-8 leading-relaxed">{loadError}</p>
                   <button 
                     onClick={() => window.location.reload()} 
                     className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-500 transition-all shadow-xl active:scale-95"
@@ -1118,11 +1117,11 @@ export function App() {
                             : "Embodied Reasoning (AI)"}
                       </h3>
                       {activeLog.status === "picked" ? (
-                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-tight">
+                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/20 uppercase tracking-tight">
                           Picked
                         </span>
                       ) : (
-                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 uppercase tracking-tight">
+                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 border border-indigo-500/20 uppercase tracking-tight">
                           Targeted
                         </span>
                       )}
@@ -1162,7 +1161,7 @@ export function App() {
                     className="robotics-modal-side min-[660px]:w-[320px] p-6 flex flex-col gap-5 min-[660px]:overflow-y-auto min-[660px]:custom-scrollbar"
                   >
                     <div className="space-y-1">
-                      <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                      <h4 className="robotics-muted text-[9px] font-bold uppercase tracking-widest">
                         Target Selection
                       </h4>
                       <p className="text-sm font-bold leading-tight">
@@ -1170,7 +1169,7 @@ export function App() {
                       </p>
                     </div>
                     <div className="space-y-1">
-                      <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                      <h4 className="robotics-muted text-[9px] font-bold uppercase tracking-widest">
                         Metadata / Instructions
                       </h4>
                       <p
@@ -1180,7 +1179,7 @@ export function App() {
                       </p>
                     </div>
                     <div className="space-y-3 flex flex-col min-[660px]:flex-1 min-[660px]:min-h-0">
-                      <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                      <h4 className="robotics-muted text-[9px] font-bold uppercase tracking-widest">
                         Spatial Target Coordinates
                       </h4>
                       <div

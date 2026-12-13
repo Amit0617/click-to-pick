@@ -30,6 +30,7 @@ const NAV = [
 ];
 export function RoboticsIDE(p: RoboticsIDEProps) {
   const [tab, setTab] = useState<WorkspaceTab>("scene");
+  const [consoleVisible, setConsoleVisible] = useState(true);
   const dockThemeName = p.themeName;
   const dockTheme = DOCK_THEMES[dockThemeName];
   const [panelWidth, setPanelWidth] = useState(360);
@@ -87,7 +88,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         initialHeight: 178, closeable: true,
       });
     }
+    const syncConsoleVisible = () => setConsoleVisible(Boolean(api.getPanel("console")?.api.isVisible));
+    syncConsoleVisible();
+    api.onDidActivePanelChange(syncConsoleVisible);
     api.onDidLayoutChange(() => {
+      syncConsoleVisible();
       try { window.localStorage.setItem("robotics-studio.dock-layout.v3", JSON.stringify(api.toJSON())); }
       catch { /* storage unavailable */ }
     });
@@ -127,7 +132,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     <header className={"pointer-events-auto absolute top-0 left-0 right-0 h-12 border-b flex items-center justify-between px-4 shadow-sm " + shell}>
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-7 h-7 rounded-md bg-indigo-600 text-white flex items-center justify-center"><Bot size={16}/></div>
-        <div className="leading-tight"><div className="text-[11px] font-bold tracking-wide">CLICK-TO-PICK <span className="font-normal opacity-50">/ ROBOTICS IDE</span></div><div className={"text-[9px] " + subtle}>Untitled workspace · Local simulation</div></div>
+        <div className="leading-tight"><div className="text-[11px] font-bold tracking-wide">CLICK-TO-PICK <span className={"font-normal " + subtle}>/ ROBOTICS IDE</span></div><div className={"text-[9px] " + subtle}>Untitled workspace · Local simulation</div></div>
         <span className={"hidden lg:flex items-center gap-1.5 ml-3 text-[10px] " + subtle}><span className={"w-1.5 h-1.5 rounded-full " + (p.workflowRunning ? "bg-amber-400 animate-pulse" : "bg-emerald-500")}/>{p.workflowRunning ? "Executing" : "Simulation ready"}</span>
       </div>
       <div className="flex items-center gap-1.5">
@@ -153,7 +158,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     </header>
     <nav className={"pointer-events-auto absolute top-12 bottom-0 left-0 w-12 border-r flex flex-col items-center py-2 gap-1 " + shell}>
       {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => { setTab(n.id); if (n.id === "workflow") openDocument("workflow"); else if (n.id === "scene") openDocument("scene"); }} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
-      <div className="flex-1"/><button onClick={() => openDocument("console")} title="Open console" className={"w-9 h-9 rounded-md flex items-center justify-center " + subtle + " hover:bg-indigo-500/10"}><Terminal size={17}/></button>
+      <div className="flex-1"/><button onClick={() => openDocument("console")} title={consoleVisible ? "Console visible" : "Open console"} aria-pressed={consoleVisible} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (consoleVisible ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Terminal size={17}/></button>
     </nav>
     <aside style={{ width: panelWidth, maxWidth: "calc(100vw - 3rem)" }} className={"pointer-events-auto absolute top-12 bottom-0 left-12 border-r flex flex-col shadow-xl " + panel}>
       <div className={"h-11 shrink-0 px-3 border-b flex items-center justify-between " + line}>
@@ -171,7 +176,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <div className={"pl-6 pr-2 py-1.5 flex items-center gap-2 text-[10px] " + subtle}><ChevronRight size={12}/><Box size={13}/> ground</div>
               <div className={"pl-6 pr-2 py-1.5 flex items-center gap-2 text-[10px] " + subtle}><ChevronRight size={12}/><Box size={13}/> stack_base</div>
               <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Objects · {p.objects.length}</div>
-              {p.objects.map(o => <button key={o.bodyId} onClick={() => setSelectedBody(o.bodyId)} className={"w-full text-left pl-9 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-slate-500/10 " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
+              {p.objects.map(o => <button key={o.bodyId} onClick={() => setSelectedBody(o.bodyId)} className={"w-full text-left pl-9 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
               {!p.objects.length && <div className={"pl-9 py-2 text-[10px] " + subtle}>Read scene to populate objects.</div>}
             </div>
           </div>

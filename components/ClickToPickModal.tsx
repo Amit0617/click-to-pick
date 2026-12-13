@@ -250,9 +250,7 @@ export function ClickToPickModal({
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
                   activeType === 'Points'
                     ? 'bg-indigo-600 text-white shadow-sm'
-                    : isDarkMode
-                    ? 'text-slate-400 hover:text-slate-200'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'robotics-muted hover:text-[var(--app-text)]'
                 }`}
                 title="Point Mode: Click on object"
               >
@@ -267,9 +265,7 @@ export function ClickToPickModal({
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
                   activeType === '2D bounding boxes'
                     ? 'bg-indigo-600 text-white shadow-sm'
-                    : isDarkMode
-                    ? 'text-slate-400 hover:text-slate-200'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'robotics-muted hover:text-[var(--app-text)]'
                 }`}
                 title="Box Mode: Draw rectangular bounding box"
               >

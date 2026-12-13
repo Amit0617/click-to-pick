@@ -43,8 +43,8 @@ function SceneViewportPanel() {
       <span className="robotics-viewport-chip rounded border px-2 py-1 text-[9px] backdrop-blur">Orbit · Pan · Zoom</span>
     </div>
     <div className="pointer-events-none absolute bottom-3 left-4 flex gap-2">
-      <span className="rounded border border-white/10 bg-slate-950/55 px-2 py-1 text-[9px] text-white backdrop-blur">WORLD · METRES</span>
-      <span className="rounded border border-white/10 bg-slate-950/55 px-2 py-1 text-[9px] text-white backdrop-blur">{p.objectCount} OBJECTS</span>
+      <span className="robotics-viewport-chip rounded border px-2 py-1 text-[9px] backdrop-blur">WORLD · METRES</span>
+      <span className="robotics-viewport-chip rounded border px-2 py-1 text-[9px] backdrop-blur">{p.objectCount} OBJECTS</span>
     </div>
   </div>;
 }

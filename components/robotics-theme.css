@@ -1,19 +1,328 @@
 /* One palette flows from Dockview into the complete robotics workspace. */
 .robotics-app-theme {
-  --app-bg: var(--dv-background-color, #111318);
-  --app-panel: var(--dv-group-view-background-color, #171a21);
-  --app-surface: color-mix(in srgb, var(--app-panel) 94%, var(--app-text) 6%);
-  --app-raised: var(--dv-tabs-and-actions-container-background-color, var(--app-panel));
-  --app-text: var(--dv-activegroup-visiblepanel-tab-color, #e5e7eb);
-  --app-muted: var(--dv-inactivegroup-visiblepanel-tab-color, #929bad);
-  --app-border: var(--dv-tab-divider-color, rgba(128, 128, 128, .24));
-  --app-hover: var(--dv-icon-hover-background-color, rgba(128, 128, 128, .12));
-  --app-selection: var(--dv-activegroup-visiblepanel-tab-background-color, rgba(99, 102, 241, .22));
-  --app-accent: var(--dv-active-sash-color, #6366f1);
+  --app-bg: #111318;
+  --app-panel: #171a21;
+  --app-surface: #1e222b;
+  --app-raised: #171a21;
+  --app-text: #e5e7eb;
+  --app-muted: #9ca3af;
+  --app-border: #2e3340;
+  --app-hover: rgba(148, 163, 184, 0.14);
+  --app-selection: rgba(99, 102, 241, 0.28);
+  --app-accent: #818cf8;
+  --app-accent-bg: #6366f1;
+  --app-accent-fg: #ffffff;
+  --app-success: #34d399;
+  --app-warning: #fbbf24;
+  --app-danger: #fda4af;
   color: var(--app-text);
   background: var(--app-bg);
   color-scheme: var(--dv-color-scheme, dark);
   transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* Dark theme palettes */
+.robotics-app-theme.dockview-theme-abyss {
+  --app-bg: #08111e;
+  --app-panel: #000c18;
+  --app-surface: #0d1729;
+  --app-raised: #1c1c2a;
+  --app-text: #f1f5f9;
+  --app-muted: #9497a9;
+  --app-border: #2b2b4a;
+  --app-hover: rgba(148, 163, 184, 0.14);
+  --app-selection: rgba(139, 110, 255, 0.28);
+  --app-accent: #8b6eff;
+  --app-accent-bg: #5b1ecf;
+  --app-accent-fg: #ffffff;
+}
+
+.robotics-app-theme.dockview-theme-abyss-spaced {
+  --app-bg: #110e1a;
+  --app-panel: #0b0611;
+  --app-surface: #171322;
+  --app-raised: #16121f;
+  --app-text: #ffffff;
+  --app-muted: #9497a9;
+  --app-border: #2e2b3d;
+  --app-hover: rgba(167, 139, 250, 0.12);
+  --app-selection: rgba(139, 92, 246, 0.28);
+  --app-accent: #9370ff;
+  --app-accent-bg: #5b1ecf;
+  --app-accent-fg: #ffffff;
+}
+
+.robotics-app-theme.dockview-theme-dark {
+  --app-bg: #161616;
+  --app-panel: #1e1e1e;
+  --app-surface: #262626;
+  --app-raised: #252526;
+  --app-text: #f3f4f6;
+  --app-muted: #9ca3af;
+  --app-border: #3c3c3c;
+  --app-hover: rgba(255, 255, 255, 0.08);
+  --app-selection: rgba(59, 130, 246, 0.30);
+  --app-accent: #60a5fa;
+  --app-accent-bg: #2563eb;
+  --app-accent-fg: #ffffff;
+}
+
+.robotics-app-theme.dockview-theme-vs {
+  --app-bg: #161618;
+  --app-panel: #1e1e1e;
+  --app-surface: #252529;
+  --app-raised: #2d2d30;
+  --app-text: #f3f4f6;
+  --app-muted: #a1a1aa;
+  --app-border: #3f3f46;
+  --app-hover: rgba(255, 255, 255, 0.08);
+  --app-selection: rgba(0, 122, 204, 0.32);
+  --app-accent: #389bf0;
+  --app-accent-bg: #007acc;
+  --app-accent-fg: #ffffff;
+}
+
+.robotics-app-theme.dockview-theme-dracula {
+  --app-bg: #21222c;
+  --app-panel: #282a36;
+  --app-surface: #303341;
+  --app-raised: #191a21;
+  --app-text: #f8f8f2;
+  --app-muted: #a6b0d0;
+  --app-border: #44475a;
+  --app-hover: rgba(189, 147, 249, 0.12);
+  --app-selection: rgba(189, 147, 249, 0.28);
+  --app-accent: #bd93f9;
+  --app-accent-bg: #bd93f9;
+  --app-accent-fg: #191a21;
+}
+
+.robotics-app-theme.dockview-theme-nord,
+.robotics-app-theme.dockview-theme-nord-spaced {
+  --app-bg: #272c36;
+  --app-panel: #2e3440;
+  --app-surface: #353c4a;
+  --app-raised: #3b4252;
+  --app-text: #eceff4;
+  --app-muted: #aeb8cc;
+  --app-border: #4c566a;
+  --app-hover: rgba(136, 192, 208, 0.12);
+  --app-selection: rgba(136, 192, 208, 0.28);
+  --app-accent: #88c0d0;
+  --app-accent-bg: #88c0d0;
+  --app-accent-fg: #1d222b;
+}
+
+.robotics-app-theme.dockview-theme-catppuccin-mocha {
+  --app-bg: #181825;
+  --app-panel: #1e1e2e;
+  --app-surface: #26273a;
+  --app-raised: #181825;
+  --app-text: #cdd6f4;
+  --app-muted: #a6adc8;
+  --app-border: #45475a;
+  --app-hover: rgba(203, 166, 247, 0.12);
+  --app-selection: rgba(203, 166, 247, 0.26);
+  --app-accent: #cba6f7;
+  --app-accent-bg: #cba6f7;
+  --app-accent-fg: #11111b;
+}
+
+.robotics-app-theme.dockview-theme-catppuccin-mocha-spaced {
+  --app-bg: #181825;
+  --app-panel: #11111b;
+  --app-surface: #1e1e2e;
+  --app-raised: #181825;
+  --app-text: #cdd6f4;
+  --app-muted: #a6adc8;
+  --app-border: #313244;
+  --app-hover: rgba(203, 166, 247, 0.12);
+  --app-selection: rgba(203, 166, 247, 0.26);
+  --app-accent: #cba6f7;
+  --app-accent-bg: #cba6f7;
+  --app-accent-fg: #11111b;
+}
+
+.robotics-app-theme.dockview-theme-monokai {
+  --app-bg: #1e1f1a;
+  --app-panel: #272822;
+  --app-surface: #2f3029;
+  --app-raised: #3e3d32;
+  --app-text: #f8f8f2;
+  --app-muted: #b2aea0;
+  --app-border: #49483e;
+  --app-hover: rgba(166, 226, 46, 0.12);
+  --app-selection: rgba(166, 226, 46, 0.25);
+  --app-accent: #a6e22e;
+  --app-accent-bg: #a6e22e;
+  --app-accent-fg: #1e1f1a;
+}
+
+.robotics-app-theme.dockview-theme-github-dark {
+  --app-bg: #010409;
+  --app-panel: #0d1117;
+  --app-surface: #161b22;
+  --app-raised: #161b22;
+  --app-text: #e6edf3;
+  --app-muted: #8b949e;
+  --app-border: #30363d;
+  --app-hover: rgba(177, 186, 196, 0.12);
+  --app-selection: rgba(88, 166, 255, 0.28);
+  --app-accent: #58a6ff;
+  --app-accent-bg: #1f6feb;
+  --app-accent-fg: #ffffff;
+}
+
+.robotics-app-theme.dockview-theme-github-dark-spaced {
+  --app-bg: #0d1117;
+  --app-panel: #010409;
+  --app-surface: #161b22;
+  --app-raised: #161b22;
+  --app-text: #e6edf3;
+  --app-muted: #8b949e;
+  --app-border: #30363d;
+  --app-hover: rgba(177, 186, 196, 0.12);
+  --app-selection: rgba(88, 166, 255, 0.28);
+  --app-accent: #58a6ff;
+  --app-accent-bg: #1f6feb;
+  --app-accent-fg: #ffffff;
+}
+
+/* Light theme palettes */
+.robotics-app-theme.dockview-theme-light,
+.robotics-app-theme.dockview-theme-light-spaced,
+.robotics-app-theme.dockview-theme-solarized-light,
+.robotics-app-theme.dockview-theme-solarized-light-spaced,
+.robotics-app-theme.dockview-theme-github-light,
+.robotics-app-theme.dockview-theme-github-light-spaced {
+  --app-success: #065f46;
+  --app-warning: #92400e;
+  --app-danger: #9f1239;
+  color-scheme: light;
+}
+
+.robotics-app-theme.dockview-theme-light {
+  --app-bg: #f8fafc;
+  --app-panel: #ffffff;
+  --app-surface: #f1f5f9;
+  --app-raised: #f3f3f3;
+  --app-text: #1f2937;
+  --app-muted: #525866;
+  --app-border: #d1d5db;
+  --app-hover: rgba(15, 23, 42, 0.06);
+  --app-selection: rgba(79, 70, 229, 0.20);
+  --app-accent: #4f46e5;
+  --app-accent-bg: #4f46e5;
+  --app-accent-fg: #ffffff;
+}
+
+.robotics-app-theme.dockview-theme-light-spaced {
+  --app-bg: #eeecf4;
+  --app-panel: #f6f5f9;
+  --app-surface: #ffffff;
+  --app-raised: #ffffff;
+  --app-text: #232536;
+  --app-muted: #565973;
+  --app-border: #d4d2e0;
+  --app-hover: rgba(91, 30, 207, 0.08);
+  --app-selection: rgba(91, 30, 207, 0.18);
+  --app-accent: #5b1ecf;
+  --app-accent-bg: #5b1ecf;
+  --app-accent-fg: #ffffff;
+}
+
+.robotics-app-theme.dockview-theme-solarized-light {
+  --app-bg: #f5eedb;
+  --app-panel: #fdf6e3;
+  --app-surface: #eee8d5;
+  --app-raised: #eee8d5;
+  --app-text: #3b4d54;
+  --app-muted: #4e6268;
+  --app-border: #d3cbb7;
+  --app-hover: rgba(88, 110, 117, 0.10);
+  --app-selection: rgba(21, 93, 143, 0.20);
+  --app-accent: #155d8f;
+  --app-accent-bg: #155d8f;
+  --app-accent-fg: #ffffff;
+}
+
+.robotics-app-theme.dockview-theme-solarized-light-spaced {
+  --app-bg: #f7f0dd;
+  --app-panel: #eee8d5;
+  --app-surface: #fdf6e3;
+  --app-raised: #fdf6e3;
+  --app-text: #3b4d54;
+  --app-muted: #4e6268;
+  --app-border: #ccc3ad;
+  --app-hover: rgba(88, 110, 117, 0.10);
+  --app-selection: rgba(21, 93, 143, 0.20);
+  --app-accent: #155d8f;
+  --app-accent-bg: #155d8f;
+  --app-accent-fg: #ffffff;
+}
+
+.robotics-app-theme.dockview-theme-github-light {
+  --app-bg: #f6f8fa;
+  --app-panel: #ffffff;
+  --app-surface: #f6f8fa;
+  --app-raised: #f6f8fa;
+  --app-text: #1f2328;
+  --app-muted: #59636e;
+  --app-border: #d0d7de;
+  --app-hover: rgba(31, 35, 40, 0.06);
+  --app-selection: rgba(9, 105, 218, 0.18);
+  --app-accent: #0969da;
+  --app-accent-bg: #0969da;
+  --app-accent-fg: #ffffff;
+}
+
+.robotics-app-theme.dockview-theme-github-light-spaced {
+  --app-bg: #eef2f6;
+  --app-panel: #f6f8fa;
+  --app-surface: #ffffff;
+  --app-raised: #ffffff;
+  --app-text: #1f2328;
+  --app-muted: #59636e;
+  --app-border: #d0d7de;
+  --app-hover: rgba(31, 35, 40, 0.06);
+  --app-selection: rgba(9, 105, 218, 0.18);
+  --app-accent: #0969da;
+  --app-accent-bg: #0969da;
+  --app-accent-fg: #ffffff;
+}
+
+/* Fix low-contrast Dockview tab colors in themes whose upstream defaults fail AA. */
+.robotics-app-theme.dockview-theme-abyss .dv-dockview {
+  --dv-activegroup-hiddenpanel-tab-color: #b4b9cc;
+  --dv-inactivegroup-visiblepanel-tab-color: #b4b9cc;
+  --dv-inactivegroup-hiddenpanel-tab-color: #9497a9;
+}
+
+.robotics-app-theme.dockview-theme-light .dv-dockview {
+  --dv-activegroup-visiblepanel-tab-color: #1f2937;
+  --dv-activegroup-hiddenpanel-tab-color: #4b5563;
+  --dv-inactivegroup-visiblepanel-tab-color: #4b5563;
+  --dv-inactivegroup-hiddenpanel-tab-color: #525866;
+}
+
+.robotics-app-theme.dockview-theme-light-spaced .dv-dockview {
+  --dv-activegroup-visiblepanel-tab-color: #232536;
+  --dv-activegroup-hiddenpanel-tab-color: #565973;
+  --dv-inactivegroup-visiblepanel-tab-color: #3f4258;
+  --dv-inactivegroup-hiddenpanel-tab-color: #565973;
+}
+
+.robotics-app-theme.dockview-theme-solarized-light .dv-dockview,
+.robotics-app-theme.dockview-theme-solarized-light-spaced .dv-dockview {
+  --dv-activegroup-visiblepanel-tab-color: #3b4d54;
+  --dv-activegroup-hiddenpanel-tab-color: #4e6268;
+  --dv-inactivegroup-visiblepanel-tab-color: #4e6268;
+  --dv-inactivegroup-hiddenpanel-tab-color: #586e75;
+}
+
+.robotics-app-theme.dockview-theme-github-light .dv-dockview,
+.robotics-app-theme.dockview-theme-github-light-spaced .dv-dockview {
+  --dv-inactivegroup-hiddenpanel-tab-color: #59636e;
 }
 
 .robotics-shell,
@@ -43,7 +352,7 @@
   border-color: var(--app-border);
 }
 .robotics-toolbar {
-  color: var(--app-muted);
+  color: var(--app-text);
   background: var(--app-raised);
   border-color: var(--app-border);
 }
@@ -54,8 +363,11 @@
   background: var(--app-bg);
   border-color: var(--app-border);
 }
+.robotics-control:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--app-bg) 88%, var(--app-text) 12%);
+}
 .robotics-control:focus-visible {
-  outline: 1px solid var(--app-text);
+  outline: 1px solid var(--app-accent);
   outline-offset: 1px;
 }
 .robotics-code-editor {
@@ -65,8 +377,8 @@
 }
 .robotics-warning {
   color: var(--app-text);
-  background: color-mix(in srgb, #d97706 10%, var(--app-panel));
-  border-color: color-mix(in srgb, #d97706 30%, var(--app-border));
+  background: color-mix(in srgb, var(--app-warning) 12%, var(--app-panel));
+  border-color: color-mix(in srgb, var(--app-warning) 35%, var(--app-border));
 }
 .robotics-app-theme .robotics-dockview {
   color-scheme: var(--dv-color-scheme, dark);
@@ -74,13 +386,32 @@
 .robotics-app-theme button:focus-visible,
 .robotics-app-theme select:focus-visible,
 .robotics-app-theme input:focus-visible {
-  outline-color: var(--app-text);
+  outline-color: var(--app-accent);
+}
+
+.robotics-app-theme select option,
+.robotics-app-theme select optgroup {
+  background-color: var(--app-panel);
+  color: var(--app-text);
+}
+
+.robotics-app-theme input::placeholder,
+.robotics-app-theme textarea::placeholder {
+  color: var(--app-muted);
+  opacity: 0.85;
+}
+
+.robotics-app-theme ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--app-text) 20%, transparent);
+}
+.robotics-app-theme ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--app-text) 35%, transparent);
 }
 
 .robotics-notice {
   color: var(--app-text);
-  background: color-mix(in srgb, #6366f1 10%, var(--app-panel));
-  border-color: color-mix(in srgb, #6366f1 32%, var(--app-border));
+  background: color-mix(in srgb, var(--app-accent) 12%, var(--app-panel));
+  border-color: color-mix(in srgb, var(--app-accent) 34%, var(--app-border));
 }
 .robotics-app-text { color: var(--app-text); }
 .robotics-viewport-chip,
@@ -98,7 +429,7 @@
 .robotics-modal-stage { background: color-mix(in srgb, var(--app-bg) 82%, transparent); }
 .robotics-code-block,
 .robotics-coordinate-block {
-  color: var(--app-muted);
+  color: var(--app-text);
   background: var(--app-bg);
   border-color: var(--app-border);
 }
@@ -112,11 +443,44 @@
 
 .robotics-viewport-bg { background: var(--app-bg); }
 
+/* Keep glass overlays coherent with the active theme instead of hardcoded white glass. */
+.robotics-app-theme .glass-panel {
+  background: color-mix(in srgb, var(--app-panel) 88%, transparent);
+  border-color: var(--app-border);
+}
+.robotics-app-theme .glass-card {
+  background: color-mix(in srgb, var(--app-surface) 84%, transparent);
+  border-color: var(--app-border);
+}
+
 /* Keep the action color coherent with the selected editor theme. */
+.robotics-app-theme .text-indigo-400,
 .robotics-app-theme .text-indigo-500,
-.robotics-app-theme .text-indigo-600 { color: var(--app-accent) !important; }
-.robotics-app-theme .bg-indigo-600 { background-color: var(--app-accent) !important; }
-.robotics-app-theme [class~="hover:bg-indigo-500"]:hover { background-color: color-mix(in srgb, var(--app-accent) 86%, black) !important; }
-.robotics-app-theme .border-indigo-500 { border-color: var(--app-accent) !important; }
-.robotics-app-theme [class~="bg-indigo-500/10"] { background-color: color-mix(in srgb, var(--app-accent) 10%, transparent) !important; }
-.robotics-app-theme [class~="border-indigo-400/20"] { border-color: color-mix(in srgb, var(--app-accent) 20%, transparent) !important; }
+.robotics-app-theme .text-indigo-600,
+.robotics-app-theme [class~="hover:text-indigo-500"]:hover,
+.robotics-app-theme [class~="hover:text-indigo-600"]:hover { color: var(--app-accent) !important; }
+.robotics-app-theme .bg-indigo-500 { background-color: var(--app-accent) !important; }
+.robotics-app-theme .bg-indigo-600 {
+  background-color: var(--app-accent-bg) !important;
+  color: var(--app-accent-fg) !important;
+}
+.robotics-app-theme [class~="hover:bg-indigo-500"]:hover,
+.robotics-app-theme [class~="hover:bg-indigo-700"]:hover {
+  background-color: color-mix(in srgb, var(--app-accent-bg) 86%, var(--app-accent-fg)) !important;
+  color: var(--app-accent-fg) !important;
+}
+.robotics-app-theme .border-indigo-500,
+.robotics-app-theme .border-indigo-600 { border-color: var(--app-accent) !important; }
+.robotics-app-theme [class~="bg-indigo-500/10"] { background-color: color-mix(in srgb, var(--app-accent) 12%, transparent) !important; }
+.robotics-app-theme [class~="bg-indigo-500/15"] { background-color: color-mix(in srgb, var(--app-accent) 16%, transparent) !important; }
+.robotics-app-theme [class~="hover:bg-indigo-500/10"]:hover { background-color: color-mix(in srgb, var(--app-accent) 12%, transparent) !important; }
+.robotics-app-theme [class~="border-indigo-400/20"],
+.robotics-app-theme [class~="border-indigo-500/20"],
+.robotics-app-theme [class~="border-indigo-500/30"] { border-color: color-mix(in srgb, var(--app-accent) 28%, transparent) !important; }
+
+/* Semantic status colors tuned for both light and dark themes. */
+.robotics-app-theme .text-emerald-500,
+.robotics-app-theme .text-emerald-600 { color: var(--app-success) !important; }
+.robotics-app-theme .text-amber-500,
+.robotics-app-theme .text-amber-600 { color: var(--app-warning) !important; }
+.robotics-app-theme .text-rose-500 { color: var(--app-danger) !important; }

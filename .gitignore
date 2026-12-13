@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+NOTES.md
+.logs/ur5e/execution.logs
+.logs/ur5e/targets.json
