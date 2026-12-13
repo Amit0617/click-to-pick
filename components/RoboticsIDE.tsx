@@ -1,16 +1,16 @@
-import { Bot, Braces, CircleStop, FlaskConical, Layers3, Play, RotateCcw, Save, Settings2, Terminal, Workflow, Sun, Moon, Monitor, Box, ChevronRight, FileCode2, Crosshair, Download, Upload, Activity } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ROBOT_ACTION_CATALOG, PRIMITIVE_ACTION_EXAMPLE_TREE } from "../behavior/defaultPickAndPlace";
+import { Bot, FlaskConical, Layers3, RotateCcw, Settings2, Terminal, Workflow, Sun, Moon, Monitor, Box, ChevronRight, FileCode2, Download } from "lucide-react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import type { DockviewApi, DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
-import { BehaviorTreeEditor } from "../packages/behavior-tree-editor/src";
+import { IDEWorkbench } from "./IDEWorkbench";
 
-export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
+export type WorkspaceTab = "scene" | "robot" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
 interface SavedSkill { id: string; name: string; definition: string; updatedAt: string }
 interface RoboticsIDEProps {
   isDarkMode: boolean; themePreference: "system" | "light" | "dark"; onToggleTheme: () => void;
-  onWorkspaceOffsetChange: (offsetPx: number) => void;
+  sceneContainerRef: (element: HTMLDivElement | null) => void;
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; objects: WorkspaceObject[];
@@ -33,67 +33,58 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [panelWidth, setPanelWidth] = useState(360);
   const [selectedBody, setSelectedBody] = useState<number | null>(null);
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
-  const [showActions, setShowActions] = useState(true);
   const [consoleOpen, setConsoleOpen] = useState(true);
-  const consoleHeight = consoleOpen ? 178 : 36;
-  const workspaceBottom = consoleHeight + 12;
-  const [sceneEditorOpen, setSceneEditorOpen] = useState(false);
-  const [workflowSourceOpen, setWorkflowSourceOpen] = useState(false);
-  const [sceneDraft, setSceneDraft] = useState(p.sceneXml);
-  const workflowFileRef = useRef<HTMLInputElement | null>(null);
-  const [skillName, setSkillName] = useState("Pick and place");
-  useEffect(() => { if (!sceneEditorOpen) setSceneDraft(p.sceneXml); }, [p.sceneXml, sceneEditorOpen]);
-  useEffect(() => { p.onWorkspaceOffsetChange((48 + panelWidth) / 2); }, [panelWidth, p.onWorkspaceOffsetChange]);
-  const [savedSkills, setSavedSkills] = useState<SavedSkill[]>(() => {
-    try { return JSON.parse(window.localStorage.getItem("robotics-studio.skills") ?? "[]") as SavedSkill[]; }
-    catch { return []; }
-  });
-  useEffect(() => { try { window.localStorage.setItem("robotics-studio.skills", JSON.stringify(savedSkills)); } catch { /* storage unavailable */ } }, [savedSkills]);
+  const dockApiRef = useRef<DockviewApi | null>(null);
+  const toggleConsole = () => {
+    const next = !consoleOpen;
+    setConsoleOpen(next);
+    dockApiRef.current?.getPanel("console")?.api.setSize({ height: next ? 178 : 36 });
+  };
+  const openDocument = (id: "workflow" | "mjcf") => {
+    const api = dockApiRef.current;
+    if (!api) return;
+    const existing = api.getPanel(id);
+    if (existing) { existing.api.setActive(); return; }
+    api.addPanel({
+      id,
+      component: id,
+      title: id === "mjcf" ? "scene.xml" : "workflow",
+      position: { referencePanel: "scene", direction: "within" },
+      closeable: true,
+    });
+  };
+  const onDockReady = (event: DockviewReadyEvent) => {
+    const api = event.api;
+    dockApiRef.current = api;
+    try {
+      const saved = window.localStorage.getItem("robotics-studio.dock-layout.v1");
+      if (saved) api.fromJSON(JSON.parse(saved));
+    } catch { /* invalid or outdated layout; rebuild the default workspace */ }
+    if (!api.getPanel("scene")) {
+      api.addPanel({ id: "scene", component: "scene", title: "3D Scene", closeable: false });
+    }
+    if (!api.getPanel("console")) {
+      api.addPanel({
+        id: "console", component: "console", title: "Console",
+        position: { referencePanel: "scene", direction: "below" },
+        initialHeight: 178, closeable: false,
+      });
+    }
+    api.onDidLayoutChange(() => {
+      try { window.localStorage.setItem("robotics-studio.dock-layout.v1", JSON.stringify(api.toJSON())); }
+      catch { /* storage unavailable */ }
+    });
+  };
   const selectedObject = p.objects.find(o => o.bodyId === selectedBody) ?? null;
   useEffect(() => {
     if (selectedObject) setDraftPosition({ ...selectedObject.position });
     else if (p.objects.length) setSelectedBody(p.objects[0].bodyId);
   }, [selectedObject?.bodyId, selectedObject?.position.x, selectedObject?.position.y, selectedObject?.position.z, p.objects.length]);
-  const saveSkill = () => {
-    const name = skillName.trim(); if (!name || !p.workflowDraft.trim()) return;
-    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    const skill: SavedSkill = { id, name, definition: p.workflowDraft, updatedAt: new Date().toISOString() };
-    setSavedSkills(current => [skill, ...current.filter(item => item.id !== id)]);
-  };
-  const downloadWorkflow = (definition: string, name: string) => {
-    const blob = new Blob([definition], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = (name.trim() || "workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".mdsl";
-    anchor.click();
-    URL.revokeObjectURL(url);
-  };
-  const exportWorkflow = () => downloadWorkflow(p.workflowDraft, skillName);
-
-  const insertAction = (name: string) => {
-    const trimmed = p.workflowDraft.trimEnd();
-    const closing = trimmed.lastIndexOf("\n  }\n}");
-    if (closing < 0) return;
-    p.onWorkflowDraftChange(trimmed.slice(0, closing) + "\n    action [" + name + "]" + trimmed.slice(closing));
-  };
-  const insertTreeNode = (kind: "repeat" | "retry" | "selector" | "parallel") => {
-    const nodes: Record<typeof kind, string> = {
-      repeat: "repeat [3] {\n      action [Wait, 1]\n    }",
-      retry: "retry [2] {\n      action [MoveToHome, 2]\n    }",
-      selector: "selector {\n      action [CheckTargetAvailable]\n      action [AcquireTargets]\n    }",
-      parallel: "parallel {\n      action [Wait, 1]\n      action [CheckTargetAvailable]\n    }",
-    };
-    const trimmed = p.workflowDraft.trimEnd();
-    const closing = trimmed.lastIndexOf("\n  }\n}");
-    if (closing < 0) return;
-    p.onWorkflowDraftChange(
-      trimmed.slice(0, closing) + "\n    " +
-      nodes[kind].replace(/\n/g, "\n    ") +
-      trimmed.slice(closing),
-    );
-  };
-  const events = useMemo(() => [...p.executionEvents].reverse().slice(0, 40), [p.executionEvents]);
+  const selectedObject = p.objects.find(o => o.bodyId === selectedBody) ?? null;
+  useEffect(() => {
+    if (selectedObject) setDraftPosition({ ...selectedObject.position });
+    else if (p.objects.length) setSelectedBody(p.objects[0].bodyId);
+  }, [selectedObject?.bodyId, selectedObject?.position.x, selectedObject?.position.y, selectedObject?.position.z, p.objects.length]);
   const dark = p.isDarkMode;
   const shell = dark ? "bg-[#111318] text-slate-100 border-white/10" : "bg-[#f8fafc] text-slate-800 border-slate-200";
   const panel = dark ? "bg-[#171a21] border-white/10" : "bg-white border-slate-200";
@@ -136,17 +127,17 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
     </header>
     <nav className={"pointer-events-auto absolute top-12 bottom-0 left-0 w-12 border-r flex flex-col items-center py-2 gap-1 " + shell}>
-      {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => setTab(n.id)} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
-      <div className="flex-1"/><button onClick={() => setConsoleOpen(v => !v)} title="Toggle console" className={"w-9 h-9 rounded-md flex items-center justify-center " + (consoleOpen ? "text-indigo-500 bg-indigo-500/10" : subtle)}><Terminal size={17}/></button>
+      {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => n.id === "workflow" ? openDocument("workflow") : setTab(n.id)} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
+      <div className="flex-1"/><button onClick={toggleConsole} title="Toggle console" className={"w-9 h-9 rounded-md flex items-center justify-center " + (consoleOpen ? "text-indigo-500 bg-indigo-500/10" : subtle)}><Terminal size={17}/></button>
     </nav>
     <aside style={{ width: panelWidth, maxWidth: "calc(100vw - 3rem)" }} className={"pointer-events-auto absolute top-12 bottom-0 left-12 border-r flex flex-col shadow-xl " + panel}>
       <div className={"h-11 shrink-0 px-3 border-b flex items-center justify-between " + line}>
         <div className="flex items-center gap-2"><span className="text-[10px] font-bold tracking-widest uppercase">{tab === "scene" ? "Scene explorer" : NAV.find(n => n.id === tab)?.label}</span><span className={"text-[9px] " + subtle}>/{tab}</span></div>
-        <button onClick={() => setConsoleOpen(v => !v)} title="Toggle bottom console" className={"p-1 rounded " + subtle}><Terminal size={13}/></button>
+        <button onClick={toggleConsole} title="Toggle bottom console" className={"p-1 rounded " + subtle}><Terminal size={13}/></button>
       </div>
       <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs">
         {tab === "scene" && <>
-          <div className="flex items-center justify-between"><div><div className="font-semibold flex items-center gap-1.5"><FileCode2 size={13} className="text-indigo-500"/> scene.xml <span className={"font-normal " + subtle}>· loaded</span></div><div className={"text-[9px] mt-1 " + subtle}>MJCF · {p.sceneXml.length.toLocaleString()} chars</div></div><div className="flex gap-1"><button onClick={() => setSceneEditorOpen(true)} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold">Edit MJCF</button><button onClick={downloadJson} title="Export scene layout" className={"p-1.5 rounded border " + input}><Download size={13}/></button></div></div>
+          <div className="flex items-center justify-between"><div><div className="font-semibold flex items-center gap-1.5"><FileCode2 size={13} className="text-indigo-500"/> scene.xml <span className={"font-normal " + subtle}>· loaded</span></div><div className={"text-[9px] mt-1 " + subtle}>MJCF · {p.sceneXml.length.toLocaleString()} chars</div></div><div className="flex gap-1"><button onClick={() => openDocument("mjcf")} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold">Edit MJCF</button><button onClick={downloadJson} title="Export scene layout" className={"p-1.5 rounded border " + input}><Download size={13}/></button></div></div>
           <div className={"rounded-lg border overflow-hidden " + (dark ? "border-white/10" : "border-slate-200")}>
             <div className={"px-2.5 py-2 flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold " + (dark ? "bg-white/5 text-slate-400" : "bg-slate-50 text-slate-500")}><span>Scene hierarchy</span><button onClick={p.onRefreshObjects} className="text-indigo-500 normal-case tracking-normal">Refresh</button></div>
             <div className="p-1.5 space-y-0.5">
@@ -174,44 +165,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           <div className={"rounded-lg border p-3 " + (dark ? "border-amber-400/20 bg-amber-400/5" : "border-amber-200 bg-amber-50")}><b className="text-amber-600">Robot switching disabled</b><p className={"mt-1 text-[10px] leading-relaxed " + subtle}>Only the Panda model is loaded in this branch. UR5e selection will be enabled when its MJCF, actuator map, TCP and IK profile can be swapped as one validated configuration.</p></div>
           <div className={"rounded-lg border p-3 " + (dark ? "border-white/10" : "border-slate-200")}><b>Simulation controls</b><div className="flex gap-2 mt-2"><button onClick={p.onTogglePause} className={"flex-1 rounded-md border py-2 text-[10px] " + input}>{p.isPaused ? "Resume" : "Pause"}</button><button onClick={p.onReset} className={"flex-1 rounded-md border py-2 text-[10px] " + input}>Reset pose</button></div></div>
         </>}
-        {tab === "workflow" && <>
-          {p.workflowNotice && <div className={"rounded-md border px-2.5 py-2 text-[10px] " + (dark ? "border-indigo-400/20 bg-indigo-400/10 text-indigo-200" : "border-indigo-200 bg-indigo-50 text-indigo-700")}>{p.workflowNotice}</div>}
-          <div className="flex items-center justify-between">
-            <div><b className="text-[11px]">Manipulation workflow</b><p className={"text-[9px] mt-0.5 " + subtle}>Compose robot actions · Mistreevous</p></div>
-            <div className="flex gap-1">
-              <button onClick={() => setWorkflowSourceOpen(v => !v)} className={"rounded border px-2 py-1.5 text-[9px] " + input}><Braces size={11} className="inline mr-1"/>{workflowSourceOpen ? "Visual tree" : "MDSL"}</button>
-              <button onClick={() => p.onWorkflowDraftChange(PRIMITIVE_ACTION_EXAMPLE_TREE)} className="text-[9px] text-indigo-500 px-1">Example</button>
-            </div>
-          </div>
-          <div className={"rounded-lg border overflow-hidden " + (dark ? "border-white/10" : "border-slate-200")}>
-            <div className="h-[min(58vh,560px)] min-h-[300px]">
-              <BehaviorTreeEditor value={p.workflowDraft} actions={ROBOT_ACTION_CATALOG} onChange={p.onWorkflowDraftChange} dark={dark} disabled={p.workflowRunning} showSource={workflowSourceOpen} onToggleSource={() => setWorkflowSourceOpen(v => !v)}/>
-            </div>
-          </div>
-          <div className="flex gap-1.5">
-            <button onClick={() => p.onLoadWorkflow(p.workflowDraft)} disabled={p.workflowRunning} className={"flex-1 rounded-md border py-2 text-[10px] font-semibold disabled:opacity-40 " + input}><Save size={12} className="inline mr-1"/>Validate & load</button>
-            {p.workflowRunning ? <button onClick={p.onStopWorkflow} className="flex-1 rounded-md bg-rose-600 text-white py-2 text-[10px]"><CircleStop size={12} className="inline mr-1"/>Stop</button> : <button onClick={() => p.onRunWorkflow(p.workflowDraft)} className="flex-1 rounded-md bg-indigo-600 text-white py-2 text-[10px]"><Play size={12} className="inline mr-1"/>Run</button>}
-          </div>
-          <div className="flex gap-1.5">
-            <input value={skillName} onChange={e => setSkillName(e.target.value)} placeholder="Skill name" className={"min-w-0 flex-1 rounded-md border px-2 py-1.5 text-[10px] " + input}/>
-            <button onClick={saveSkill} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}>Save BT</button>
-            <button onClick={exportWorkflow} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}>Export</button>
-            <button onClick={() => workflowFileRef.current?.click()} className={"rounded-md border px-2 py-1.5 text-[9px] " + input}><Upload size={11} className="inline mr-1"/>Import</button>
-            <input ref={workflowFileRef} type="file" accept=".mdsl,.txt" className="hidden" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; p.onWorkflowDraftChange(await file.text()); setSkillName(file.name.replace(/\.(mdsl|txt)$/i, "")); e.target.value = ""; }}/>
-          </div>
-          <div className={"rounded-md border p-2 " + (dark ? "border-white/10" : "border-slate-200")}>
-            <div className="flex items-center justify-between mb-1.5"><div className={"text-[9px] uppercase tracking-wider font-semibold " + subtle}>Behavior tree library</div><span className={"text-[9px] " + subtle}>{savedSkills.length} saved</span></div>
-            {savedSkills.length ? savedSkills.map(skill => <div key={skill.id} className={"py-1.5 border-t first:border-t-0 " + line}>
-              <div className="flex items-center justify-between gap-2"><b className="min-w-0 truncate text-[10px]">{skill.name}</b><span className={"shrink-0 text-[8px] " + subtle}>{new Date(skill.updatedAt).toLocaleDateString()}</span></div>
-              <div className="flex gap-1 mt-1.5">
-                <button onClick={() => { setSkillName(skill.name); p.onWorkflowDraftChange(skill.definition); setWorkflowSourceOpen(false); }} className={"flex-1 rounded border px-1.5 py-1 text-[9px] " + input}>Reload</button>
-                <button onClick={() => downloadWorkflow(skill.definition, skill.name)} className={"rounded border px-2 py-1 text-[9px] " + input}>Export</button>
-                <button onClick={() => setSavedSkills(current => current.filter(item => item.id !== skill.id))} className="rounded border border-rose-500/20 px-2 py-1 text-[9px] text-rose-500">Delete</button>
-              </div>
-            </div>) : <p className={"py-2 text-[9px] " + subtle}>Save the current draft here to reuse it later. Library entries persist in this browser.</p>}
-          </div>
-        </>}
-                {tab === "experiments" && <>
+        {tab === "experiments" && <>
           <div className="flex items-center gap-2"><FlaskConical size={16} className="text-indigo-500"/><div><b>Ground-truth benchmark</b><div className={"text-[9px] " + subtle}>Five sequential pick-and-place trials</div></div></div>
           <button onClick={p.onRunTrials} disabled={p.isRunningTrials} className="w-full rounded-md bg-indigo-600 disabled:opacity-50 text-white py-2.5 text-[10px] font-semibold">{p.isRunningTrials ? "Running trials…" : "Run 5 trials"}</button>
           {p.trialStatus && <p className={"text-[10px] " + subtle}>{p.trialStatus}</p>}{p.trialSummary && <div className={"rounded-md border p-2 text-[10px] " + (dark ? "border-white/10" : "border-slate-200")}>{p.trialSummary}</div>}
@@ -220,38 +174,21 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
       <div className={"h-7 shrink-0 px-3 border-t flex items-center justify-between text-[9px] " + subtle + " " + line}><span>Scene session · Panda</span><span>MuJoCo WASM</span></div>
     </aside>
-    <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" onPointerDown={startPanelResize} className="pointer-events-auto absolute top-12 z-40 w-2 cursor-col-resize touch-none group" style={{ left: 48 + panelWidth - 4, bottom: workspaceBottom }}>
+    <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" onPointerDown={startPanelResize} className="pointer-events-auto absolute top-12 z-40 w-2 cursor-col-resize touch-none group" style={{ left: 48 + panelWidth, bottom: 0 }}>
       <div className="absolute inset-y-0 left-[3px] w-px bg-transparent group-hover:bg-indigo-500 group-active:bg-indigo-500 transition-colors"/>
     </div>
-    {sceneEditorOpen && (
-      <div className={"pointer-events-auto absolute z-40 top-14 right-4 rounded-xl border shadow-2xl overflow-hidden flex flex-col " + (dark ? "bg-[#11151d] border-white/10" : "bg-white border-slate-200")} style={{ left: 52 + panelWidth, bottom: workspaceBottom }}>
-        <div className={"h-11 shrink-0 px-3 flex items-center justify-between border-b " + line}>
-          <div className="flex items-center gap-2"><FileCode2 size={14} className="text-indigo-500"/><b className="text-[11px]">scene.xml</b><span className={"text-[9px] " + subtle}>MuJoCo MJCF source · metres · Z-up</span></div>
-          <div className="flex gap-1.5">
-            <button onClick={() => setSceneDraft(p.sceneXml)} className={"rounded border px-2 py-1 text-[9px] " + input}>Revert</button>
-            <button onClick={() => { const blob = new Blob([sceneDraft], { type: "application/xml" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "scene.xml"; a.click(); URL.revokeObjectURL(url); }} className={"rounded border px-2 py-1 text-[9px] " + input}><Download size={11} className="inline mr-1"/>Export</button>
-            <button onClick={() => { setSceneEditorOpen(false); p.onReloadScene(sceneDraft); }} disabled={!sceneDraft.trim() || sceneDraft === p.sceneXml} className="rounded bg-indigo-600 disabled:opacity-40 text-white px-3 py-1 text-[9px] font-semibold">Apply & recompile</button>
-            <button onClick={() => setSceneEditorOpen(false)} className={"rounded border px-2 py-1 text-[9px] " + input}>Close</button>
-          </div>
-        </div>
-        <textarea value={sceneDraft} onChange={e => setSceneDraft(e.target.value)} spellCheck={false} className={"flex-1 min-h-0 resize-none p-4 outline-none font-mono text-[11px] leading-relaxed " + (dark ? "bg-[#0b0e13] text-sky-200" : "bg-slate-50 text-slate-800")}/>
-        <div className={"h-7 shrink-0 px-3 flex items-center justify-between border-t text-[9px] " + line + " " + subtle}><span>MJCF source · changes are applied only after recompilation</span><span>{sceneDraft.split("\n").length} lines · {sceneDraft.length} chars</span></div>
-      </div>
-    )}
-    <main className="pointer-events-none absolute top-12 right-0" style={{ left: 52 + panelWidth, bottom: workspaceBottom }}>
-      <div className="absolute top-3 right-4 flex gap-2"><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>3D VIEWPORT</span><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>Orbit · Pan · Zoom</span></div>
-      <div className="absolute bottom-3 left-4 flex gap-2"><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>WORLD · METRES</span><span className={"rounded-md border px-2 py-1 text-[9px] backdrop-blur " + shell}>{p.objects.length} OBJECTS</span></div>
-    </main>
-    <section style={{ height: consoleHeight, left: 48 + panelWidth }} className={"pointer-events-auto absolute right-0 bottom-0 border-t flex flex-col transition-[height] duration-200 " + panel}>
-      <div className={"h-9 shrink-0 px-3 flex items-center justify-between border-b " + line}>
-        <div className="flex items-center gap-3"><button onClick={() => setConsoleOpen(v => !v)} className={"flex items-center gap-1.5 text-[10px] font-semibold " + (consoleOpen ? "text-indigo-500" : subtle)}><Terminal size={13}/> CONSOLE</button><span className={"text-[9px] " + subtle}>EXECUTION EVENTS · {p.executionEvents.length}</span><span className={"text-[9px] " + (p.workflowRunning ? "text-amber-500" : "text-emerald-500")}>{p.workflowRunning ? "● RUNNING" : "● IDLE"}</span></div>
-        <div className="flex items-center gap-2"><button onClick={() => setTab("experiments")} className={"text-[9px] " + subtle}>Trials</button><button onClick={() => setTab("workflow")} className={"text-[9px] " + subtle}>Workflow</button><button onClick={() => setConsoleOpen(v => !v)} className={"text-[9px] " + subtle}>{consoleOpen ? "Collapse" : "Expand"}</button></div>
-      </div>
-      {consoleOpen && <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-2 flex flex-col gap-1.5">
-        {p.executionError && <div className="rounded border border-rose-500/30 bg-rose-500/10 px-2 py-1.5 text-[10px] text-rose-500">{p.executionError}</div>}
-        {events.length ? events.map(event => <div key={event.id} className={"flex items-start gap-3 px-2 py-1 rounded text-[10px] border " + (dark ? "border-white/5 bg-white/[0.02]" : "border-slate-100 bg-slate-50")}>
-          <time className={"shrink-0 font-mono " + subtle}>{new Date(event.timestamp).toLocaleTimeString()}</time><span className={"shrink-0 uppercase text-[8px] w-14 " + (event.status === "failed" ? "text-rose-500" : event.status === "succeeded" ? "text-emerald-500" : "text-indigo-500")}>{event.kind} · {event.status}</span><span className="min-w-0 flex-1">{event.message}{event.target && <span className={"ml-2 font-mono " + subtle}>[{event.target.x.toFixed(3)}, {event.target.y.toFixed(3)}, {event.target.z.toFixed(3)}] m</span>}</span></div>) : <div className={"h-full flex items-center justify-center text-[10px] " + subtle}><Activity size={13} className="mr-2"/>Waiting for execution events. Run a workflow or start an experiment.</div>}
-      </div>}
-    </section>
+    <div className="pointer-events-auto absolute top-12 right-0 bottom-0" style={{ left: 48 + panelWidth }}>
+      <IDEWorkbench
+        context={{
+          dark, sceneContainerRef: p.sceneContainerRef, objectCount: p.objects.length,
+          sceneXml: p.sceneXml, onReloadScene: p.onReloadScene,
+          workflowRunning: p.workflowRunning, workflowDraft: p.workflowDraft,
+          workflowNotice: p.workflowNotice, onWorkflowDraftChange: p.onWorkflowDraftChange,
+          onLoadWorkflow: p.onLoadWorkflow, onRunWorkflow: p.onRunWorkflow, onStopWorkflow: p.onStopWorkflow,
+          executionEvents: p.executionEvents, executionError: p.executionError,
+        }}
+        onReady={onDockReady}
+      />
+    </div>
   </div>;
 }
