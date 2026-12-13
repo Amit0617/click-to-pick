@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
-import { IDEWorkbench } from "./IDEWorkbench";
+import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
 
 export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
@@ -30,6 +30,14 @@ const NAV = [
 ];
 export function RoboticsIDE(p: RoboticsIDEProps) {
   const [tab, setTab] = useState<WorkspaceTab>("scene");
+  const [dockThemeName, setDockThemeName] = useState<DockThemeName>(() => {
+    try {
+      const saved = window.localStorage.getItem("robotics-studio.dock-theme");
+      if (saved && saved in DOCK_THEMES) return saved as DockThemeName;
+    } catch { /* storage unavailable */ }
+    return p.isDarkMode ? "abyss" : "light";
+  });
+  const dockTheme = DOCK_THEMES[dockThemeName];
   const [panelWidth, setPanelWidth] = useState(360);
   const [selectedBody, setSelectedBody] = useState<number | null>(null);
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
@@ -43,6 +51,10 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     try { window.localStorage.setItem("robotics-studio.skills", JSON.stringify(savedSkills)); }
     catch { /* storage unavailable */ }
   }, [savedSkills]);
+  useEffect(() => {
+    try { window.localStorage.setItem("robotics-studio.dock-theme", dockThemeName); }
+    catch { /* storage unavailable */ }
+  }, [dockThemeName]);
   const saveWorkflow = () => {
     const name = skillName.trim();
     if (!name || !p.workflowDraft.trim()) return;
@@ -63,7 +75,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     api.addPanel({
       id, component: id,
       title: id === "scene" ? "3D Scene" : id === "console" ? "Console" : id === "mjcf" ? "scene.xml" : "workflow",
-      closeable: true,
+      closeable: id !== "scene",
       ...(id === "console" && hasScene ? { position: { referencePanel: "scene", direction: "below" as const }, initialHeight: 178 } : {}),
       ...(id !== "console" && id !== "scene" && hasScene ? { position: { referencePanel: "scene", direction: "within" as const } } : {}),
     });
@@ -86,7 +98,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       });
     }
     api.onDidLayoutChange(() => {
-      try { window.localStorage.setItem("robotics-studio.dock-layout.v2", JSON.stringify(api.toJSON())); }
+      try { window.localStorage.setItem("robotics-studio.dock-layout.v3", JSON.stringify(api.toJSON())); }
       catch { /* storage unavailable */ }
     });
   };
@@ -135,8 +147,18 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         <button onClick={p.onReset} title="Reset simulation" className={"rounded-md border p-1.5 " + input}><RotateCcw size={13}/></button>
         <label className={"flex items-center gap-1.5 rounded-md border px-2 py-1 " + input} title="Dockview theme">
           <span className={"text-[9px] " + subtle}>Theme</span>
-          <select aria-label="Dockview theme" value={dark ? "abyss" : "light"} onChange={e => p.onThemeChange(e.target.value === "abyss")} className="bg-transparent text-[10px] outline-none">
-            <option value="abyss">Abyss</option><option value="light">Light</option>
+          <select aria-label="Dockview theme" value={dockThemeName} onChange={e => {
+            const next = e.target.value as DockThemeName;
+            setDockThemeName(next);
+            p.onThemeChange(DOCK_THEMES[next].colorScheme !== "light");
+          }} className="max-w-36 bg-transparent text-[10px] outline-none">
+            <optgroup label="Dark">
+              <option value="abyss">Abyss</option><option value="dark">Dark</option><option value="visual-studio">Visual Studio</option><option value="dracula">Dracula</option><option value="nord">Nord</option><option value="nord-spaced">Nord · Spaced</option><option value="catppuccin">Catppuccin Mocha</option><option value="catppuccin-spaced">Catppuccin · Spaced</option><option value="monokai">Monokai</option><option value="github-dark">GitHub Dark</option><option value="github-dark-spaced">GitHub Dark · Spaced</option>
+            </optgroup>
+            <optgroup label="Light">
+              <option value="light">Light</option><option value="light-spaced">Light · Spaced</option><option value="solarized-light">Solarized Light</option><option value="solarized-light-spaced">Solarized · Spaced</option><option value="github-light">GitHub Light</option><option value="github-light-spaced">GitHub Light · Spaced</option>
+            </optgroup>
+            <optgroup label="Compact variants"><option value="abyss-spaced">Abyss · Spaced</option></optgroup>
           </select>
         </label>
       </div>
@@ -230,7 +252,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     <div className="pointer-events-auto absolute top-12 right-0 bottom-0" style={{ left: 48 + panelWidth }}>
       <IDEWorkbench
         context={{
-          dark, sceneContainerRef: p.sceneContainerRef, objectCount: p.objects.length,
+          dark, theme: dockTheme, sceneContainerRef: p.sceneContainerRef, objectCount: p.objects.length,
           sceneXml: p.sceneXml, onReloadScene: p.onReloadScene,
           workflowRunning: p.workflowRunning, workflowDraft: p.workflowDraft,
           workflowNotice: p.workflowNotice, onWorkflowDraftChange: p.onWorkflowDraftChange,
