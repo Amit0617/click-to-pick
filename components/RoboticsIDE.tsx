@@ -141,6 +141,21 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     window.addEventListener("pointercancel", stop);
   };
   const applyTransform = () => { if (selectedObject) p.onMoveSceneObject(selectedObject.bodyId, draftPosition); };
+  const selectedParameterFields: { key: string; label: string; step: number }[] =
+    selectedSceneEntity?.asset === "primitive-box"
+      ? [{ key: "sizeX", label: "Width", step: 0.01 }, { key: "sizeY", label: "Depth", step: 0.01 }, { key: "sizeZ", label: "Height", step: 0.01 }]
+      : selectedSceneEntity?.asset === "primitive-cylinder"
+        ? [{ key: "radius", label: "Radius", step: 0.01 }, { key: "height", label: "Height", step: 0.01 }]
+        : selectedSceneEntity?.asset === "work-surface"
+          ? [{ key: "width", label: "Width", step: 0.05 }, { key: "depth", label: "Depth", step: 0.05 }, { key: "height", label: "Top thickness", step: 0.01 }, { key: "legHeight", label: "Leg height", step: 0.05 }]
+          : selectedSceneEntity?.asset === "stacking-destination"
+            ? [{ key: "x", label: "Platform X", step: 0.01 }, { key: "y", label: "Platform Y", step: 0.01 }, { key: "z", label: "Platform Z", step: 0.01 }]
+            : [];
+  const updateSelectedParameter = (key: string, value: number) => {
+    if (!selectedSceneEntity) return;
+    setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id === selectedSceneEntity.id ? { ...entity, parameters: { ...(entity.parameters ?? {}), [key]: value } } : entity) }));
+  };
+
   const downloadJson = () => {
     const payload = {
       schemaVersion: 1,
@@ -242,7 +257,10 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <div className={"text-[9px] mb-2 " + subtle}>Placement · world metres</div>
               <div className="grid grid-cols-3 gap-2">{(["x","y","z"] as const).map((axis, index) => <label key={axis} className={"text-[9px] uppercase " + subtle}>{axis}<input type="number" step="0.01" value={selectedSceneEntity.pose?.position?.[index] ?? 0} onChange={event => { const value = Number(event.target.value) || 0; setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id !== selectedSceneEntity.id ? entity : { ...entity, pose: { ...entity.pose, position: (["x","y","z"] as const).map((_, i) => i === index ? value : entity.pose?.position?.[i] ?? 0) as [number, number, number] } }) })); }} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
             </div>
-            <div className={"border-t pt-2 " + line}><div className={"text-[9px] mb-1 " + subtle}>Parameters</div><pre className="text-[9px] leading-relaxed whitespace-pre-wrap break-all">{JSON.stringify(selectedSceneEntity.parameters ?? {}, null, 2)}</pre></div>
+            <div className={"border-t pt-2 " + line}>
+              <div className={"text-[9px] mb-2 " + subtle}>Asset parameters</div>
+              {selectedParameterFields.length > 0 ? <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min="0" step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? 0)} onChange={event => updateSelectedParameter(field.key, Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div> : <pre className="text-[9px] leading-relaxed whitespace-pre-wrap break-all">{JSON.stringify(selectedSceneEntity.parameters ?? {}, null, 2)}</pre>}
+            </div>
             <p className={"text-[9px] leading-relaxed " + subtle}>Entity identity and asset reference come from the declarative scene definition. Parameter editing is the next inspector capability.</p>
           </section>}
           {sceneDefinition.entities.some(entity => entity.asset === "stacking-cube-population") && <section className="robotics-surface rounded-lg border p-3 space-y-3">
