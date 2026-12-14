@@ -184,6 +184,7 @@ export function App() {
   const [workflowNotice, setWorkflowNotice] = useState<string | null>(null);
   const [workcellObjects, setWorkcellObjects] = useState<Array<{ bodyId: number; name: string; position: { x: number; y: number; z: number } }>>([]);
   const [sceneXml, setSceneXml] = useState("");
+  const [composedSceneXml, setComposedSceneXml] = useState("");
   const [sceneNotice, setSceneNotice] = useState<string | null>(null);
   const [sceneVariationProfile, setSceneVariationProfile] = useState<SceneVariationProfile>(DEFAULT_STACKING_VARIATION);
   const [sceneComponents, setSceneComponents] = useState<SceneComponentToggles>({ ...DEFAULT_SCENE_COMPONENTS });
@@ -255,6 +256,7 @@ export function App() {
                        position: { x: cube.position.x, y: cube.position.y, z: cube.position.z },
                      })));
                      setSceneXml(simRef.current?.getSceneXml() ?? "");
+                     setComposedSceneXml(simRef.current?.getComposedSceneXml() ?? "");
                      setIsLoading(false);
                  }
              })
@@ -916,6 +918,7 @@ export function App() {
       await sim.applySceneXml(editedXml, setSceneNotice, sceneVariationProfile, sceneComponents);
       if (!isMounted.current) return;
       setSceneXml(sim.getSceneXml() ?? editedXml);
+      setComposedSceneXml(sim.getComposedSceneXml() ?? "");
       const cubes = sim.getGroundTruthCubePositions();
       setWorkcellObjects(cubes.map(cube => ({
         bodyId: cube.bodyId, name: cube.name,
@@ -938,6 +941,7 @@ export function App() {
       setSceneVariationProfile(profile);
       setSceneComponents({ ...components });
       setSceneXml(sim.getSceneXml() ?? "");
+      setComposedSceneXml(sim.getComposedSceneXml() ?? "");
       const cubes = sim.getGroundTruthCubePositions();
       setWorkcellObjects(cubes.map(cube => ({
         bodyId: cube.bodyId, name: cube.name,
@@ -1056,6 +1060,7 @@ export function App() {
             onRefreshObjects={handleRefreshWorkcell}
             onExportWorkcell={handleExportWorkcell}
             sceneXml={sceneXml}
+            composedSceneXml={composedSceneXml}
             onReloadScene={handleReloadScene}
             sceneNotice={sceneNotice}
             sceneVariationProfile={sceneVariationProfile}
