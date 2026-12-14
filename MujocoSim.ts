@@ -20,7 +20,7 @@ import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
 import { State } from "mistreevous";
 import { MujocoData, MujocoModel, MujocoModule, PickTargetSelection } from "./types";
 import { getName } from "./utils/StringUtils";
-import { DEFAULT_STACKING_VARIATION, generateCubePlacements } from "./scene/SceneComposer";
+import { DEFAULT_STACKING_VARIATION, SceneVariationProfile, generateCubePlacements } from "./scene/SceneComposer";
 
 export interface ExecutionEvent {
   id: number;
@@ -63,6 +63,7 @@ export class MujocoSim {
   private lastExecutionError: string | null = null;
   private firstIkEnable = true; // Track first enable to enforce default rotation
   private isStacking = false;
+  private sceneVariationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION;
   private nextVariationSeed = DEFAULT_STACKING_VARIATION.seed + 1;
   private activeRobotId = "franka_panda_stack";
   private trayBodyId = -1;
@@ -269,14 +270,18 @@ export class MujocoSim {
     sceneFile = "scene.xml",
     onProgress?: (msg: string) => void,
     sceneOverride?: string,
+    variationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION,
   ) {
     this.activeRobotId = robotId;
+    this.sceneVariationProfile = variationProfile;
+    this.nextVariationSeed = variationProfile.seed + 1;
     const loader = new RobotLoader(this.mujoco);
     const { isDouble, isStacking } = await loader.load(
       robotId,
       sceneFile,
       onProgress,
       sceneOverride,
+      variationProfile,
     );
 
         try {
@@ -365,7 +370,7 @@ export class MujocoSim {
 
     // Reset consumes the same variation engine as initial scene composition.
     // The seed advances per reset, making each episode different but reproducible.
-    const profile = { ...DEFAULT_STACKING_VARIATION, objectCount: cubeBodyIds.length };
+    const profile = { ...this.sceneVariationProfile, objectCount: cubeBodyIds.length };
     const placements = generateCubePlacements(profile, this.nextVariationSeed++);
 
     placements.forEach((placement, index) => {
@@ -639,7 +644,7 @@ export class MujocoSim {
     if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running || this.motionController.isMoving || this.gripperController.isActive || this.waitController.isWaiting) throw new Error("Stop the active workflow before applying a scene");
     const loader = new RobotLoader(this.mujoco);
     let nextModel: MujocoModel | null = null, nextData: MujocoData | null = null;
-    await loader.load(this.activeRobotId, "scene.xml", onProgress, xml);
+    await loader.load(this.activeRobotId, "scene.xml", onProgress, xml, this.sceneVariationProfile);
     try {
       onProgress?.("Compiling edited MJCF...");
       nextModel = this.mujoco.MjModel.from_xml_path("/working/scene.xml");
