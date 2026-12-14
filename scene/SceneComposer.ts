@@ -109,7 +109,7 @@ export function createSeededRandom(seed: number): () => number {
   };
 }
 
-function centerXIsFinite(center: readonly [number, number]): boolean {
+function isFiniteCenter(center: readonly [number, number]): boolean {
   return Number.isFinite(center[0]) && Number.isFinite(center[1]);
 }
 
@@ -129,7 +129,7 @@ export function generateCubePlacements(
     throw new Error("Scene variation spawn region must have maxRadius > minRadius >= 0");
   }
   if (!Number.isInteger(seed)) throw new Error("Scene variation seed must be an integer");
-  if (!centerXIsFinite(profile.spawnRegion.center)) throw new Error("Scene variation spawn center must be finite");
+  if (!isFiniteCenter(profile.spawnRegion.center)) throw new Error("Scene variation spawn center must be finite");
   if (!Number.isFinite(profile.minimumSeparation) || profile.minimumSeparation < 0) {
     throw new Error("Scene variation minimumSeparation must be a non-negative number");
   }
