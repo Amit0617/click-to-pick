@@ -5,7 +5,7 @@
 
 
 import { MujocoModule } from "./types";
-import { DEFAULT_STACKING_VARIATION, SceneVariationProfile, composeDefaultWorkcell } from "./scene/SceneComposer";
+import { DEFAULT_STACKING_VARIATION, composeDefaultWorkcell, type SceneVariationProfile } from "./scene/SceneComposer";
 
 /**
  * RobotLoader
