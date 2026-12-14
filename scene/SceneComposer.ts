@@ -173,10 +173,11 @@ export function composeSceneXml(
 export function composeDefaultWorkcell(
   baseXml: string,
   isStacking: boolean,
-  seed = DEFAULT_STACKING_VARIATION.seed,
+  variationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION,
+  seed = variationProfile.seed,
 ): string {
   if (isStacking) {
-    const placements = generateCubePlacements(DEFAULT_STACKING_VARIATION, seed);
+    const placements = generateCubePlacements(variationProfile, seed);
     const cubes = placements.map((placement, index) => {
       const color = CUBE_COLORS[index % CUBE_COLORS.length];
       return `<body name="${placement.name}" pos="${placement.x.toFixed(3)} ${placement.y.toFixed(3)} ${placement.z.toFixed(3)}"><freejoint/><geom type="box" size="0.02 0.02 0.02" rgba="${color}" mass="0.05" friction="1.5 0.3 0.1" solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2" condim="4"/></body>`;
