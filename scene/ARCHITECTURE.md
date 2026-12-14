@@ -53,7 +53,7 @@ SceneDefinition + SceneAssetRegistry
 
 ## Current migration strategy
 
-The generic composer applies build-phase `SceneDefinition.variation` rules. Reset-phase rules are exposed by the variation engine but still need to be wired into the runtime adapter. `RobotLoader` now loads and patches robot MJCF without generating scene entities. `SimulationAssembler` owns the application-level join between that model and a scene preset. The current UI and runtime still consume the legacy stacking variation profile. `DefaultSceneAssets` registers the current example assets, while `DefaultWorkcell` translates the legacy profile into a declarative scene definition and delegates to the generic composer. The generic `SceneComposer` contains no stacking-specific asset logic. The legacy selector value `franka_panda_stack` is resolved in `MujocoSim` into a Panda model plus a stacking scene preset; it is not a robot model in the scene registry. New scene types should be added as assets and scene definitions, not as more stacking-specific branches in the generic composition pipeline.
+The generic composer applies build-phase `SceneDefinition.variation` rules. Reset-phase rules are exposed by the variation engine but still need to be wired into the runtime adapter. `RobotLoader` now loads and patches robot MJCF without generating scene entities. `SimulationAssembler` owns the application-level join between that model and a scene preset. The Scene workspace now derives its entity hierarchy from `createDefaultWorkcellDefinition` and its asset library from `listDefaultSceneAssets`. Entity enablement is edited in the hierarchy, while variation controls still edit the legacy stacking profile. `DefaultSceneAssets` registers the current example assets, while `DefaultWorkcell` translates the legacy profile into a declarative scene definition and delegates to the generic composer. The generic `SceneComposer` contains no stacking-specific asset logic. The legacy selector value `franka_panda_stack` is resolved in `MujocoSim` into a Panda model plus a stacking scene preset; it is not a robot model in the scene registry. New scene types should be added as assets and scene definitions, not as more stacking-specific branches in the generic composition pipeline.
 
 ## Deliberate non-goals for this stage
 
@@ -61,4 +61,4 @@ The generic composer applies build-phase `SceneDefinition.variation` rules. Rese
 - No visual programming language for scene construction.
 - No generic arbitrary-MJCF AST/editor rewrite.
 - No runtime mutation of topology during reset.
-- No new scene UI until the domain model and compatibility path are stable.
+- No arbitrary asset insertion/removal until a serializable scene-definition editing and persistence path is connected to the simulation assembler.
