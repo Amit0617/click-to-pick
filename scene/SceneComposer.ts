@@ -91,7 +91,7 @@ export function generateCubePlacements(profile: SceneVariationProfile, seed = pr
 /** Remove generated blocks only; authored MJCF remains untouched. */
 export function stripGeneratedSceneComponents(xml: string): string {
   return xml.replace(
-    /\\s*<!-- scene-component:start:[a-z0-9][a-z0-9._:-]* -->[\\s\\S]*?<!-- scene-component:end:[a-z0-9][a-z0-9._:-]* -->/gi,
+    /\s*<!-- scene-component:start:[a-z0-9][a-z0-9._:-]* -->[\s\S]*?<!-- scene-component:end:[a-z0-9][a-z0-9._:-]* -->/gi,
     "",
   );
 }
@@ -99,17 +99,17 @@ export function stripGeneratedSceneComponents(xml: string): string {
 export function composeSceneXml(baseXml: string, components: SceneComponent[]): string {
   const authoredXml = stripGeneratedSceneComponents(baseXml);
   if (components.length === 0) return authoredXml;
-  const closingWorldbody = /<\\/worldbody\\s*>/i;
-  if (!/<worldbody\\b[^>]*>/i.test(authoredXml) || !closingWorldbody.test(authoredXml)) {
+  const closingWorldbody = /<\/worldbody\s*>/i;
+  if (!/<worldbody\b[^>]*>/i.test(authoredXml) || !closingWorldbody.test(authoredXml)) {
     throw new Error("Cannot compose scene: MJCF must contain a complete <worldbody> element");
   }
   const componentXml = components.map(component => {
     if (!/^[a-z0-9][a-z0-9._:-]*$/i.test(component.id)) {
       throw new Error("Scene component ids must be stable XML-comment-safe identifiers");
     }
-    return `\\n    <!-- scene-component:start:${component.id} -->\\n    ${component.worldbodyXml}\\n    <!-- scene-component:end:${component.id} -->`;
+    return `\n    <!-- scene-component:start:${component.id} -->\n    ${component.worldbodyXml}\n    <!-- scene-component:end:${component.id} -->`;
   }).join("");
-  return authoredXml.replace(closingWorldbody, `${componentXml}\\n  </worldbody>`);
+  return authoredXml.replace(closingWorldbody, `${componentXml}\n  </worldbody>`);
 }
 
 function numeric(value: unknown, name: string): number {
