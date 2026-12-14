@@ -274,19 +274,23 @@ export class MujocoSim {
     onProgress?: (msg: string) => void,
     sceneOverride?: string,
     variationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION,
+    componentToggles: SceneComponentToggles = DEFAULT_SCENE_COMPONENTS,
   ) {
     this.activeRobotId = robotId;
     this.sceneVariationProfile = variationProfile;
+    this.sceneComponentToggles = { ...componentToggles };
     this.nextVariationSeed = variationProfile.seed + 1;
     this.lastVariationSeed = variationProfile.seed;
     const loader = new RobotLoader(this.mujoco);
-    const { isDouble, isStacking } = await loader.load(
+    const { isDouble, isStacking, authoredSceneXml } = await loader.load(
       robotId,
       sceneFile,
       onProgress,
       sceneOverride,
       variationProfile,
+      componentToggles,
     );
+    this.authoredSceneXml = authoredSceneXml;
 
         try {
             this.mjModel = this.mujoco.MjModel.from_xml_path(`/working/${sceneFile}`);
