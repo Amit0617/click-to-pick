@@ -139,9 +139,19 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   };
   const applyTransform = () => { if (selectedObject) p.onMoveSceneObject(selectedObject.bodyId, draftPosition); };
   const downloadJson = () => {
-    const payload = { frame: "world", units: "meters", savedAt: new Date().toISOString(), objects: p.objects };
+    const payload = {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      scene: sceneDefinition,
+      variation: variationDraft,
+      runtimeSnapshot: {
+        frame: "world",
+        units: "meters",
+        objects: p.objects,
+      },
+    };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
-    const a = document.createElement("a"); a.href = url; a.download = "scene-layout.json"; a.click(); URL.revokeObjectURL(url);
+    const a = document.createElement("a"); a.href = url; a.download = `${sceneDefinition.id}.scene.json`; a.click(); URL.revokeObjectURL(url);
   };
   return <div className="absolute inset-0 z-30 pointer-events-none select-none">
     <header className={"pointer-events-auto absolute top-0 left-0 right-0 h-12 border-b flex items-center justify-between px-4 shadow-sm " + shell}>
@@ -182,7 +192,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
       <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs">
         {tab === "scene" && <>
-          <div className="flex items-center justify-between"><div><div className="font-semibold flex items-center gap-1.5"><FileCode2 size={13} className="text-indigo-500"/> scene.xml <span className={"font-normal " + subtle}>· loaded</span></div><div className={"text-[9px] mt-1 " + subtle}>MJCF · {p.sceneXml.length.toLocaleString()} chars</div></div><div className="flex gap-1"><button onClick={() => openDocument("mjcf")} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold">Edit MJCF</button><button onClick={downloadJson} title="Export scene layout" className={"p-1.5 rounded border " + input}><Download size={13}/></button></div></div>
+          <div className="flex items-center justify-between"><div><div className="font-semibold flex items-center gap-1.5"><FileCode2 size={13} className="text-indigo-500"/> scene.xml <span className={"font-normal " + subtle}>· loaded</span></div><div className={"text-[9px] mt-1 " + subtle}>MJCF · {p.sceneXml.length.toLocaleString()} chars</div></div><div className="flex gap-1"><button onClick={() => openDocument("mjcf")} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold">Edit MJCF</button><button onClick={downloadJson} title="Export scene definition and runtime snapshot" className={"p-1.5 rounded border " + input}><Download size={13}/></button></div></div>
           <div className="robotics-surface rounded-lg border overflow-hidden">
             <div className="robotics-toolbar px-2.5 py-2 flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold"><span>Scene hierarchy</span><button onClick={p.onRefreshObjects} className="text-indigo-500 normal-case tracking-normal">Refresh</button></div>
             <div className="p-1.5 space-y-0.5">
