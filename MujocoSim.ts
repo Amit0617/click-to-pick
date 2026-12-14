@@ -20,7 +20,7 @@ import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
 import { State } from "mistreevous";
 import { MujocoData, MujocoModel, MujocoModule, PickTargetSelection } from "./types";
 import { getName } from "./utils/StringUtils";
-import { DEFAULT_STACKING_VARIATION, SceneVariationProfile, generateCubePlacements } from "./scene/SceneComposer";
+import { DEFAULT_STACKING_VARIATION, generateCubePlacements, type SceneVariationProfile } from "./scene/SceneComposer";
 
 export interface ExecutionEvent {
   id: number;
@@ -65,6 +65,7 @@ export class MujocoSim {
   private isStacking = false;
   private sceneVariationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION;
   private nextVariationSeed = DEFAULT_STACKING_VARIATION.seed + 1;
+  private lastVariationSeed = DEFAULT_STACKING_VARIATION.seed;
   private activeRobotId = "franka_panda_stack";
   private trayBodyId = -1;
   private droppedCount = 0;
@@ -275,6 +276,7 @@ export class MujocoSim {
     this.activeRobotId = robotId;
     this.sceneVariationProfile = variationProfile;
     this.nextVariationSeed = variationProfile.seed + 1;
+    this.lastVariationSeed = variationProfile.seed;
     const loader = new RobotLoader(this.mujoco);
     const { isDouble, isStacking } = await loader.load(
       robotId,
@@ -371,7 +373,9 @@ export class MujocoSim {
     // Reset consumes the same variation engine as initial scene composition.
     // The seed advances per reset, making each episode different but reproducible.
     const profile = { ...this.sceneVariationProfile, objectCount: cubeBodyIds.length };
-    const placements = generateCubePlacements(profile, this.nextVariationSeed++);
+    const seed = this.nextVariationSeed++;
+    const placements = generateCubePlacements(profile, seed);
+    this.lastVariationSeed = seed;
 
     placements.forEach((placement, index) => {
       const bodyId = cubeBodyIds[index];
@@ -638,7 +642,7 @@ export class MujocoSim {
     }
   }
 
-  /** Compile and install edited MJCF without destroying the active model on failure. */
+  /** Snapshot the active scene variation inputs for experiment reproducibility. */\n  getSceneCompositionSnapshot() {\n    return {\n      variationProfile: {\n        ...this.sceneVariationProfile,\n        spawnRegion: { ...this.sceneVariationProfile.spawnRegion, center: [...this.sceneVariationProfile.spawnRegion.center] as [number, number] },\n        keepOutZones: this.sceneVariationProfile.keepOutZones.map(zone => ({ ...zone, center: [...zone.center] as [number, number] })),\n      },\n      seed: this.lastVariationSeed,\n      cubeCount: this.getGroundTruthCubePositions().length,\n    };\n  }\n  /** Compile and install edited MJCF without destroying the active model on failure. */
   async applySceneXml(xml: string, onProgress?: (message: string) => void): Promise<void> {
     if (!this.mjModel || !this.mjData) throw new Error("No active simulation to replace");
     if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running || this.motionController.isMoving || this.gripperController.isActive || this.waitController.isWaiting) throw new Error("Stop the active workflow before applying a scene");
