@@ -4,7 +4,7 @@ import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
-import { createDefaultWorkcellDefinition, type SceneComponentToggles, type SceneVariationProfile } from "../scene/DefaultWorkcell";
+import type { SceneComponentToggles, SceneVariationProfile } from "../scene/DefaultWorkcell";
 import type { SceneDefinition } from "../scene/SceneModel";
 import { listDefaultSceneAssets } from "../scene/DefaultSceneAssets";
 
