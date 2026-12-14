@@ -17,7 +17,7 @@ interface SimulationConfiguration {
 }
 ```
 
-The assembler may merge their MJCF into one MuJoCo model, but neither domain owns the other's configuration. Scene definitions should remain reusable across different robot choices.
+`RobotLoader` loads the selected robot model independently. `SimulationAssembler` then combines that model MJCF with the selected scene output for MuJoCo compilation. The assembler may merge their MJCF into one MuJoCo model, but neither domain owns the other's configuration. Scene definitions should remain reusable across different robot choices.
 
 ## Guiding principles
 
@@ -53,7 +53,7 @@ SceneDefinition + SceneAssetRegistry
 
 ## Current migration strategy
 
-The generic composer applies build-phase `SceneDefinition.variation` rules. Reset-phase rules are exposed by the variation engine but still need to be wired into the runtime adapter. The current UI and runtime still consume the legacy stacking variation profile. `composeDefaultWorkcell` is retained as a compatibility adapter: it translates that profile into a declarative scene definition and delegates to the generic composer. New scene types should be added as assets and scene definitions, not as more stacking-specific branches in the generic composition pipeline.
+The generic composer applies build-phase `SceneDefinition.variation` rules. Reset-phase rules are exposed by the variation engine but still need to be wired into the runtime adapter. `RobotLoader` now loads and patches robot MJCF without generating scene entities. `SimulationAssembler` owns the application-level join between that model and a scene preset. The current UI and runtime still consume the legacy stacking variation profile. `composeDefaultWorkcell` is retained as a compatibility adapter: it translates that profile into a declarative scene definition and delegates to the generic composer. The legacy selector value `franka_panda_stack` is resolved in `MujocoSim` into a Panda model plus a stacking scene preset; it is not a robot model in the scene registry. New scene types should be added as assets and scene definitions, not as more stacking-specific branches in the generic composition pipeline.
 
 ## Deliberate non-goals for this stage
 
