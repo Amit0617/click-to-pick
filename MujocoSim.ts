@@ -23,6 +23,7 @@ import { MujocoData, MujocoModel, MujocoModule, PickTargetSelection } from "./ty
 import { getName } from "./utils/StringUtils";
 import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, generateCubePlacements, type SceneComponentToggles, type SceneVariationProfile } from "./scene/DefaultWorkcell";
 import { stripGeneratedSceneComponents } from "./scene/SceneComposer";
+import type { SceneDefinition } from "./scene/SceneModel";
 
 export interface ExecutionEvent {
   id: number;
@@ -67,6 +68,7 @@ export class MujocoSim {
   private isStacking = false;
   private sceneVariationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION;
   private sceneComponentToggles: SceneComponentToggles = { ...DEFAULT_SCENE_COMPONENTS };
+  private sceneDefinition: SceneDefinition | null = null;
   private authoredSceneXml = "";
   private composedSceneXml = "";
   private nextVariationSeed = DEFAULT_STACKING_VARIATION.seed + 1;
@@ -279,6 +281,7 @@ export class MujocoSim {
     sceneOverride?: string,
     variationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION,
     componentToggles: SceneComponentToggles = DEFAULT_SCENE_COMPONENTS,
+    sceneDefinition?: SceneDefinition,
   ) {
     const isStacking = robotId === "franka_panda_stack";
     const robotModelId = isStacking ? "franka_emika_panda" : robotId;
@@ -286,6 +289,7 @@ export class MujocoSim {
     this.activeScenePreset = isStacking ? "stacking-workcell" : "single-pick-workcell";
     this.sceneVariationProfile = variationProfile;
     this.sceneComponentToggles = { ...componentToggles };
+    this.sceneDefinition = sceneDefinition ?? null;
     this.nextVariationSeed = variationProfile.seed + 1;
     this.lastVariationSeed = variationProfile.seed;
     const loader = new RobotLoader(this.mujoco);
@@ -302,6 +306,7 @@ export class MujocoSim {
       variation: variationProfile,
       components: componentToggles,
       seed: variationProfile.seed,
+      sceneDefinition,
     });
     this.mujoco.FS.writeFile(`/working/${sceneFile}`, assembly.mjcf);
     this.authoredSceneXml = stripGeneratedSceneComponents(authoredSceneXml);
@@ -683,7 +688,7 @@ export class MujocoSim {
     };
   }
   /** Compile and install edited MJCF without destroying the active model on failure. */
-  async applySceneXml(xml: string, onProgress?: (message: string) => void, variationProfile: SceneVariationProfile = this.sceneVariationProfile, componentToggles: SceneComponentToggles = this.sceneComponentToggles): Promise<void> {
+  async applySceneXml(xml: string, onProgress?: (message: string) => void, variationProfile: SceneVariationProfile = this.sceneVariationProfile, componentToggles: SceneComponentToggles = this.sceneComponentToggles, sceneDefinition: SceneDefinition | null = this.sceneDefinition): Promise<void> {
     if (!this.mjModel || !this.mjData) throw new Error("No active simulation to replace");
     if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running || this.motionController.isMoving || this.gripperController.isActive || this.waitController.isWaiting) throw new Error("Stop the active workflow before applying a scene");
     const loader = new RobotLoader(this.mujoco);
@@ -701,6 +706,7 @@ export class MujocoSim {
       variation: variationProfile,
       components: componentToggles,
       seed: variationProfile.seed,
+      sceneDefinition: sceneDefinition ?? undefined,
     });
     this.mujoco.FS.writeFile("/working/scene.xml", assembly.mjcf);
     const nextComposedSceneXml = assembly.mjcf;
@@ -744,6 +750,7 @@ export class MujocoSim {
       this.composedSceneXml = nextComposedSceneXml;
       this.sceneVariationProfile = variationProfile;
       this.sceneComponentToggles = { ...componentToggles };
+      this.sceneDefinition = sceneDefinition;
       this.nextVariationSeed = variationProfile.seed + 1;
       this.lastVariationSeed = variationProfile.seed;
       previousData.delete(); previousModel.delete();
