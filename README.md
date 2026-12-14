@@ -6,7 +6,7 @@ A browser-based robotics development workspace built around MuJoCo WebAssembly, 
 
 The application is organized as a small robotics IDE around the live simulation viewport:
 
-- **Scene** — inspect the loaded scene hierarchy, select cube bodies, edit their live world-frame XYZ transforms, refresh object state, and export a scene-layout JSON file. Transform edits are applied directly to the corresponding MuJoCo free-joint state.
+- **Scene** — inspect declarative scene entities separately from compiled runtime objects, browse the registered asset catalog, enable/disable current workcell entities, edit live free-joint cube transforms, and inspect entity-to-asset references.
 - **Robot** — inspect the active Franka Panda model, TCP, gripper, and IK backend. Unsupported profile switching is deliberately disabled rather than simulated in the UI.
 - **Workflow** — author Mistreevous MDSL behavior trees, browse the robot action catalog, load or execute workflows, save reusable skills in browser storage, and export definitions as `.mdsl`.
 - **Experiments** — run sequential ground-truth trials, inspect per-trial pass/fail and duration, and export CSV metrics.
@@ -73,10 +73,10 @@ The scene subsystem is independent of robot configuration. See [scene/ARCHITECTU
 - `scene/SceneComposer.ts` is the generic MJCF composer. `scene/DefaultSceneAssets.ts` and `scene/DefaultWorkcell.ts` provide the current stacking and single-pick example assets/preset.
 - `SimulationConfiguration.ts` defines the application-level configuration that references one scene and a separate list of robot instances. `SimulationAssembler.ts` combines the selected scene preset with the separately loaded robot model.
 
-The generic scene model is now the composition foundation; the current UI still edits the legacy stacking profile. Robot loading no longer generates scene assets: `RobotLoader` loads and patches the robot model, then `SimulationAssembler` composes the selected environment. The next migration step is to make scene presets fully declarative and move scene editing to entity/asset definitions. Do not add robot-specific behavior to the scene registry.
+The generic scene model is the composition foundation. The Scene workspace now derives its entity hierarchy from `createDefaultWorkcellDefinition`, and its asset library is populated from the registered asset catalog. Entity enablement is edited in the hierarchy; the variation controls remain a compatibility editor for the default stacking preset. Robot loading no longer generates scene assets: `RobotLoader` loads and patches the robot model, then `SimulationAssembler` composes the selected environment. The next migration step is to persist arbitrary scene definitions and support adding/removing registered assets without preset-specific toggles. Do not add robot-specific behavior to the scene registry.
 
 ## Current scope and extension points
 
-The current workspace is a simulation-first IDE. The loaded scene is the Franka Panda workcell. Full MJCF editing/recompilation, object creation/deletion, persistent fixture/geometry authoring, robot profile switching, and deployment to physical controllers remain future work. The Scene panel currently edits transforms of existing free-joint cube bodies only. These should be added behind explicit robot, scene, and transport adapters rather than coupling hardware-specific behavior to the browser simulation loop.
+The current workspace is a simulation-first IDE. The loaded scene is the Franka Panda workcell. Full MJCF editing/recompilation, object creation/deletion, persistent fixture/geometry authoring, robot profile switching, and deployment to physical controllers remain future work. The Scene panel currently edits transforms of existing free-joint cube bodies; entity parameter editing and arbitrary asset insertion/removal are not yet wired to recompilation. These should be added behind explicit robot, scene, and transport adapters rather than coupling hardware-specific behavior to the browser simulation loop.
 
 See [behavior/README.md](behavior/README.md) for the action contract and behavior-tree execution semantics.
