@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - ide-workspace
+      - scene-composition
   pull_request:
 
 jobs:
