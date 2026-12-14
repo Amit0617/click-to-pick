@@ -5,7 +5,7 @@
 
 
 import { MujocoModule } from "./types";
-import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, composeDefaultWorkcell, type SceneComponentToggles, type SceneVariationProfile } from "./scene/SceneComposer";
+import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, composeDefaultWorkcell, stripGeneratedSceneComponents, type SceneComponentToggles, type SceneVariationProfile } from "./scene/SceneComposer";
 
 /**
  * RobotLoader
@@ -80,8 +80,8 @@ export class RobotLoader {
             // from the current component toggles and variation profile below.
             onProgress?.(`Applying edited scene ${sceneFile}...`);
             ensureParentDirectory(sceneFile);
-            authoredSceneXml = sceneOverride;
-            const patchedXml = this.patchSingleRobot(sceneFile, sceneFile, isStacking, sceneOverride);
+            authoredSceneXml = stripGeneratedSceneComponents(sceneOverride);
+            const patchedXml = this.patchSingleRobot(sceneFile, sceneFile, isStacking, authoredSceneXml);
             rootXml = composeDefaultWorkcell(patchedXml, isStacking, variationProfile, variationProfile.seed, componentToggles);
             this.mujoco.FS.writeFile(`/working/${sceneFile}`, rootXml);
         } else {
