@@ -4,11 +4,13 @@ import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
-import { SCENE_COMPONENTS, type SceneComponentToggles, type SceneVariationProfile } from "../scene/DefaultWorkcell";
+import { createDefaultWorkcellDefinition, SCENE_COMPONENTS, type SceneComponentToggles, type SceneVariationProfile } from "../scene/DefaultWorkcell";
+import { listDefaultSceneAssets } from "../scene/DefaultSceneAssets";
 
 export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
 interface SavedWorkflowSkill { id: string; name: string; definition: string; updatedAt: string }
+const DEFAULT_ASSET_CATALOG = listDefaultSceneAssets();
 interface RoboticsIDEProps {
   isDarkMode: boolean; themeName: DockThemeName; onThemeChange: (theme: DockThemeName) => void;
   sceneContainerRef: (element: HTMLDivElement | null) => void;
@@ -42,6 +44,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [variationDraft, setVariationDraft] = useState<SceneVariationProfile>(p.sceneVariationProfile);
   const [componentDraft, setComponentDraft] = useState<SceneComponentToggles>({ ...p.sceneComponents });
   const [applyingComposition, setApplyingComposition] = useState(false);
+  const [selectedSceneEntityId, setSelectedSceneEntityId] = useState<string | null>(null);
+  const [assetCatalogExpanded, setAssetCatalogExpanded] = useState(false);
+  const sceneDefinition = createDefaultWorkcellDefinition(true, variationDraft, componentDraft);
+  const selectedSceneEntity = sceneDefinition.entities.find(entity => entity.id === selectedSceneEntityId) ?? null;
+  const selectedSceneAsset = selectedSceneEntity ? DEFAULT_ASSET_CATALOG.find(asset => asset.id === selectedSceneEntity.asset) ?? null : null;
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
   const [skillName, setSkillName] = useState("Pick and place");
   const [savedSkills, setSavedSkills] = useState<SavedWorkflowSkill[]>(() => {
@@ -179,19 +186,47 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           <div className="robotics-surface rounded-lg border overflow-hidden">
             <div className="robotics-toolbar px-2.5 py-2 flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold"><span>Scene hierarchy</span><button onClick={p.onRefreshObjects} className="text-indigo-500 normal-case tracking-normal">Refresh</button></div>
             <div className="p-1.5 space-y-0.5">
-              <div className={"px-2 py-1.5 flex items-center gap-2 rounded text-[10px] " + subtle}><ChevronRight size={12}/><Layers3 size={13}/> world</div>
-              <div className={"pl-6 pr-2 py-1.5 flex items-center gap-2 text-[10px] " + subtle}><ChevronRight size={12}/><Bot size={13}/> franka_panda</div>
-              <div className={"pl-6 pr-2 py-1.5 flex items-center gap-2 text-[10px] " + subtle}><ChevronRight size={12}/><Box size={13}/> ground</div>
-              <div className={"pl-6 pr-2 py-1.5 flex items-center gap-2 text-[10px] " + subtle}><ChevronRight size={12}/><Box size={13}/> stack_base</div>
-              <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Objects · {p.objects.length}</div>
-              {p.objects.map(o => <button key={o.bodyId} onClick={() => setSelectedBody(o.bodyId)} className={"w-full text-left pl-9 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
-              {!p.objects.length && <div className={"pl-9 py-2 text-[10px] " + subtle}>Read scene to populate objects.</div>}
+              <div className={"px-2 py-1.5 flex items-center gap-2 rounded text-[10px] " + subtle}><ChevronRight size={12}/><Layers3 size={13}/> {sceneDefinition.id}</div>
+              <div className={"pl-6 pt-1 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Scene entities · {sceneDefinition.entities.length}</div>
+              {sceneDefinition.entities.map(entity => {
+                const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
+                const active = selectedSceneEntityId === entity.id;
+                return <button key={entity.id} onClick={() => { setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (active ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}>
+                  <ChevronRight size={11}/><Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{entity.enabled === false ? "off" : asset?.kind ?? "asset"}</span>
+                </button>;
+              })}
+              <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {p.objects.length}</div>
+              {p.objects.map(o => <button key={o.bodyId} onClick={() => { setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
+              {!p.objects.length && <div className={"pl-7 py-2 text-[10px] " + subtle}>No runtime objects detected.</div>}
             </div>
           </div>
+          <section className="robotics-surface rounded-lg border overflow-hidden">
+            <button onClick={() => setAssetCatalogExpanded(value => !value)} aria-expanded={assetCatalogExpanded} className={"w-full px-3 py-2.5 flex items-center justify-between text-left " + input}>
+              <span><span className="block text-[10px] font-semibold">Asset library</span><span className={"block text-[9px] mt-0.5 " + subtle}>Registered reusable scene assets · {DEFAULT_ASSET_CATALOG.length}</span></span>
+              <ChevronRight size={13} className={"transition-transform " + (assetCatalogExpanded ? "rotate-90" : "")}/>
+            </button>
+            {assetCatalogExpanded && <div className={"border-t p-2 space-y-1 " + line}>
+              {DEFAULT_ASSET_CATALOG.map(asset => {
+                const present = sceneDefinition.entities.some(entity => entity.asset === asset.id && entity.enabled !== false);
+                return <div key={asset.id} className="px-2 py-2 rounded hover:bg-[var(--app-hover)]">
+                  <div className="flex items-center gap-2"><Box size={12} className="text-indigo-500"/><span className="text-[10px] font-medium flex-1">{asset.label}</span><span className={"text-[8px] uppercase tracking-wider " + subtle}>{asset.kind}</span></div>
+                  <p className={"pl-5 mt-1 text-[9px] leading-relaxed " + subtle}>{asset.description}</p>
+                  <div className={"pl-5 mt-1 text-[8px] uppercase tracking-wider " + (present ? "text-emerald-500" : subtle)}>{present ? "Used by current scene" : "Registered · not in current preset"}</div>
+                </div>;
+              })}
+            </div>}
+          </section>
+          {selectedSceneEntity && <section className="robotics-surface rounded-lg border p-3 space-y-2">
+            <div className="text-[9px] uppercase tracking-widest text-indigo-500 font-semibold">Entity inspector</div>
+            <div className="font-semibold text-[11px]">{selectedSceneEntity.id}</div>
+            <div className="grid grid-cols-2 gap-2 text-[9px]"><span className={subtle}>Asset</span><span className="text-right">{selectedSceneEntity.asset}</span><span className={subtle}>Kind</span><span className="text-right">{selectedSceneAsset?.kind ?? "Unknown"}</span><span className={subtle}>State</span><span className="text-right">{selectedSceneEntity.enabled === false ? "Disabled" : "Enabled"}</span></div>
+            <div className={"border-t pt-2 " + line}><div className={"text-[9px] mb-1 " + subtle}>Parameters</div><pre className="text-[9px] leading-relaxed whitespace-pre-wrap break-all">{JSON.stringify(selectedSceneEntity.parameters ?? {}, null, 2)}</pre></div>
+            <p className={"text-[9px] leading-relaxed " + subtle}>Entity identity and asset reference come from the declarative scene definition. Parameter editing is the next inspector capability.</p>
+          </section>}
           <section className="robotics-surface rounded-lg border p-3 space-y-3">
             <div className="flex items-center justify-between">
-              <div><div className="font-semibold">Scene composition</div><div className={"text-[9px] mt-0.5 " + subtle}>Generated components · applied separately from authored MJCF</div></div>
-              <span className={"text-[9px] " + subtle}>MJCF + profile</span>
+              <div><div className="font-semibold">Variation & preset options</div><div className={"text-[9px] mt-0.5 " + subtle}>Compatibility controls for the default workcell</div></div>
+              <span className={"text-[9px] " + subtle}>Preset</span>
             </div>
             <div className="space-y-2">
               {SCENE_COMPONENTS.filter(component => component.id !== "single-pick-object").map(component => (
