@@ -20,6 +20,7 @@ import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
 import { State } from "mistreevous";
 import { MujocoData, MujocoModel, MujocoModule, PickTargetSelection } from "./types";
 import { getName } from "./utils/StringUtils";
+import { DEFAULT_STACKING_VARIATION, generateCubePlacements } from "./scene/SceneComposer";
 
 export interface ExecutionEvent {
   id: number;
@@ -62,6 +63,7 @@ export class MujocoSim {
   private lastExecutionError: string | null = null;
   private firstIkEnable = true; // Track first enable to enforce default rotation
   private isStacking = false;
+  private nextVariationSeed = DEFAULT_STACKING_VARIATION.seed + 1;
   private activeRobotId = "franka_panda_stack";
   private trayBodyId = -1;
   private droppedCount = 0;
@@ -352,59 +354,36 @@ export class MujocoSim {
   }
 
   private randomizeCubes() {
-    if (!this.mjModel || !this.mjData) return;
-    const positions: Array<{ x: number; y: number }> = [];
+    if (!this.mjModel || !this.mjData || !this.isStacking) return;
 
-    for (let i = 0; i < this.mjModel.nbody; i++) {
-      const name = getName(this.mjModel, this.mjModel.name_bodyadr[i]);
-      if (name.startsWith("cube")) {
-        let x = 0;
-        let y = 0;
-        let valid = false;
-        let attempts = 0;
-        while (!valid && attempts < 100) {
-          const minR = 0.35;
-          const maxR = 0.8;
-          const r = Math.sqrt(
-            Math.random() * (maxR * maxR - minR * minR) + minR * minR,
-          );
-          const theta = Math.random() * 2 * Math.PI;
-          x = r * Math.cos(theta);
-          y = r * Math.sin(theta);
-          valid = true;
-          const distStack = Math.sqrt((x - 0.6) ** 2 + (y - 0) ** 2);
-          if (distStack < 0.35) valid = false;
-          if (valid) {
-            for (const p of positions) {
-              if ((p.x - x) ** 2 + (p.y - y) ** 2 < 0.004) {
-                valid = false;
-                break;
-              }
-            }
-          }
-          attempts++;
-        }
-        if (valid) {
-          positions.push({ x, y });
-
-          // Assuming body_jntadr exists in the model wrapper or bindings
-          // Standard MuJoCo has body_jntadr.
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const jntIdVal = (this.mjModel as any).body_jntadr[i];
-          if (jntIdVal >= 0) {
-            const qp = this.mjModel.jnt_qposadr[jntIdVal];
-            this.mjData.qpos[qp] = x;
-            this.mjData.qpos[qp + 1] = y;
-            this.mjData.qpos[qp + 2] = 0.02;
-            // Orientation (Identity)
-            this.mjData.qpos[qp + 3] = 1;
-            this.mjData.qpos[qp + 4] = 0;
-            this.mjData.qpos[qp + 5] = 0;
-            this.mjData.qpos[qp + 6] = 0;
-          }
-        }
-      }
+    const cubeBodyIds: number[] = [];
+    for (let bodyId = 0; bodyId < this.mjModel.nbody; bodyId++) {
+      const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
+      if (name.startsWith("cube")) cubeBodyIds.push(bodyId);
     }
+    if (cubeBodyIds.length === 0) return;
+
+    // Reset consumes the same variation engine as initial scene composition.
+    // The seed advances per reset, making each episode different but reproducible.
+    const profile = { ...DEFAULT_STACKING_VARIATION, objectCount: cubeBodyIds.length };
+    const placements = generateCubePlacements(profile, this.nextVariationSeed++);
+
+    placements.forEach((placement, index) => {
+      const bodyId = cubeBodyIds[index];
+      const jointId = (this.mjModel as unknown as { body_jntadr: Int32Array }).body_jntadr[bodyId];
+      if (jointId < 0 || jointId >= this.mjModel!.njnt) {
+        throw new Error("Cube body " + placement.name + " has no free joint and cannot be randomized");
+      }
+
+      const qpos = this.mjModel!.jnt_qposadr[jointId];
+      this.mjData!.qpos[qpos] = placement.x;
+      this.mjData!.qpos[qpos + 1] = placement.y;
+      this.mjData!.qpos[qpos + 2] = placement.z;
+      this.mjData!.qpos[qpos + 3] = 1;
+      this.mjData!.qpos[qpos + 4] = 0;
+      this.mjData!.qpos[qpos + 5] = 0;
+      this.mjData!.qpos[qpos + 6] = 0;
+    });
   }
 
   private startLoop() {
