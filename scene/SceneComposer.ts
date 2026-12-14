@@ -156,8 +156,8 @@ export function composeSceneXml(
   components: SceneComponent[],
 ): string {
   if (components.length === 0) return baseXml;
-  const closingWorldbody = /<\\/worldbody\\s*>/i;
-  if (!/<worldbody\\b[^>]*>/i.test(baseXml) || !closingWorldbody.test(baseXml)) {
+  const closingWorldbody = /<\/worldbody\s*>/i;
+  if (!/<worldbody\b[^>]*>/i.test(baseXml) || !closingWorldbody.test(baseXml)) {
     throw new Error("Cannot compose scene: MJCF must contain a complete <worldbody> element");
   }
 
