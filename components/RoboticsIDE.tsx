@@ -278,7 +278,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       <IDEWorkbench
         context={{
           dark, theme: dockTheme, sceneContainerRef: p.sceneContainerRef, objectCount: p.objects.length,
-          sceneXml: p.sceneXml, onReloadScene: p.onReloadScene, sceneNotice: p.sceneNotice,
+          sceneXml: p.sceneXml, composedSceneXml: p.composedSceneXml, onReloadScene: p.onReloadScene, sceneNotice: p.sceneNotice,
           workflowRunning: p.workflowRunning, workflowDraft: p.workflowDraft,
           workflowNotice: p.workflowNotice, onWorkflowDraftChange: p.onWorkflowDraftChange,
           onLoadWorkflow: p.onLoadWorkflow, onRunWorkflow: p.onRunWorkflow, onStopWorkflow: p.onStopWorkflow,
