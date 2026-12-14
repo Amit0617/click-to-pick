@@ -109,6 +109,10 @@ export function createSeededRandom(seed: number): () => number {
   };
 }
 
+function centerXIsFinite(center: readonly [number, number]): boolean {
+  return Number.isFinite(center[0]) && Number.isFinite(center[1]);
+}
+
 export function generateCubePlacements(
   profile: SceneVariationProfile,
   seed = profile.seed,
@@ -124,6 +128,8 @@ export function generateCubePlacements(
   if (!Number.isFinite(minRadius) || !Number.isFinite(maxRadius) || minRadius < 0 || maxRadius <= minRadius) {
     throw new Error("Scene variation spawn region must have maxRadius > minRadius >= 0");
   }
+  if (!Number.isInteger(seed)) throw new Error("Scene variation seed must be an integer");
+  if (!centerXIsFinite(profile.spawnRegion.center)) throw new Error("Scene variation spawn center must be finite");
   if (!Number.isFinite(profile.minimumSeparation) || profile.minimumSeparation < 0) {
     throw new Error("Scene variation minimumSeparation must be a non-negative number");
   }
@@ -132,7 +138,7 @@ export function generateCubePlacements(
   }
   if (!Number.isFinite(profile.objectHeight)) throw new Error("Scene variation objectHeight must be finite");
   for (const zone of profile.keepOutZones) {
-    if (!Number.isFinite(zone.radius) || zone.radius < 0) {
+    if (!Number.isFinite(zone.center[0]) || !Number.isFinite(zone.center[1]) || !Number.isFinite(zone.radius) || zone.radius < 0) {
       throw new Error(`Keep-out zone "${zone.id}" must have a non-negative radius`);
     }
   }
