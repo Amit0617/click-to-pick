@@ -46,6 +46,7 @@ export class RenderSystem {
     private camAnimDuration = 0;
     private workspaceOffsetPx = 0;
     private resizeObserver: ResizeObserver;
+    private objectTransform: TransformControls | null = null;
 
     constructor(container: HTMLElement, mujoco: MujocoModule) {
         this.container = container;
@@ -134,6 +135,7 @@ export class RenderSystem {
     }
 
     initScene(mjModel: MujocoModel) {
+        this.detachObjectTransform();
         this.bodies.forEach(b => this.simGroup.remove(b));
         this.bodies = [];
         
@@ -202,6 +204,39 @@ export class RenderSystem {
         });
 
         this.renderer.render(this.scene, this.camera); 
+    }
+
+    /** Attach a translate gizmo to a live free-joint object. */
+    selectBodyForTransform(bodyId: number | null, onChange?: (position: THREE.Vector3) => void) {
+        this.detachObjectTransform();
+        if (bodyId === null) return;
+        const body = this.bodies[bodyId];
+        if (!body) return;
+        const control = new TransformControls(this.camera, this.renderer.domElement);
+        control.setMode("translate");
+        control.setSpace("world");
+        control.addEventListener("dragging-changed", (event: { value: boolean }) => {
+            this.controls.enabled = !event.value;
+        });
+        if (onChange) {
+            control.addEventListener("objectChange", () => {
+                const object = control.object;
+                if (object) onChange(object.position.clone());
+            });
+        }
+        this.objectTransform = control;
+        this.scene.add(control.getHelper());
+        control.attach(body);
+        this.renderer.render(this.scene, this.camera);
+    }
+
+    detachObjectTransform() {
+        if (!this.objectTransform) return;
+        this.objectTransform.detach();
+        this.scene.remove(this.objectTransform.getHelper());
+        this.objectTransform.dispose();
+        this.objectTransform = null;
+        this.controls.enabled = true;
     }
 
     private initContactMarkers() {
@@ -367,6 +402,7 @@ export class RenderSystem {
         window.removeEventListener('resize', this.onResize);
         this.resizeObserver.disconnect();
         this.renderer.dispose();
+        this.detachObjectTransform();
         this.controls.dispose();
         if (this.renderer.domElement.parentElement === this.container) {
             this.container.removeChild(this.renderer.domElement);
