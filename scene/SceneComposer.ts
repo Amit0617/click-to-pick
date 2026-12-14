@@ -78,18 +78,6 @@ export function createSeededRandom(seed: number): () => number {
   };
 }
 
-function isInsideKeepOutZone(
-  x: number,
-  y: number,
-  zones: CircleKeepOutZone[],
-): boolean {
-  return zones.some(([cx, cy] => {
-    const dx = x - cx;
-    const dy = y - cy;
-    return dx * dx + dy * dy < zones.find(zone => zone.center[0] === cx && zone.center[1] === cy)!.radius ** 2;
-  }));
-}
-
 /**
  * Generate non-overlapping placements from a profile.
  * Throws rather than silently returning fewer objects when constraints cannot
@@ -175,10 +163,10 @@ export function composeSceneXml(
 
   const componentXml = components.map(component => {
     if (!component.id.trim()) throw new Error("Scene components require a stable id");
-    return `\\n    <!-- scene-component:${component.id} -->\\n    ${component.worldbodyXml}`;
+    return `\n    <!-- scene-component:${component.id} -->\n    ${component.worldbodyXml}`;
   }).join("");
 
-  return baseXml.replace(closingWorldbody, `${componentXml}\\n  </worldbody>`);
+  return baseXml.replace(closingWorldbody, `${componentXml}\n  </worldbody>`);
 }
 
 /** Compose the demo workcell from independent, named scene components. */
