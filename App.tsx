@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { v4 as uuidv4 } from "uuid";
 import { MujocoSim } from "./MujocoSim";
-import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, type SceneComponentToggles, type SceneVariationProfile } from "./scene/SceneComposer";
+import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, type SceneComponentToggles, type SceneVariationProfile } from "./scene/DefaultWorkcell";
 import { RoboticsIDE } from "./components/RoboticsIDE";
 import { DOCK_THEMES, type DockThemeName } from "./components/dockThemes";
 import "./components/robotics-theme.css";
