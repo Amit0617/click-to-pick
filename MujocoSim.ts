@@ -66,6 +66,7 @@ export class MujocoSim {
   private sceneVariationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION;
   private sceneComponentToggles: SceneComponentToggles = { ...DEFAULT_SCENE_COMPONENTS };
   private authoredSceneXml = "";
+  private composedSceneXml = "";
   private nextVariationSeed = DEFAULT_STACKING_VARIATION.seed + 1;
   private lastVariationSeed = DEFAULT_STACKING_VARIATION.seed;
   private activeRobotId = "franka_panda_stack";
@@ -291,6 +292,7 @@ export class MujocoSim {
       componentToggles,
     );
     this.authoredSceneXml = authoredSceneXml;
+    this.composedSceneXml = this.mujoco.FS.readFile(`/working/${sceneFile}`, { encoding: "utf8" }) as string;
 
         try {
             this.mjModel = this.mujoco.MjModel.from_xml_path(`/working/${sceneFile}`);
@@ -651,13 +653,7 @@ export class MujocoSim {
 
   /** Full MJCF currently compiled by MuJoCo, including generated components. */
   getComposedSceneXml(): string | null {
-    if (!this.mjModel) return null;
-    try {
-      return this.mujoco.FS.readFile("/working/scene.xml", { encoding: "utf8" }) as string;
-    } catch (error) {
-      console.error("[Scene] Unable to read composed MJCF", error);
-      return null;
-    }
+    return this.mjModel ? this.composedSceneXml : null;
   }
 
   /** Snapshot the active scene variation inputs for experiment reproducibility. */
@@ -680,6 +676,7 @@ export class MujocoSim {
     const loader = new RobotLoader(this.mujoco);
     let nextModel: MujocoModel | null = null, nextData: MujocoData | null = null;
     const loadedScene = await loader.load(this.activeRobotId, "scene.xml", onProgress, xml, variationProfile, componentToggles);
+    const nextComposedSceneXml = this.mujoco.FS.readFile("/working/scene.xml", { encoding: "utf8" }) as string;
     try {
       onProgress?.("Compiling edited MJCF...");
       nextModel = this.mujoco.MjModel.from_xml_path("/working/scene.xml");
@@ -691,14 +688,10 @@ export class MujocoSim {
       throw new Error(`MJCF compile failed: ${error instanceof Error ? error.message : String(error)}`);
     }
     const previousModel = this.mjModel, previousData = this.mjData;
+    const previousIsStacking = this.isStacking;
     try {
       this.mjModel = nextModel; this.mjData = nextData;
       this.isStacking = this.activeRobotId === "franka_panda_stack";
-      this.authoredSceneXml = loadedScene.authoredSceneXml;
-      this.sceneVariationProfile = variationProfile;
-      this.sceneComponentToggles = { ...componentToggles };
-      this.nextVariationSeed = variationProfile.seed + 1;
-      this.lastVariationSeed = variationProfile.seed;
       this.trayBodyId = -1; this.droppedCount = 0; this.graspCandidate = null;
       this.lastExecutionError = null; this.executionEvents = []; this.executionEventSequence = 0;
       this.workflowTargets = []; this.workflowMarkerIds = []; this.workflowTargetIndex = -1; this.currentWorkflowPlan = null;
@@ -720,10 +713,17 @@ export class MujocoSim {
       this.ikSys.target.position.set(0, 0, 0.45);
       this.firstIkEnable = true; this.userIkEnabled = false;
       this.sequenceAnimator.init(nextModel, this.isStacking, addr => getName(nextModel!, addr));
+      this.authoredSceneXml = loadedScene.authoredSceneXml;
+      this.composedSceneXml = nextComposedSceneXml;
+      this.sceneVariationProfile = variationProfile;
+      this.sceneComponentToggles = { ...componentToggles };
+      this.nextVariationSeed = variationProfile.seed + 1;
+      this.lastVariationSeed = variationProfile.seed;
       previousData.delete(); previousModel.delete();
       onProgress?.("Scene applied successfully");
     } catch (error) {
       this.mjModel = previousModel; this.mjData = previousData;
+      this.isStacking = previousIsStacking;
       nextData.delete(); nextModel.delete();
       throw new Error(`Unable to install compiled scene: ${error instanceof Error ? error.message : String(error)}`);
     }
