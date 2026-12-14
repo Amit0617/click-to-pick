@@ -15,6 +15,7 @@ export interface IDEWorkbenchProps {
   sceneContainerRef: (element: HTMLDivElement | null) => void;
   objectCount: number;
   sceneXml: string;
+  composedSceneXml: string;
   onReloadScene: (xml: string) => Promise<void>;
   sceneNotice: string | null;
   workflowRunning: boolean;
@@ -77,34 +78,40 @@ function MjcfDocumentPanel() {
   const [draft, setDraft] = useState(p.sceneXml);
   const [applying, setApplying] = useState(false);
   const [scrollTop, setScrollTop] = useState(0);
+  const [view, setView] = useState<"authored" | "composed">("authored");
   useEffect(() => setDraft(p.sceneXml), [p.sceneXml]);
   const input = "robotics-control", line = "robotics-border", subtle = "robotics-muted";
-  const dirty = draft !== p.sceneXml, lineCount = draft.split("\n").length;
+  const dirty = draft !== p.sceneXml, authored = view === "authored";
+  const displayValue = authored ? draft : p.composedSceneXml;
+  const lineCount = displayValue.split("\n").length;
   const exportFile = () => {
-    const url = URL.createObjectURL(new Blob([draft], { type: "application/xml" }));
-    const a = document.createElement("a"); a.href = url; a.download = "scene.xml"; a.click(); URL.revokeObjectURL(url);
+    const url = URL.createObjectURL(new Blob([displayValue], { type: "application/xml" }));
+    const a = document.createElement("a"); a.href = url; a.download = authored ? "scene-authored.xml" : "scene-composed.xml"; a.click(); URL.revokeObjectURL(url);
   };
   const apply = async () => { setApplying(true); try { await p.onReloadScene(draft); } finally { setApplying(false); } };
   return <div className="robotics-document flex h-full min-h-0 flex-col">
     <div className="robotics-toolbar flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2">
-      <div className="min-w-0"><div className="flex items-center gap-2"><FileCode2 size={14} className="text-indigo-500"/><b className="text-[11px]">scene.xml</b><span className={"text-[9px] " + subtle}>MJCF</span><span className={"text-[9px] " + (dirty ? "text-amber-500" : "text-emerald-500")}>{dirty ? "● Modified" : "● Applied"}</span></div><div className={"mt-0.5 text-[9px] " + subtle}>MuJoCo · XML source · local buffer</div></div>
-      <div className="flex shrink-0 gap-1.5">
-        <button onClick={() => setDraft(p.sceneXml)} disabled={!dirty || applying} className={"rounded border px-2.5 py-1.5 text-[10px] disabled:opacity-40 " + input}>Revert</button>
-        <button onClick={exportFile} disabled={!draft.trim()} className={"rounded border px-2.5 py-1.5 text-[10px] disabled:opacity-40 " + input}><Download size={12} className="mr-1 inline"/>Export</button>
-        <button onClick={apply} disabled={!dirty || !draft.trim() || applying || p.workflowRunning} className="rounded bg-indigo-600 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">{applying ? "Compiling…" : "Apply"}</button>
+      <div className="min-w-0"><div className="flex items-center gap-2"><FileCode2 size={14} className="text-indigo-500"/><b className="text-[11px]">{authored ? "scene.xml" : "scene.composed.xml"}</b><span className={"text-[9px] " + subtle}>{authored ? "AUTHORED MJCF" : "GENERATED MJCF"}</span>{authored && <span className={"text-[9px] " + (dirty ? "text-amber-500" : "text-emerald-500")}>{dirty ? "● Modified" : "● Applied"}</span>}</div><div className={"mt-0.5 text-[9px] " + subtle}>{authored ? "Editable source · generated components excluded" : "Read-only compile input · authored source plus generated components"}</div></div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <div className={"flex rounded-md border p-0.5 " + line}>
+          <button onClick={() => setView("authored")} className={"rounded px-2 py-1 text-[9px] " + (authored ? "bg-indigo-600 text-white" : subtle)}>Authored</button>
+          <button onClick={() => setView("composed")} className={"rounded px-2 py-1 text-[9px] " + (!authored ? "bg-indigo-600 text-white" : subtle)}>Composed</button>
+        </div>
+        {authored && <button onClick={() => setDraft(p.sceneXml)} disabled={!dirty || applying} className={"rounded border px-2.5 py-1.5 text-[10px] disabled:opacity-40 " + input}>Revert</button>}
+        <button onClick={exportFile} disabled={!displayValue.trim()} className={"rounded border px-2.5 py-1.5 text-[10px] disabled:opacity-40 " + input}><Download size={12} className="mr-1 inline"/>Export</button>
+        {authored && <button onClick={apply} disabled={!dirty || !draft.trim() || applying || p.workflowRunning} className="rounded bg-indigo-600 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">{applying ? "Compiling…" : "Apply"}</button>}
       </div>
     </div>
-    {p.sceneNotice && <div className={"shrink-0 border-b px-4 py-2 text-[10px] " + (p.sceneNotice.startsWith("Apply failed") ? "text-rose-500" : subtle)}>{p.sceneNotice}</div>}
+    {p.sceneNotice && <div className={"shrink-0 border-b px-4 py-2 text-[10px] " + (p.sceneNotice.startsWith("Apply failed") || p.sceneNotice.startsWith("Composition failed") ? "text-rose-500" : subtle)}>{p.sceneNotice}</div>}
     <div className="relative flex min-h-0 flex-1 overflow-hidden">
       <div aria-hidden="true" className={"w-12 shrink-0 overflow-hidden border-r py-4 text-right font-mono text-[11px] leading-[1.65] " + line + " " + subtle} style={{ transform: `translateY(-${scrollTop}px)` }}>
         {Array.from({ length: lineCount }, (_, index) => <div key={index} className="px-2">{index + 1}</div>)}
       </div>
-      <textarea aria-label="MJCF source editor" value={draft} onChange={e => setDraft(e.target.value)} onScroll={e => setScrollTop(e.currentTarget.scrollTop)} spellCheck={false} autoCapitalize="off" autoComplete="off" autoCorrect="off" wrap="off" className="robotics-code-editor min-h-0 min-w-0 flex-1 resize-none overflow-auto px-4 py-4 font-mono text-[11px] leading-[1.65] outline-none whitespace-pre"/>
+      <textarea aria-label={authored ? "Authored MJCF source editor" : "Composed MJCF preview"} value={displayValue} onChange={event => authored && setDraft(event.target.value)} readOnly={!authored} onScroll={event => setScrollTop(event.currentTarget.scrollTop)} spellCheck={false} autoCapitalize="off" autoComplete="off" autoCorrect="off" wrap="off" className={"robotics-code-editor min-h-0 min-w-0 flex-1 resize-none overflow-auto px-4 py-4 font-mono text-[11px] leading-[1.65] outline-none whitespace-pre " + (!authored ? "opacity-80" : "")}/>
     </div>
-    <div className={"flex h-7 shrink-0 items-center justify-between border-t px-3 text-[9px] " + line + " " + subtle}><span>{dirty ? "Unapplied changes · running model is unchanged" : "Source matches the active compiled scene"}</span><span>{lineCount} lines · {draft.length.toLocaleString()} chars</span></div>
+    <div className={"flex h-7 shrink-0 items-center justify-between border-t px-3 text-[9px] " + line + " " + subtle}><span>{authored ? (dirty ? "Unapplied authored changes · current simulation is unchanged" : "Generated components are composed at compile time") : "Read-only output · do not edit generated component blocks here"}</span><span>{lineCount} lines · {displayValue.length.toLocaleString()} chars</span></div>
   </div>;
 }
-
 function ConsolePanel() {
   const p = useWorkbench();
   const events = [...p.executionEvents].reverse().slice(0, 100);
