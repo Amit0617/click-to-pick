@@ -63,6 +63,18 @@ Build:
 pnpm build
 ```
 
+## Scene architecture
+
+The scene subsystem is independent of robot configuration. See [scene/ARCHITECTURE.md](scene/ARCHITECTURE.md) for the domain boundary, lifecycle rules, and migration strategy.
+
+- `scene/SceneModel.ts` defines serializable scene definitions, entities, and asset contracts.
+- `scene/AssetRegistry.ts` registers reusable non-robot scene assets.
+- `scene/VariationEngine.ts` provides deterministic seeded distributions and separated object placement.
+- `scene/SceneComposer.ts` composes declarative scenes into MJCF. `composeDefaultWorkcell` is a compatibility adapter for the existing stacking and single-pick tasks.
+- `scene/SimulationConfiguration.ts` defines the application-level configuration that references one scene and a separate list of robot instances.
+
+The generic scene model is now the composition foundation; the current UI still edits the legacy stacking profile. The next migration step is to move scene editing to entity/asset definitions and introduce a simulation assembler that combines scene output with the separately configured robot MJCF. Do not add robot-specific behavior to the scene registry.
+
 ## Current scope and extension points
 
 The current workspace is a simulation-first IDE. The loaded scene is the Franka Panda workcell. Full MJCF editing/recompilation, object creation/deletion, persistent fixture/geometry authoring, robot profile switching, and deployment to physical controllers remain future work. The Scene panel currently edits transforms of existing free-joint cube bodies only. These should be added behind explicit robot, scene, and transport adapters rather than coupling hardware-specific behavior to the browser simulation loop.
