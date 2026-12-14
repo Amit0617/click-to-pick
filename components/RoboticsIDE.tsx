@@ -46,8 +46,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [componentDraft, setComponentDraft] = useState<SceneComponentToggles>({ ...p.sceneComponents });
   const [applyingComposition, setApplyingComposition] = useState(false);
   const [selectedSceneEntityId, setSelectedSceneEntityId] = useState<string | null>(null);
+  const [sceneDraft, setSceneDraft] = useState<SceneDefinition>(p.sceneDefinition);
   const [assetCatalogExpanded, setAssetCatalogExpanded] = useState(false);
-  const sceneDefinition = p.sceneDefinition;
+  const sceneDefinition = sceneDraft;
   const selectedSceneEntity = sceneDefinition.entities.find(entity => entity.id === selectedSceneEntityId) ?? null;
   const selectedSceneAsset = selectedSceneEntity ? DEFAULT_ASSET_CATALOG.find(asset => asset.id === selectedSceneEntity.asset) ?? null : null;
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
@@ -62,6 +63,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   }, [savedSkills]);
   useEffect(() => setVariationDraft(p.sceneVariationProfile), [p.sceneVariationProfile]);
   useEffect(() => setComponentDraft({ ...p.sceneComponents }), [p.sceneComponents]);
+  useEffect(() => setSceneDraft(p.sceneDefinition), [p.sceneDefinition]);
   const saveWorkflow = () => {
     const name = skillName.trim();
     if (!name || !p.workflowDraft.trim()) return;
@@ -199,6 +201,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             <div className="p-1.5 space-y-0.5">
               <div className={"px-2 py-1.5 flex items-center gap-2 rounded text-[10px] " + subtle}><ChevronRight size={12}/><Layers3 size={13}/> {sceneDefinition.id}</div>
               <div className={"pl-6 pt-1 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Scene entities · {sceneDefinition.entities.length}</div>
+              <div className="pl-6 pr-1 pb-2 flex items-center justify-between"><span className={"text-[9px] " + subtle}>Environment assets</span><span className={"text-[9px] " + subtle}>{sceneDefinition.entities.filter(entity => entity.enabled !== false).length} enabled</span></div>
               {sceneDefinition.entities.map(entity => {
                 const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
                 const active = selectedSceneEntityId === entity.id;
@@ -206,7 +209,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   <button onClick={() => { setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] " + (active ? "text-indigo-500" : subtle)}>
                     <ChevronRight size={11}/><Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{asset?.kind ?? "asset"}</span>
                   </button>
-                  <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => setComponentDraft(current => ({ ...current, [entity.id]: event.target.checked }))} className="accent-indigo-500"/>
+                  <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/>
                 </div>;
               })}
               <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {p.objects.length}</div>
@@ -223,7 +226,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               {DEFAULT_ASSET_CATALOG.map(asset => {
                 const present = sceneDefinition.entities.some(entity => entity.asset === asset.id && entity.enabled !== false);
                 return <div key={asset.id} className="px-2 py-2 rounded hover:bg-[var(--app-hover)]">
-                  <div className="flex items-center gap-2"><Box size={12} className="text-indigo-500"/><span className="text-[10px] font-medium flex-1">{asset.label}</span><span className={"text-[8px] uppercase tracking-wider " + subtle}>{asset.kind}</span></div>
+                  <div className="flex items-center gap-2"><Box size={12} className="text-indigo-500"/><span className="text-[10px] font-medium flex-1">{asset.label}</span><span className={"text-[8px] uppercase tracking-wider " + subtle}>{asset.kind}</span>{!sceneDefinition.entities.some(entity => entity.asset === asset.id) && <button onClick={() => { const id = `${asset.id}-${Date.now().toString(36)}`; const parameters = asset.id === "stacking-cube-population" ? { profile: variationDraft } : asset.id === "stacking-destination" ? { x: 0.6, y: 0, z: 0 } : {}; setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: asset.id, enabled: true, parameters }] })); setSelectedSceneEntityId(id); }} className="text-[9px] text-indigo-500 hover:underline">Add</button>}</div>
                   <p className={"pl-5 mt-1 text-[9px] leading-relaxed " + subtle}>{asset.description}</p>
                   <div className={"pl-5 mt-1 text-[8px] uppercase tracking-wider " + (present ? "text-emerald-500" : subtle)}>{present ? "Used by current scene" : "Registered · not in current preset"}</div>
                 </div>;
@@ -233,6 +236,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           {selectedSceneEntity && <section className="robotics-surface rounded-lg border p-3 space-y-2">
             <div className="text-[9px] uppercase tracking-widest text-indigo-500 font-semibold">Entity inspector</div>
             <div className="font-semibold text-[11px]">{selectedSceneEntity.id}</div>
+            <button onClick={() => { setSceneDraft(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== selectedSceneEntity.id) })); setSelectedSceneEntityId(null); }} className="text-[9px] text-rose-500 hover:underline">Remove entity from scene</button>
             <div className="grid grid-cols-2 gap-2 text-[9px]"><span className={subtle}>Asset</span><span className="text-right">{selectedSceneEntity.asset}</span><span className={subtle}>Kind</span><span className="text-right">{selectedSceneAsset?.kind ?? "Unknown"}</span><span className={subtle}>State</span><span className="text-right">{selectedSceneEntity.enabled === false ? "Disabled" : "Enabled"}</span></div>
             <div className={"border-t pt-2 " + line}><div className={"text-[9px] mb-1 " + subtle}>Parameters</div><pre className="text-[9px] leading-relaxed whitespace-pre-wrap break-all">{JSON.stringify(selectedSceneEntity.parameters ?? {}, null, 2)}</pre></div>
             <p className={"text-[9px] leading-relaxed " + subtle}>Entity identity and asset reference come from the declarative scene definition. Parameter editing is the next inspector capability.</p>
@@ -253,7 +257,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <label className={"text-[9px] " + subtle}>Base clearance<input type="number" min="0" step="0.01" value={variationDraft.keepOutZones[0]?.radius ?? 0} onChange={event => setVariationDraft(current => ({ ...current, keepOutZones: current.keepOutZones.map((zone, index) => index === 0 ? { ...zone, radius: Math.max(0, Number(event.target.value) || 0) } : zone) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
               <label className={"text-[9px] " + subtle}>Object height<input type="number" min="0" step="0.005" value={variationDraft.objectHeight} onChange={event => setVariationDraft(current => ({ ...current, objectHeight: Math.max(0, Number(event.target.value) || 0) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
             </div>
-            <button onClick={async () => { setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, createDefaultWorkcellDefinition(true, variationDraft, componentDraft)); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius} className="w-full rounded-md bg-indigo-600 hover:bg-indigo-500 text-white py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Composing…" : "Apply composition"}</button>
+            <button onClick={async () => { setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, { ...sceneDraft, entities: sceneDraft.entities.map(entity => entity.asset === "stacking-cube-population" ? { ...entity, parameters: { ...(entity.parameters ?? {}), profile: variationDraft } } : entity) }); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius} className="w-full rounded-md bg-indigo-600 hover:bg-indigo-500 text-white py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Composing…" : "Apply composition"}</button>
             <p className={"text-[9px] leading-relaxed " + subtle}>A fixed seed reproduces the same layout. Change it to generate another layout; reset reuses the active profile with the next seed.</p>
           </section>
           <div className="flex items-center justify-between"><div className="font-semibold flex items-center gap-1.5"><Settings2 size={13} className="text-indigo-500"/> Transform</div><span className={"text-[9px] " + subtle}>World · metres</span></div>
