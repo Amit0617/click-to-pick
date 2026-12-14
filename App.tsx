@@ -904,6 +904,20 @@ export function App() {
     })));
   };
 
+  const handleSelectSceneObject = (bodyId: number | null) => {
+    const sim = simRef.current;
+    if (!sim) return;
+    if (bodyId === null) {
+      sim.renderSys.detachObjectTransform();
+      return;
+    }
+    sim.renderSys.selectBodyForTransform(bodyId, position => {
+      if (sim.setCubePosition(bodyId, { x: position.x, y: position.y, z: position.z })) {
+        handleRefreshWorkcell();
+      }
+    });
+  };
+
   const handleMoveSceneObject = (bodyId: number, position: { x: number; y: number; z: number }) => {
     if (!simRef.current?.setCubePosition(bodyId, position)) {
       setWorkflowNotice("This scene object cannot be repositioned through the current live-scene adapter.");
