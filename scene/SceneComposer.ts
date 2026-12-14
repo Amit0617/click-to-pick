@@ -41,9 +41,11 @@ export const SCENE_COMPONENTS: SceneComponentDefinition[] = [
   },
 ];
 
-export const DEFAULT_SCENE_COMPONENTS: SceneComponentToggles = Object.fromEntries(
-  SCENE_COMPONENTS.map(component => [component.id, component.defaultEnabled]),
-);
+export const DEFAULT_SCENE_COMPONENTS: SceneComponentToggles = {
+  "stacking-cube-population": true,
+  "stacking-destination": true,
+  "single-pick-object": true,
+};
 
 export interface CircleKeepOutZone {
   id: string;
