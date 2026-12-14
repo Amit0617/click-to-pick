@@ -4,6 +4,7 @@ import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
+import { SCENE_COMPONENTS, type SceneComponentToggles, type SceneVariationProfile } from "../scene/SceneComposer";
 
 export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
@@ -15,6 +16,8 @@ interface RoboticsIDEProps {
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; objects: WorkspaceObject[];
   sceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
+  sceneVariationProfile: SceneVariationProfile; sceneComponents: SceneComponentToggles;
+  onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles) => Promise<void>;
   targetCount: number;
   workflowRunning: boolean; workflowDraft: string; workflowNotice: string | null; onWorkflowDraftChange: (value: string) => void;
   onLoadWorkflow: (definition: string) => void; onRunWorkflow: (definition: string) => void; onStopWorkflow: () => void;
@@ -36,6 +39,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [panelWidth, setPanelWidth] = useState(360);
   const [selectedBody, setSelectedBody] = useState<number | null>(null);
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
+  const [variationDraft, setVariationDraft] = useState<SceneVariationProfile>(p.sceneVariationProfile);
+  const [componentDraft, setComponentDraft] = useState<SceneComponentToggles>({ ...p.sceneComponents });
+  const [applyingComposition, setApplyingComposition] = useState(false);
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
   const [skillName, setSkillName] = useState("Pick and place");
   const [savedSkills, setSavedSkills] = useState<SavedWorkflowSkill[]>(() => {
@@ -46,6 +52,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     try { window.localStorage.setItem("robotics-studio.skills", JSON.stringify(savedSkills)); }
     catch { /* storage unavailable */ }
   }, [savedSkills]);
+  useEffect(() => setVariationDraft(p.sceneVariationProfile), [p.sceneVariationProfile]);
+  useEffect(() => setComponentDraft({ ...p.sceneComponents }), [p.sceneComponents]);
   const saveWorkflow = () => {
     const name = skillName.trim();
     if (!name || !p.workflowDraft.trim()) return;
@@ -180,6 +188,30 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               {!p.objects.length && <div className={"pl-9 py-2 text-[10px] " + subtle}>Read scene to populate objects.</div>}
             </div>
           </div>
+          <section className="robotics-surface rounded-lg border p-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <div><div className="font-semibold">Scene composition</div><div className={"text-[9px] mt-0.5 " + subtle}>Generated components · applied separately from authored MJCF</div></div>
+              <span className={"text-[9px] " + subtle}>MJCF + profile</span>
+            </div>
+            <div className="space-y-2">
+              {SCENE_COMPONENTS.filter(component => component.id !== "single-pick-object").map(component => (
+                <label key={component.id} className="flex items-start gap-2 cursor-pointer">
+                  <input type="checkbox" checked={componentDraft[component.id] !== false} onChange={event => setComponentDraft(current => ({ ...current, [component.id]: event.target.checked }))} className="mt-0.5 accent-indigo-500"/>
+                  <span className="min-w-0"><span className="block text-[10px] font-medium">{component.label}</span><span className={"block text-[9px] leading-relaxed " + subtle}>{component.description}</span></span>
+                </label>
+              ))}
+            </div>
+            <div className={"border-t pt-3 grid grid-cols-2 gap-2 " + line}>
+              <label className={"text-[9px] " + subtle}>Cube count<input type="number" min="0" max="100" step="1" value={variationDraft.objectCount} onChange={event => setVariationDraft(current => ({ ...current, objectCount: Math.max(0, Math.min(100, Math.floor(Number(event.target.value) || 0))) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
+              <label className={"text-[9px] " + subtle}>Seed<input type="number" step="1" value={variationDraft.seed} onChange={event => setVariationDraft(current => ({ ...current, seed: Math.trunc(Number(event.target.value) || 0) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
+              <label className={"text-[9px] " + subtle}>Spawn radius · min<input type="number" min="0" step="0.01" value={variationDraft.spawnRegion.minRadius} onChange={event => setVariationDraft(current => ({ ...current, spawnRegion: { ...current.spawnRegion, minRadius: Math.max(0, Number(event.target.value) || 0) } }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
+              <label className={"text-[9px] " + subtle}>Spawn radius · max<input type="number" min="0.01" step="0.01" value={variationDraft.spawnRegion.maxRadius} onChange={event => setVariationDraft(current => ({ ...current, spawnRegion: { ...current.spawnRegion, maxRadius: Math.max(0.01, Number(event.target.value) || 0.01) } }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
+              <label className={"text-[9px] " + subtle}>Min. separation<input type="number" min="0" step="0.005" value={variationDraft.minimumSeparation} onChange={event => setVariationDraft(current => ({ ...current, minimumSeparation: Math.max(0, Number(event.target.value) || 0) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
+              <label className={"text-[9px] " + subtle}>Base clearance<input type="number" min="0" step="0.01" value={variationDraft.keepOutZones[0]?.radius ?? 0} onChange={event => setVariationDraft(current => ({ ...current, keepOutZones: current.keepOutZones.map((zone, index) => index === 0 ? { ...zone, radius: Math.max(0, Number(event.target.value) || 0) } : zone) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
+            </div>
+            <button onClick={async () => { setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius} className="w-full rounded-md bg-indigo-600 hover:bg-indigo-500 text-white py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Composing…" : "Apply composition"}</button>
+            <p className={"text-[9px] leading-relaxed " + subtle}>A fixed seed reproduces the same layout. Change it to generate another layout; reset reuses the active profile with the next seed.</p>
+          </section>
           <div className="flex items-center justify-between"><div className="font-semibold flex items-center gap-1.5"><Settings2 size={13} className="text-indigo-500"/> Transform</div><span className={"text-[9px] " + subtle}>World · metres</span></div>
           {selectedObject ? <div className="robotics-surface rounded-lg border p-3 space-y-3">
             <div className="font-semibold">{selectedObject.name}<div className={"font-normal text-[9px] mt-0.5 " + subtle}>MuJoCo body {selectedObject.bodyId} · free joint</div></div>
