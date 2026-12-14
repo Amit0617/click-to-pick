@@ -2,7 +2,7 @@ import {
   composeDefaultWorkcell,
   type SceneComponentToggles,
   type SceneVariationProfile,
-} from "./scene/SceneComposer";
+} from "./scene/DefaultWorkcell";
 
 export type ScenePresetId = "stacking-workcell" | "single-pick-workcell";
 
