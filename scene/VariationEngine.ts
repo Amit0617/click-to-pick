@@ -88,6 +88,11 @@ export function generateSeparatedPoints(
     throw new Error("Annulus requires maxRadius > minRadius >= 0");
   }
   if (!region.center.every(Number.isFinite)) throw new Error("Annulus center must be finite");
+  for (const zone of options.exclusions ?? []) {
+    if (!zone.center.every(Number.isFinite) || !Number.isFinite(zone.radius) || zone.radius < 0) {
+      throw new Error(`Exclusion zone "${zone.id}" must have a finite center and non-negative radius`);
+    }
+  }
   if (!Number.isFinite(minimumSeparation) || minimumSeparation < 0) throw new Error("Minimum separation must be non-negative");
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1) throw new Error("maxAttemptsPerPoint must be positive");
 
