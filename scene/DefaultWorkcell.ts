@@ -78,14 +78,12 @@ export function generateCubePlacements(profile: SceneVariationProfile, seed = pr
   }));
 }
 
-/** Compatibility adapter: the default tasks are scene definitions built from registered assets. */
-export function composeDefaultWorkcell(
-  authoredXml: string,
+/** Translate the current example preset into the serializable scene model. */
+export function createDefaultWorkcellDefinition(
   isStacking: boolean,
   variationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION,
-  seed = variationProfile.seed,
   componentToggles: SceneComponentToggles = DEFAULT_SCENE_COMPONENTS,
-): string {
+): SceneDefinition {
   const entities: SceneDefinition["entities"] = isStacking
     ? [
         {
@@ -108,11 +106,22 @@ export function composeDefaultWorkcell(
     : [
         { id: "single-pick-object", asset: "single-pick-object", enabled: componentToggles["single-pick-object"] !== false },
       ];
-  const registry: SceneAssetRegistry = createDefaultSceneAssetRegistry();
-  const definition: SceneDefinition = {
+  return {
     id: isStacking ? "default-stacking-workcell" : "default-single-pick-workcell",
     version: 1,
     entities,
   };
+}
+
+/** Compatibility adapter: compile the current example preset through the generic scene composer. */
+export function composeDefaultWorkcell(
+  authoredXml: string,
+  isStacking: boolean,
+  variationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION,
+  seed = variationProfile.seed,
+  componentToggles: SceneComponentToggles = DEFAULT_SCENE_COMPONENTS,
+): string {
+  const definition = createDefaultWorkcellDefinition(isStacking, variationProfile, componentToggles);
+  const registry = createDefaultSceneAssetRegistry();
   return composeSceneDefinition(authoredXml, definition, registry, seed).xml;
 }
