@@ -9,8 +9,8 @@ import { MujocoModule } from "./types";
 
 /**
  * RobotLoader
- * Handles fetching robot XML files and their dependencies (meshes, textures) from remote URLs.
- * It writes these files into MuJoCo's in-memory virtual filesystem so the C++ engine can read them.
+ * Fetches robot model XML and its dependencies (meshes, textures) from remote URLs.
+ * Scene assets are composed later by SimulationAssembler.
  */
 export class RobotLoader {
     private mujoco: MujocoModule;
@@ -115,7 +115,7 @@ export class RobotLoader {
             ));
         }
 
-        onProgress?.('Compiling MuJoCo scene...');
+        onProgress?.('Robot model assets loaded.');
         return { isDouble, authoredSceneXml };
     }
 
