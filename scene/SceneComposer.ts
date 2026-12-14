@@ -170,7 +170,8 @@ export function composeSceneDefinition(
 ): SceneCompositionResult {
   const components: SceneComponent[] = [];
   const seen = new Set<string>();
-  for (const entity of definition.entities) {
+  const buildEntities = applyVariationRules(definition.entities, definition.variation ?? [], "build", seed);
+  for (const entity of buildEntities) {
     if (entity.enabled === false) continue;
     if (!entity.id.trim() || seen.has(entity.id)) throw new Error(`Scene entity id "${entity.id}" is empty or duplicated`);
     seen.add(entity.id);
