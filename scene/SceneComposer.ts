@@ -215,7 +215,10 @@ export function composeDefaultWorkcell(
   if (isStacking) {
     const components: SceneComponent[] = [];
     if (componentToggles["stacking-cube-population"] !== false) {
-      const placements = generateCubePlacements(variationProfile, seed);
+      const effectiveProfile = componentToggles["stacking-destination"] === false
+        ? { ...variationProfile, keepOutZones: variationProfile.keepOutZones.filter(zone => zone.id !== "stack-base-clearance") }
+        : variationProfile;
+      const placements = generateCubePlacements(effectiveProfile, seed);
       const cubes = placements.map((placement, index) => {
         const color = CUBE_COLORS[index % CUBE_COLORS.length];
         return `<body name="${placement.name}" pos="${placement.x.toFixed(3)} ${placement.y.toFixed(3)} ${placement.z.toFixed(3)}"><freejoint/><geom type="box" size="0.02 0.02 0.02" rgba="${color}" mass="0.05" friction="1.5 0.3 0.1" solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2" condim="4"/></body>`;
