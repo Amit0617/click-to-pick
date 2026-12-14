@@ -5,7 +5,7 @@
 
 
 import { MujocoModule } from "./types";
-import { DEFAULT_STACKING_VARIATION, composeDefaultWorkcell, type SceneVariationProfile } from "./scene/SceneComposer";
+import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, composeDefaultWorkcell, type SceneComponentToggles, type SceneVariationProfile } from "./scene/SceneComposer";
 
 /**
  * RobotLoader
@@ -23,7 +23,7 @@ export class RobotLoader {
      * Main entry point. Downloads the main scene XML and recursively finds/downloads all included files.
      * @param onProgress Optional callback to report loading progress string.
      */
-    async load(robotId: string, sceneFile: string, onProgress?: (msg: string) => void, sceneOverride?: string, variationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION): Promise<{ isDouble: boolean, isStacking: boolean }> {
+    async load(robotId: string, sceneFile: string, onProgress?: (msg: string) => void, sceneOverride?: string, variationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION, componentToggles: SceneComponentToggles = DEFAULT_SCENE_COMPONENTS): Promise<{ isDouble: boolean, isStacking: boolean, authoredSceneXml: string }> {
         // Recreate the virtual filesystem for a clean model load.
         try { this.mujoco.FS.unmount('/working'); } catch { /* ignore */ }
         try { this.mujoco.FS.mkdir('/working'); } catch { /* ignore */ }
@@ -34,6 +34,7 @@ export class RobotLoader {
         const baseUrl = `https://raw.githubusercontent.com/google-deepmind/mujoco_menagerie/main/${currentRobotId}/`;
         const downloaded = new Set<string>();
         const parser = new DOMParser();
+        let authoredSceneXml = "";
 
         const ensureParentDirectory = (fname: string) => {
             const parts = fname.split('/');
@@ -55,7 +56,11 @@ export class RobotLoader {
             ensureParentDirectory(fname);
             if (fname.endsWith('.xml')) {
                 let xml = await response.text();
-                xml = this.patchSingleRobot(fname, sceneFile, isStacking, xml, variationProfile);
+                if (fname === sceneFile) authoredSceneXml = xml;
+                xml = this.patchSingleRobot(fname, sceneFile, isStacking, xml);
+                if (fname === sceneFile) {
+                    xml = composeDefaultWorkcell(xml, isStacking, variationProfile, variationProfile.seed, componentToggles);
+                }
                 this.mujoco.FS.writeFile(`/working/${fname}`, xml);
                 return xml;
             }
@@ -75,8 +80,10 @@ export class RobotLoader {
             // previously loaded scene. Do not inject them a second time.
             onProgress?.(`Applying edited scene ${sceneFile}...`);
             ensureParentDirectory(sceneFile);
-            this.mujoco.FS.writeFile(`/working/${sceneFile}`, sceneOverride);
-            rootXml = sceneOverride;
+            authoredSceneXml = sceneOverride;
+            const patchedXml = this.patchSingleRobot(sceneFile, sceneFile, isStacking, sceneOverride);
+            rootXml = composeDefaultWorkcell(patchedXml, isStacking, variationProfile, variationProfile.seed, componentToggles);
+            this.mujoco.FS.writeFile(`/working/${sceneFile}`, rootXml);
         } else {
             rootXml = await fetchAndWrite(sceneFile);
         }
@@ -116,11 +123,11 @@ export class RobotLoader {
         }
 
         onProgress?.('Compiling MuJoCo scene...');
-        return { isDouble, isStacking };
+        return { isDouble, isStacking, authoredSceneXml };
     }
 
     // Modifies the standard XMLs to add our specific demo objects (cubes, trays)
-    private patchSingleRobot(fname: string, sceneFile: string, isStacking: boolean, text: string, variationProfile: SceneVariationProfile): string {
+    private patchSingleRobot(fname: string, sceneFile: string, isStacking: boolean, text: string): string {
         if (fname === sceneFile) {
             // Ensure impratio="10" and elliptic cone for reliable slip resistance across all manipulation tasks
             const optionMatch = /<option\b([^>]*?)(\s*\/?)>/.exec(text);
@@ -133,10 +140,6 @@ export class RobotLoader {
                 text = text.replace(/(<mujoco[^>]*>)/, '$1\n  <option cone="elliptic" impratio="10"/>');
             }
 
-            // Compose the demo environment from reusable scene components.
-            // The MJCF editor receives the composed document; re-applying that
-            // document therefore bypasses this composition step in load().
-            text = composeDefaultWorkcell(text, isStacking, variationProfile);
 
         }
 
