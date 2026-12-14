@@ -76,8 +76,8 @@ export class RobotLoader {
         onProgress?.(`Loading scene ${sceneFile}...`);
         let rootXml: string | null;
         if (sceneOverride !== undefined) {
-            // User-authored MJCF already contains the demo additions from the
-            // previously loaded scene. Do not inject them a second time.
+            // Keep the editable source separate; generated components are rebuilt
+            // from the current component toggles and variation profile below.
             onProgress?.(`Applying edited scene ${sceneFile}...`);
             ensureParentDirectory(sceneFile);
             authoredSceneXml = sceneOverride;
@@ -126,7 +126,7 @@ export class RobotLoader {
         return { isDouble, isStacking, authoredSceneXml };
     }
 
-    // Modifies the standard XMLs to add our specific demo objects (cubes, trays)
+    // Applies runtime solver/contact patches to the robot and authored scene XML.
     private patchSingleRobot(fname: string, sceneFile: string, isStacking: boolean, text: string): string {
         if (fname === sceneFile) {
             // Ensure impratio="10" and elliptic cone for reliable slip resistance across all manipulation tasks
@@ -139,11 +139,9 @@ export class RobotLoader {
             } else {
                 text = text.replace(/(<mujoco[^>]*>)/, '$1\n  <option cone="elliptic" impratio="10"/>');
             }
-
-
         }
 
-        // 2. Franka Panda specific patches:
+        // Franka Panda-specific runtime patches:
         //    a. Inject dedicated TCP site at the gripper center
         //    b. Standardize gripper actuator name to 'gripper' and boost PD stiffness Kp from 100 to 1200 N/m
         //       (original biasprm="0 -100 -10" produces only ~1.5N clamp force, causing severe slipping;
