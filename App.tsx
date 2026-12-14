@@ -11,7 +11,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { v4 as uuidv4 } from "uuid";
 import { MujocoSim } from "./MujocoSim";
-import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, type SceneComponentToggles, type SceneVariationProfile } from "./scene/DefaultWorkcell";
+import { createDefaultWorkcellDefinition, DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, type SceneComponentToggles, type SceneVariationProfile } from "./scene/DefaultWorkcell";
+import type { SceneDefinition } from "./scene/SceneModel";
 import { RoboticsIDE } from "./components/RoboticsIDE";
 import { DOCK_THEMES, type DockThemeName } from "./components/dockThemes";
 import "./components/robotics-theme.css";
@@ -188,6 +189,7 @@ export function App() {
   const [sceneNotice, setSceneNotice] = useState<string | null>(null);
   const [sceneVariationProfile, setSceneVariationProfile] = useState<SceneVariationProfile>(DEFAULT_STACKING_VARIATION);
   const [sceneComponents, setSceneComponents] = useState<SceneComponentToggles>({ ...DEFAULT_SCENE_COMPONENTS });
+  const [sceneDefinition, setSceneDefinition] = useState<SceneDefinition>(() => createDefaultWorkcellDefinition(true, DEFAULT_STACKING_VARIATION, DEFAULT_SCENE_COMPONENTS));
 
   const [gizmoStats, setGizmoStats] = useState<{pos: string, rot: string} | null>(null);
 
@@ -246,7 +248,7 @@ export function App() {
           
           simRef.current.init("franka_panda_stack", "scene.xml", (msg) => {
              if (isMounted.current) setLoadingStatus(msg);
-          }, undefined, sceneVariationProfile, sceneComponents)
+          }, undefined, sceneVariationProfile, sceneComponents, sceneDefinition)
              .then(() => {
                  if (isMounted.current) {
                      simRef.current?.setIkEnabled(false);
@@ -915,7 +917,7 @@ export function App() {
     if (!sim) return;
     try {
       setSceneNotice("Validating and compiling edited MJCF…");
-      await sim.applySceneXml(editedXml, setSceneNotice, sceneVariationProfile, sceneComponents);
+      await sim.applySceneXml(editedXml, setSceneNotice, sceneVariationProfile, sceneComponents, sceneDefinition);
       if (!isMounted.current) return;
       setSceneXml(sim.getSceneXml() ?? editedXml);
       setComposedSceneXml(sim.getComposedSceneXml() ?? "");
@@ -931,15 +933,16 @@ export function App() {
     }
   };
 
-  const handleApplySceneComposition = async (profile: SceneVariationProfile, components: SceneComponentToggles) => {
+  const handleApplySceneComposition = async (profile: SceneVariationProfile, components: SceneComponentToggles, definition: SceneDefinition) => {
     const sim = simRef.current;
     if (!sim) return;
     try {
       setSceneNotice("Generating scene variation and compiling MJCF…");
-      await sim.applySceneXml(sceneXml || sim.getSceneXml() || "", setSceneNotice, profile, components);
+      await sim.applySceneXml(sceneXml || sim.getSceneXml() || "", setSceneNotice, profile, components, definition);
       if (!isMounted.current) return;
       setSceneVariationProfile(profile);
       setSceneComponents({ ...components });
+      setSceneDefinition(definition);
       setSceneXml(sim.getSceneXml() ?? "");
       setComposedSceneXml(sim.getComposedSceneXml() ?? "");
       const cubes = sim.getGroundTruthCubePositions();
@@ -1064,6 +1067,7 @@ export function App() {
             onReloadScene={handleReloadScene}
             sceneNotice={sceneNotice}
             sceneVariationProfile={sceneVariationProfile}
+            sceneDefinition={sceneDefinition}
             sceneComponents={sceneComponents}
             onApplySceneComposition={handleApplySceneComposition}
             objects={workcellObjects}
