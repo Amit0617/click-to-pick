@@ -69,3 +69,8 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
   };
   return registry.register(population).register(destination).register(singlePick);
 }
+
+/** Read-only catalog for the default example workcell. */
+export function listDefaultSceneAssets() {
+  return createDefaultSceneAssetRegistry().list();
+}
