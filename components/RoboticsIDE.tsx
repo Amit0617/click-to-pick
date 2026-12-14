@@ -5,6 +5,7 @@ import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
 import { createDefaultWorkcellDefinition, type SceneComponentToggles, type SceneVariationProfile } from "../scene/DefaultWorkcell";
+import type { SceneDefinition } from "../scene/SceneModel";
 import { listDefaultSceneAssets } from "../scene/DefaultSceneAssets";
 
 export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
@@ -18,8 +19,8 @@ interface RoboticsIDEProps {
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; objects: WorkspaceObject[];
   sceneXml: string; composedSceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
-  sceneVariationProfile: SceneVariationProfile; sceneComponents: SceneComponentToggles;
-  onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles) => Promise<void>;
+  sceneVariationProfile: SceneVariationProfile; sceneComponents: SceneComponentToggles; sceneDefinition: SceneDefinition;
+  onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles, definition: SceneDefinition) => Promise<void>;
   targetCount: number;
   workflowRunning: boolean; workflowDraft: string; workflowNotice: string | null; onWorkflowDraftChange: (value: string) => void;
   onLoadWorkflow: (definition: string) => void; onRunWorkflow: (definition: string) => void; onStopWorkflow: () => void;
@@ -46,7 +47,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [applyingComposition, setApplyingComposition] = useState(false);
   const [selectedSceneEntityId, setSelectedSceneEntityId] = useState<string | null>(null);
   const [assetCatalogExpanded, setAssetCatalogExpanded] = useState(false);
-  const sceneDefinition = createDefaultWorkcellDefinition(true, variationDraft, componentDraft);
+  const sceneDefinition = p.sceneDefinition;
   const selectedSceneEntity = sceneDefinition.entities.find(entity => entity.id === selectedSceneEntityId) ?? null;
   const selectedSceneAsset = selectedSceneEntity ? DEFAULT_ASSET_CATALOG.find(asset => asset.id === selectedSceneEntity.asset) ?? null : null;
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
@@ -252,7 +253,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <label className={"text-[9px] " + subtle}>Base clearance<input type="number" min="0" step="0.01" value={variationDraft.keepOutZones[0]?.radius ?? 0} onChange={event => setVariationDraft(current => ({ ...current, keepOutZones: current.keepOutZones.map((zone, index) => index === 0 ? { ...zone, radius: Math.max(0, Number(event.target.value) || 0) } : zone) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
               <label className={"text-[9px] " + subtle}>Object height<input type="number" min="0" step="0.005" value={variationDraft.objectHeight} onChange={event => setVariationDraft(current => ({ ...current, objectHeight: Math.max(0, Number(event.target.value) || 0) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
             </div>
-            <button onClick={async () => { setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius} className="w-full rounded-md bg-indigo-600 hover:bg-indigo-500 text-white py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Composing…" : "Apply composition"}</button>
+            <button onClick={async () => { setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, createDefaultWorkcellDefinition(true, variationDraft, componentDraft)); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius} className="w-full rounded-md bg-indigo-600 hover:bg-indigo-500 text-white py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Composing…" : "Apply composition"}</button>
             <p className={"text-[9px] leading-relaxed " + subtle}>A fixed seed reproduces the same layout. Change it to generate another layout; reset reuses the active profile with the next seed.</p>
           </section>
           <div className="flex items-center justify-between"><div className="font-semibold flex items-center gap-1.5"><Settings2 size={13} className="text-indigo-500"/> Transform</div><span className={"text-[9px] " + subtle}>World · metres</span></div>
