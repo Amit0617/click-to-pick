@@ -1,8 +1,12 @@
 import {
   composeDefaultWorkcell,
+  createDefaultWorkcellDefinition,
   type SceneComponentToggles,
   type SceneVariationProfile,
 } from "./scene/DefaultWorkcell";
+import { createDefaultSceneAssetRegistry } from "./scene/DefaultSceneAssets";
+import { composeSceneDefinition } from "./scene/SceneComposer";
+import type { SceneDefinition } from "./scene/SceneModel";
 
 export type ScenePresetId = "stacking-workcell" | "single-pick-workcell";
 
@@ -13,6 +17,8 @@ export interface SimulationAssemblyInput {
   variation: SceneVariationProfile;
   components: SceneComponentToggles;
   seed?: number;
+  /** Authoritative editable scene; when supplied, legacy preset fields are compatibility metadata only. */
+  sceneDefinition?: SceneDefinition;
 }
 
 export interface SimulationAssemblyResult {
@@ -27,12 +33,17 @@ export interface SimulationAssemblyResult {
  */
 export function assembleSimulation(input: SimulationAssemblyInput): SimulationAssemblyResult {
   const seed = input.seed ?? input.variation.seed;
-  const mjcf = composeDefaultWorkcell(
-    input.robotModelXml,
-    input.scenePreset === "stacking-workcell",
-    input.variation,
-    seed,
-    input.components,
+  const definition = input.sceneDefinition ?? createDefaultWorkcellDefinition(
+    input.scenePreset === "stacking-workcell", input.variation, input.components,
   );
+  const mjcf = input.sceneDefinition
+    ? composeSceneDefinition(input.robotModelXml, definition, createDefaultSceneAssetRegistry(), seed).xml
+    : composeDefaultWorkcell(
+        input.robotModelXml,
+        input.scenePreset === "stacking-workcell",
+        input.variation,
+        seed,
+        input.components,
+      );
   return { mjcf, scenePreset: input.scenePreset, seed };
 }
