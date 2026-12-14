@@ -378,7 +378,13 @@ export class MujocoSim {
 
     // Reset consumes the same variation engine as initial scene composition.
     // The seed advances per reset, making each episode different but reproducible.
-    const profile = { ...this.sceneVariationProfile, objectCount: cubeBodyIds.length };
+    const profile = {
+      ...this.sceneVariationProfile,
+      objectCount: cubeBodyIds.length,
+      keepOutZones: this.sceneComponentToggles["stacking-destination"] === false
+        ? this.sceneVariationProfile.keepOutZones.filter(zone => zone.id !== "stack-base-clearance")
+        : this.sceneVariationProfile.keepOutZones,
+    };
     const seed = this.nextVariationSeed++;
     const placements = generateCubePlacements(profile, seed);
     this.lastVariationSeed = seed;
