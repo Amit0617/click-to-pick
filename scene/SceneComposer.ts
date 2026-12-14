@@ -117,7 +117,7 @@ function numeric(value: unknown, name: string): number {
   return value;
 }
 
-function buildDefaultRegistry(): SceneAssetRegistry {
+export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
   const registry = new SceneAssetRegistry();
   const population: SceneAsset = {
     id: "stacking-cube-population",
@@ -183,7 +183,7 @@ export function composeSceneDefinition(
     if (!fragment || typeof fragment.worldbodyXml !== "string") {
       throw new Error(`Scene asset "${asset.id}" did not return worldbody XML`);
     }
-    components.push({ id: entity.id, worldbodyXml: fragment.worldbodyXml });
+    const safeId = entity.id.replace(/[^a-zA-Z0-9_]/g, "_");\n    let worldbodyXml = fragment.worldbodyXml;\n    if (entity.pose) {\n      const position = entity.pose.position ?? [0, 0, 0];\n      if (!position.every(Number.isFinite)) throw new Error(`Scene entity "${entity.id}" has a non-finite position`);\n      const quaternion = entity.pose.quaternion;\n      if (quaternion && (!quaternion.every(Number.isFinite) || Math.hypot(...quaternion) < 1e-9)) {\n        throw new Error(`Scene entity "${entity.id}" has an invalid quaternion`);\n      }\n      const pos = position.map(value => value.toFixed(6)).join(" ");\n      const quat = quaternion ? ` quat="${quaternion.map(value => value.toFixed(8)).join(" ")}"` : "";\n      worldbodyXml = `<body name="scene_anchor_${safeId}" pos="${pos}"${quat}>${worldbodyXml}</body>`;\n    }\n    components.push({ id: entity.id, worldbodyXml });
   }
   return {
     xml: composeSceneXml(authoredXml, components),
@@ -193,7 +193,7 @@ export function composeSceneDefinition(
   };
 }
 
-const DEFAULT_REGISTRY = buildDefaultRegistry();
+const DEFAULT_REGISTRY = createDefaultSceneAssetRegistry();
 
 /**
  * Compatibility adapter for the current UI/runtime. Stacking is a scene definition
