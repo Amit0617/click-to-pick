@@ -70,7 +70,7 @@ The scene subsystem is independent of robot configuration. See [scene/ARCHITECTU
 - `scene/SceneModel.ts` defines serializable scene definitions, entities, and asset contracts.
 - `scene/AssetRegistry.ts` registers reusable non-robot scene assets.
 - `scene/VariationEngine.ts` provides deterministic seeded distributions and separated object placement.
-- `scene/SceneComposer.ts` composes declarative scenes into MJCF. `composeDefaultWorkcell` is a compatibility adapter for the existing stacking and single-pick tasks.
+- `scene/SceneComposer.ts` is the generic MJCF composer. `scene/DefaultSceneAssets.ts` and `scene/DefaultWorkcell.ts` provide the current stacking and single-pick example assets/preset.
 - `SimulationConfiguration.ts` defines the application-level configuration that references one scene and a separate list of robot instances. `SimulationAssembler.ts` combines the selected scene preset with the separately loaded robot model.
 
 The generic scene model is now the composition foundation; the current UI still edits the legacy stacking profile. Robot loading no longer generates scene assets: `RobotLoader` loads and patches the robot model, then `SimulationAssembler` composes the selected environment. The next migration step is to make scene presets fully declarative and move scene editing to entity/asset definitions. Do not add robot-specific behavior to the scene registry.
