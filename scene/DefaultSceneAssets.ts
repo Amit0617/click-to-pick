@@ -67,7 +67,48 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       return { worldbodyXml: '<body name="cube" pos="0.4 -0.1 0.04"><freejoint/><geom type="box" size="0.02 0.02 0.02" rgba="1 0 0 1" mass="0.05" friction="2 0.3 0.1" solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2" condim="4"/></body><body name="tray" pos="0.4 0.2 0.0"><geom type="box" size="0.16 0.16 0.005" pos="0 0 0.005" rgba="0.8 0.8 0.8 1"/><geom type="box" size="0.16 0.005 0.02" pos="0 0.16 0.02" rgba="0.8 0.8 0.8 1"/><geom type="box" size="0.005 0.16 0.02" pos="-0.16 0 0.02" rgba="0.8 0.8 0.8 1"/></body>' };
     },
   };
-  return registry.register(population).register(destination).register(singlePick);
+  const box: SceneAsset = {
+    id: "primitive-box", kind: "geometry", label: "Box",
+    description: "Static rectangular solid. Configure dimensions and color in metres.",
+    build(parameters) {
+      const x = numeric(parameters.sizeX ?? 0.1, "sizeX");
+      const y = numeric(parameters.sizeY ?? 0.1, "sizeY");
+      const z = numeric(parameters.sizeZ ?? 0.1, "sizeZ");
+      const color = typeof parameters.color === "string" ? parameters.color : "0.55 0.62 0.72 1";
+      if ([x, y, z].some(value => value <= 0)) throw new Error("Box dimensions must be greater than zero");
+      return { worldbodyXml: `<body name="box"><geom type="box" size="${x / 2} ${y / 2} ${z / 2}" rgba="${color}"/></body>` };
+    },
+  };
+  const cylinder: SceneAsset = {
+    id: "primitive-cylinder", kind: "geometry", label: "Cylinder",
+    description: "Static cylinder. Configure radius, height and color in metres.",
+    build(parameters) {
+      const radius = numeric(parameters.radius ?? 0.05, "radius");
+      const height = numeric(parameters.height ?? 0.1, "height");
+      const color = typeof parameters.color === "string" ? parameters.color : "0.62 0.58 0.48 1";
+      if (radius <= 0 || height <= 0) throw new Error("Cylinder dimensions must be greater than zero");
+      return { worldbodyXml: `<body name="cylinder"><geom type="cylinder" size="${radius} ${height / 2}" rgba="${color}"/></body>` };
+    },
+  };
+  const workSurface: SceneAsset = {
+    id: "work-surface", kind: "fixture", label: "Work surface",
+    description: "Table with a top and four legs; place it using the entity transform.",
+    build(parameters) {
+      const width = numeric(parameters.width ?? 0.8, "width");
+      const depth = numeric(parameters.depth ?? 0.6, "depth");
+      const height = numeric(parameters.height ?? 0.04, "height");
+      const legHeight = numeric(parameters.legHeight ?? 0.7, "legHeight");
+      if ([width, depth, height, legHeight].some(value => value <= 0)) throw new Error("Work surface dimensions must be greater than zero");
+      const legX = width / 2 - 0.035, legY = depth / 2 - 0.035;
+      const topZ = legHeight + height / 2;
+      const legs = [[-legX,-legY],[legX,-legY],[-legX,legY],[legX,legY]]
+        .map(([x,y], index) => `<geom name="table_leg_${index}" type="box" pos="${x} ${y} ${legHeight / 2}" size="0.035 0.035 ${legHeight / 2}" rgba="0.34 0.38 0.44 1"/>`)
+        .join("");
+      return { worldbodyXml: `<body name="work_surface"><geom name="table_top" type="box" pos="0 0 ${topZ}" size="${width / 2} ${depth / 2} ${height / 2}" rgba="0.42 0.46 0.52 1"/>${legs}</body>` };
+    },
+  };
+  return registry.register(population).register(destination).register(singlePick)
+    .register(box).register(cylinder).register(workSurface);
 }
 
 /** Read-only catalog for the default example workcell. */
