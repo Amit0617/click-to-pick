@@ -183,7 +183,20 @@ export function composeSceneDefinition(
     if (!fragment || typeof fragment.worldbodyXml !== "string") {
       throw new Error(`Scene asset "${asset.id}" did not return worldbody XML`);
     }
-    const safeId = entity.id.replace(/[^a-zA-Z0-9_]/g, "_");\n    let worldbodyXml = fragment.worldbodyXml;\n    if (entity.pose) {\n      const position = entity.pose.position ?? [0, 0, 0];\n      if (!position.every(Number.isFinite)) throw new Error(`Scene entity "${entity.id}" has a non-finite position`);\n      const quaternion = entity.pose.quaternion;\n      if (quaternion && (!quaternion.every(Number.isFinite) || Math.hypot(...quaternion) < 1e-9)) {\n        throw new Error(`Scene entity "${entity.id}" has an invalid quaternion`);\n      }\n      const pos = position.map(value => value.toFixed(6)).join(" ");\n      const quat = quaternion ? ` quat="${quaternion.map(value => value.toFixed(8)).join(" ")}"` : "";\n      worldbodyXml = `<body name="scene_anchor_${safeId}" pos="${pos}"${quat}>${worldbodyXml}</body>`;\n    }\n    components.push({ id: entity.id, worldbodyXml });
+    const safeId = entity.id.replace(/[^a-zA-Z0-9_]/g, "_");
+    let worldbodyXml = fragment.worldbodyXml;
+    if (entity.pose) {
+      const position = entity.pose.position ?? [0, 0, 0];
+      if (!position.every(Number.isFinite)) throw new Error(`Scene entity "${entity.id}" has a non-finite position`);
+      const quaternion = entity.pose.quaternion;
+      if (quaternion && (!quaternion.every(Number.isFinite) || Math.hypot(...quaternion) < 1e-9)) {
+        throw new Error(`Scene entity "${entity.id}" has an invalid quaternion`);
+      }
+      const pos = position.map(value => value.toFixed(6)).join(" ");
+      const quat = quaternion ? ` quat="${quaternion.map(value => value.toFixed(8)).join(" ")}"` : "";
+      worldbodyXml = `<body name="scene_anchor_${safeId}" pos="${pos}"${quat}>${worldbodyXml}</body>`;
+    }
+    components.push({ id: entity.id, worldbodyXml });
   }
   return {
     xml: composeSceneXml(authoredXml, components),
