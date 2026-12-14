@@ -57,7 +57,7 @@ export class RobotLoader {
             if (fname.endsWith('.xml')) {
                 let xml = await response.text();
                 if (fname === sceneFile) authoredSceneXml = xml;
-                xml = this.patchSingleRobot(fname, sceneFile, isStacking, xml);
+                xml = this.patchSingleRobot(fname, sceneFile, xml);
                 if (fname === sceneFile) {
                     xml = composeDefaultWorkcell(xml, isStacking, variationProfile, variationProfile.seed, componentToggles);
                 }
@@ -81,7 +81,7 @@ export class RobotLoader {
             onProgress?.(`Applying edited scene ${sceneFile}...`);
             ensureParentDirectory(sceneFile);
             authoredSceneXml = stripGeneratedSceneComponents(sceneOverride);
-            const patchedXml = this.patchSingleRobot(sceneFile, sceneFile, isStacking, authoredSceneXml);
+            const patchedXml = this.patchSingleRobot(sceneFile, sceneFile, authoredSceneXml);
             rootXml = composeDefaultWorkcell(patchedXml, isStacking, variationProfile, variationProfile.seed, componentToggles);
             this.mujoco.FS.writeFile(`/working/${sceneFile}`, rootXml);
         } else {
@@ -127,7 +127,7 @@ export class RobotLoader {
     }
 
     // Applies runtime solver/contact patches to the robot and authored scene XML.
-    private patchSingleRobot(fname: string, sceneFile: string, isStacking: boolean, text: string): string {
+    private patchSingleRobot(fname: string, sceneFile: string, text: string): string {
         if (fname === sceneFile) {
             // Ensure impratio="10" and elliptic cone for reliable slip resistance across all manipulation tasks
             const optionMatch = /<option\b([^>]*?)(\s*\/?)>/.exec(text);
