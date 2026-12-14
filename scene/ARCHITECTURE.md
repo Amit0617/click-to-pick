@@ -22,10 +22,10 @@ The assembler may merge their MJCF into one MuJoCo model, but neither domain own
 ## Guiding principles
 
 1. **Keep the domain boundary strict.** Do not register robots or robot-mounted devices in the scene asset registry. A separately mounted environmental device may be modeled as a scene fixture only when it is genuinely part of the workcell environment.
-2. **Prefer declarative scene data.** A scene is a serializable `SceneDefinition` containing stable entity IDs, asset references, poses, and parameters. Avoid making React state or raw MJCF the canonical scene model.
+2. **Prefer declarative scene data.** A scene is a serializable `SceneDefinition` containing stable entity IDs, asset references, poses, parameters, and explicit build/reset variation rules. Avoid making React state or raw MJCF the canonical scene model.
 3. **Assets are reusable builders.** An asset owns its MJCF fragment and parameter interpretation. It must not fetch files, mutate the live MuJoCo model, or reach into UI state.
 4. **Composition is deterministic and pure.** Given the same scene definition, registered assets, and seed, composition produces the same MJCF. Fail on unknown assets and invalid parameters; do not silently omit entities.
-5. **Variation has explicit lifecycle phases.** Build variation can change entity count/topology and therefore requires recompilation. Reset variation may change only runtime state already supported by the compiled model. Never hide a rebuild inside an episode reset.
+5. **Variation has explicit lifecycle phases.** Build variation is sampled during composition and can change entity parameters, count, or topology; such changes require recompilation. Reset variation is sampled by the runtime adapter and may change only state already supported by the compiled model. Never hide a rebuild inside an episode reset.
 6. **Seeds are first-class.** Every generated layout is reproducible from its seed. Reset advances the episode seed deliberately; it does not use ambient `Math.random()`.
 7. **Authored MJCF is preserved.** Generated fragments are layered onto authored MJCF and marked so recomposition does not duplicate them. Never write generated output back into the authored source.
 8. **Keep MuJoCo at the boundary.** Composition produces MJCF and metadata. A runtime adapter owns compilation, model installation, body/joint lookup, and live state updates.
@@ -53,7 +53,7 @@ SceneDefinition + SceneAssetRegistry
 
 ## Current migration strategy
 
-The current UI and runtime still consume the legacy stacking variation profile. `composeDefaultWorkcell` is retained as a compatibility adapter: it translates that profile into a declarative scene definition and delegates to the generic composer. New scene types should be added as assets and scene definitions, not as more stacking-specific branches in the generic composition pipeline.
+The generic composer applies build-phase `SceneDefinition.variation` rules. Reset-phase rules are exposed by the variation engine but still need to be wired into the runtime adapter. The current UI and runtime still consume the legacy stacking variation profile. `composeDefaultWorkcell` is retained as a compatibility adapter: it translates that profile into a declarative scene definition and delegates to the generic composer. New scene types should be added as assets and scene definitions, not as more stacking-specific branches in the generic composition pipeline.
 
 ## Deliberate non-goals for this stage
 
