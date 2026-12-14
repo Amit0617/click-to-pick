@@ -5,7 +5,7 @@
 
 
 import { MujocoModule } from "./types";
-import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, composeDefaultWorkcell, stripGeneratedSceneComponents, type SceneComponentToggles, type SceneVariationProfile } from "./scene/SceneComposer";
+
 
 /**
  * RobotLoader
@@ -23,15 +23,13 @@ export class RobotLoader {
      * Main entry point. Downloads the main scene XML and recursively finds/downloads all included files.
      * @param onProgress Optional callback to report loading progress string.
      */
-    async load(robotId: string, sceneFile: string, onProgress?: (msg: string) => void, sceneOverride?: string, variationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION, componentToggles: SceneComponentToggles = DEFAULT_SCENE_COMPONENTS): Promise<{ isDouble: boolean, isStacking: boolean, authoredSceneXml: string }> {
+    async load(robotModelId: string, sceneFile: string, onProgress?: (msg: string) => void, sceneOverride?: string): Promise<{ isDouble: boolean, authoredSceneXml: string }> {
         // Recreate the virtual filesystem for a clean model load.
         try { this.mujoco.FS.unmount('/working'); } catch { /* ignore */ }
         try { this.mujoco.FS.mkdir('/working'); } catch { /* ignore */ }
 
         const isDouble = false;
-        const isStacking = robotId === 'franka_panda_stack';
-        const currentRobotId = isStacking ? 'franka_emika_panda' : robotId;
-        const baseUrl = `https://raw.githubusercontent.com/google-deepmind/mujoco_menagerie/main/${currentRobotId}/`;
+        const baseUrl = `https://raw.githubusercontent.com/google-deepmind/mujoco_menagerie/main/${robotModelId}/`;
         const downloaded = new Set<string>();
         const parser = new DOMParser();
         let authoredSceneXml = "";
@@ -58,9 +56,6 @@ export class RobotLoader {
                 let xml = await response.text();
                 if (fname === sceneFile) authoredSceneXml = xml;
                 xml = this.patchSingleRobot(fname, sceneFile, xml);
-                if (fname === sceneFile) {
-                    xml = composeDefaultWorkcell(xml, isStacking, variationProfile, variationProfile.seed, componentToggles);
-                }
                 this.mujoco.FS.writeFile(`/working/${fname}`, xml);
                 return xml;
             }
@@ -76,13 +71,11 @@ export class RobotLoader {
         onProgress?.(`Loading scene ${sceneFile}...`);
         let rootXml: string | null;
         if (sceneOverride !== undefined) {
-            // Keep the editable source separate; generated components are rebuilt
-            // from the current component toggles and variation profile below.
+            // The caller supplies authored MJCF; scene composition happens after robot loading.
             onProgress?.(`Applying edited scene ${sceneFile}...`);
             ensureParentDirectory(sceneFile);
-            authoredSceneXml = stripGeneratedSceneComponents(sceneOverride);
-            const patchedXml = this.patchSingleRobot(sceneFile, sceneFile, authoredSceneXml);
-            rootXml = composeDefaultWorkcell(patchedXml, isStacking, variationProfile, variationProfile.seed, componentToggles);
+            authoredSceneXml = sceneOverride;
+            rootXml = this.patchSingleRobot(sceneFile, sceneFile, authoredSceneXml);
             this.mujoco.FS.writeFile(`/working/${sceneFile}`, rootXml);
         } else {
             rootXml = await fetchAndWrite(sceneFile);
@@ -123,7 +116,7 @@ export class RobotLoader {
         }
 
         onProgress?.('Compiling MuJoCo scene...');
-        return { isDouble, isStacking, authoredSceneXml };
+        return { isDouble, authoredSceneXml };
     }
 
     // Applies runtime solver/contact patches to the robot and authored scene XML.
