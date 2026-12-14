@@ -21,7 +21,8 @@ import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
 import { State } from "mistreevous";
 import { MujocoData, MujocoModel, MujocoModule, PickTargetSelection } from "./types";
 import { getName } from "./utils/StringUtils";
-import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, generateCubePlacements, stripGeneratedSceneComponents, type SceneComponentToggles, type SceneVariationProfile } from "./scene/SceneComposer";
+import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, generateCubePlacements, type SceneComponentToggles, type SceneVariationProfile } from "./scene/DefaultWorkcell";
+import { stripGeneratedSceneComponents } from "./scene/SceneComposer";
 
 export interface ExecutionEvent {
   id: number;
