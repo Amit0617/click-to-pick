@@ -6,7 +6,7 @@
  */
 import { SceneAssetRegistry } from "./AssetRegistry";
 import type { SceneAsset, SceneCompositionResult, SceneDefinition } from "./SceneModel";
-import { createSeededRandom, generateSeparatedPoints, type CircleExclusion } from "./VariationEngine";
+import { applyVariationRules, generateSeparatedPoints, type CircleExclusion } from "./VariationEngine";
 import type { AnnulusRegion } from "./VariationEngine";
 
 export interface SceneComponent {
