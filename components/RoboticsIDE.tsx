@@ -17,7 +17,7 @@ interface RoboticsIDEProps {
   sceneContainerRef: (element: HTMLDivElement | null) => void;
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
-  onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; objects: WorkspaceObject[];
+  onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; onSelectSceneObject: (bodyId: number | null) => void; objects: WorkspaceObject[];
   sceneXml: string; composedSceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
   sceneVariationProfile: SceneVariationProfile; sceneComponents: SceneComponentToggles; sceneDefinition: SceneDefinition;
   onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles, definition: SceneDefinition) => Promise<void>;
@@ -206,14 +206,14 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
                 const active = selectedSceneEntityId === entity.id;
                 return <div key={entity.id} className={"pl-7 pr-1 py-1 rounded flex items-center gap-1 " + (active ? "bg-indigo-500/15" : "hover:bg-[var(--app-hover)]")}>
-                  <button onClick={() => { setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] " + (active ? "text-indigo-500" : subtle)}>
+                  <button onClick={() => { setSelectedSceneEntityId(entity.id); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] " + (active ? "text-indigo-500" : subtle)}>
                     <ChevronRight size={11}/><Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{asset?.kind ?? "asset"}</span>
                   </button>
                   <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/>
                 </div>;
               })}
               <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {p.objects.length}</div>
-              {p.objects.map(o => <button key={o.bodyId} onClick={() => { setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
+              {p.objects.map(o => <button key={o.bodyId} onClick={() => { setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(o.bodyId); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
               {!p.objects.length && <div className={"pl-7 py-2 text-[10px] " + subtle}>No runtime objects detected.</div>}
             </div>
           </div>
