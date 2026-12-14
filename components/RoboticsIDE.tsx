@@ -4,7 +4,7 @@ import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
-import { createDefaultWorkcellDefinition, SCENE_COMPONENTS, type SceneComponentToggles, type SceneVariationProfile } from "../scene/DefaultWorkcell";
+import { createDefaultWorkcellDefinition, type SceneComponentToggles, type SceneVariationProfile } from "../scene/DefaultWorkcell";
 import { listDefaultSceneAssets } from "../scene/DefaultSceneAssets";
 
 export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
@@ -191,9 +191,12 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               {sceneDefinition.entities.map(entity => {
                 const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
                 const active = selectedSceneEntityId === entity.id;
-                return <button key={entity.id} onClick={() => { setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (active ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}>
-                  <ChevronRight size={11}/><Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{entity.enabled === false ? "off" : asset?.kind ?? "asset"}</span>
-                </button>;
+                return <div key={entity.id} className={"pl-7 pr-1 py-1 rounded flex items-center gap-1 " + (active ? "bg-indigo-500/15" : "hover:bg-[var(--app-hover)]")}>
+                  <button onClick={() => { setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] " + (active ? "text-indigo-500" : subtle)}>
+                    <ChevronRight size={11}/><Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{asset?.kind ?? "asset"}</span>
+                  </button>
+                  <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => setComponentDraft(current => ({ ...current, [entity.id]: event.target.checked }))} className="accent-indigo-500"/>
+                </div>;
               })}
               <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {p.objects.length}</div>
               {p.objects.map(o => <button key={o.bodyId} onClick={() => { setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
@@ -227,14 +230,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             <div className="flex items-center justify-between">
               <div><div className="font-semibold">Variation & preset options</div><div className={"text-[9px] mt-0.5 " + subtle}>Compatibility controls for the default workcell</div></div>
               <span className={"text-[9px] " + subtle}>Preset</span>
-            </div>
-            <div className="space-y-2">
-              {SCENE_COMPONENTS.filter(component => component.id !== "single-pick-object").map(component => (
-                <label key={component.id} className="flex items-start gap-2 cursor-pointer">
-                  <input type="checkbox" checked={componentDraft[component.id] !== false} onChange={event => setComponentDraft(current => ({ ...current, [component.id]: event.target.checked }))} className="mt-0.5 accent-indigo-500"/>
-                  <span className="min-w-0"><span className="block text-[10px] font-medium">{component.label}</span><span className={"block text-[9px] leading-relaxed " + subtle}>{component.description}</span></span>
-                </label>
-              ))}
             </div>
             <div className={"border-t pt-3 grid grid-cols-2 gap-2 " + line}>
               <label className={"text-[9px] " + subtle}>Cube count<input type="number" min="0" max="100" step="1" value={variationDraft.objectCount} onChange={event => setVariationDraft(current => ({ ...current, objectCount: Math.max(0, Math.min(100, Math.floor(Number(event.target.value) || 0))) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
