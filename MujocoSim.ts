@@ -642,7 +642,19 @@ export class MujocoSim {
     }
   }
 
-  /** Snapshot the active scene variation inputs for experiment reproducibility. */\n  getSceneCompositionSnapshot() {\n    return {\n      variationProfile: {\n        ...this.sceneVariationProfile,\n        spawnRegion: { ...this.sceneVariationProfile.spawnRegion, center: [...this.sceneVariationProfile.spawnRegion.center] as [number, number] },\n        keepOutZones: this.sceneVariationProfile.keepOutZones.map(zone => ({ ...zone, center: [...zone.center] as [number, number] })),\n      },\n      seed: this.lastVariationSeed,\n      cubeCount: this.getGroundTruthCubePositions().length,\n    };\n  }\n  /** Compile and install edited MJCF without destroying the active model on failure. */
+  /** Snapshot the active scene variation inputs for experiment reproducibility. */
+  getSceneCompositionSnapshot() {
+    return {
+      variationProfile: {
+        ...this.sceneVariationProfile,
+        spawnRegion: { ...this.sceneVariationProfile.spawnRegion, center: [...this.sceneVariationProfile.spawnRegion.center] as [number, number] },
+        keepOutZones: this.sceneVariationProfile.keepOutZones.map(zone => ({ ...zone, center: [...zone.center] as [number, number] })),
+      },
+      seed: this.lastVariationSeed,
+      cubeCount: this.getGroundTruthCubePositions().length,
+    };
+  }
+  /** Compile and install edited MJCF without destroying the active model on failure. */
   async applySceneXml(xml: string, onProgress?: (message: string) => void): Promise<void> {
     if (!this.mjModel || !this.mjData) throw new Error("No active simulation to replace");
     if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running || this.motionController.isMoving || this.gripperController.isActive || this.waitController.isWaiting) throw new Error("Stop the active workflow before applying a scene");
