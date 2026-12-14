@@ -1,3 +1,5 @@
+import type { VariationRule } from "./VariationEngine";
+
 /**
  * Serializable scene-domain model.
  *
@@ -24,15 +26,13 @@ export interface SceneDefinition {
   id: string;
   version: 1;
   entities: SceneEntity[];
+  variation?: VariationRule[];
   metadata?: Record<string, string | number | boolean>;
 }
 
 export interface SceneFragment {
   /** MJCF children inserted into the root worldbody. */
   worldbodyXml: string;
-  /** Optional declarations required by the fragment. */
-  assetXml?: string;
-  defaultXml?: string;
 }
 
 export interface SceneBuildContext {
