@@ -4,7 +4,7 @@ import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
-import { SCENE_COMPONENTS, type SceneComponentToggles, type SceneVariationProfile } from "../scene/SceneComposer";
+import { SCENE_COMPONENTS, type SceneComponentToggles, type SceneVariationProfile } from "../scene/DefaultWorkcell";
 
 export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
