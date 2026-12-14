@@ -20,7 +20,7 @@ import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
 import { State } from "mistreevous";
 import { MujocoData, MujocoModel, MujocoModule, PickTargetSelection } from "./types";
 import { getName } from "./utils/StringUtils";
-import { DEFAULT_STACKING_VARIATION, generateCubePlacements, type SceneVariationProfile } from "./scene/SceneComposer";
+import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, generateCubePlacements, type SceneComponentToggles, type SceneVariationProfile } from "./scene/SceneComposer";
 
 export interface ExecutionEvent {
   id: number;
@@ -64,6 +64,8 @@ export class MujocoSim {
   private firstIkEnable = true; // Track first enable to enforce default rotation
   private isStacking = false;
   private sceneVariationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION;
+  private sceneComponentToggles: SceneComponentToggles = { ...DEFAULT_SCENE_COMPONENTS };
+  private authoredSceneXml = "";
   private nextVariationSeed = DEFAULT_STACKING_VARIATION.seed + 1;
   private lastVariationSeed = DEFAULT_STACKING_VARIATION.seed;
   private activeRobotId = "franka_panda_stack";
@@ -632,12 +634,18 @@ export class MujocoSim {
   }
 
   /** Returns the currently compiled scene source, including demo object additions. */
+  /** The editable source document excludes generated scene components. */
   getSceneXml(): string | null {
+    return this.mjModel ? this.authoredSceneXml : null;
+  }
+
+  /** Full MJCF currently compiled by MuJoCo, including generated components. */
+  getComposedSceneXml(): string | null {
     if (!this.mjModel) return null;
     try {
       return this.mujoco.FS.readFile("/working/scene.xml", { encoding: "utf8" }) as string;
     } catch (error) {
-      console.error("[Scene] Unable to read active MJCF", error);
+      console.error("[Scene] Unable to read composed MJCF", error);
       return null;
     }
   }
@@ -652,15 +660,16 @@ export class MujocoSim {
       },
       seed: this.lastVariationSeed,
       cubeCount: this.getGroundTruthCubePositions().length,
+      components: { ...this.sceneComponentToggles },
     };
   }
   /** Compile and install edited MJCF without destroying the active model on failure. */
-  async applySceneXml(xml: string, onProgress?: (message: string) => void): Promise<void> {
+  async applySceneXml(xml: string, onProgress?: (message: string) => void, variationProfile: SceneVariationProfile = this.sceneVariationProfile, componentToggles: SceneComponentToggles = this.sceneComponentToggles): Promise<void> {
     if (!this.mjModel || !this.mjData) throw new Error("No active simulation to replace");
     if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running || this.motionController.isMoving || this.gripperController.isActive || this.waitController.isWaiting) throw new Error("Stop the active workflow before applying a scene");
     const loader = new RobotLoader(this.mujoco);
     let nextModel: MujocoModel | null = null, nextData: MujocoData | null = null;
-    await loader.load(this.activeRobotId, "scene.xml", onProgress, xml, this.sceneVariationProfile);
+    const loadedScene = await loader.load(this.activeRobotId, "scene.xml", onProgress, xml, variationProfile, componentToggles);
     try {
       onProgress?.("Compiling edited MJCF...");
       nextModel = this.mujoco.MjModel.from_xml_path("/working/scene.xml");
@@ -675,6 +684,11 @@ export class MujocoSim {
     try {
       this.mjModel = nextModel; this.mjData = nextData;
       this.isStacking = this.activeRobotId === "franka_panda_stack";
+      this.authoredSceneXml = loadedScene.authoredSceneXml;
+      this.sceneVariationProfile = variationProfile;
+      this.sceneComponentToggles = { ...componentToggles };
+      this.nextVariationSeed = variationProfile.seed + 1;
+      this.lastVariationSeed = variationProfile.seed;
       this.trayBodyId = -1; this.droppedCount = 0; this.graspCandidate = null;
       this.lastExecutionError = null; this.executionEvents = []; this.executionEventSequence = 0;
       this.workflowTargets = []; this.workflowMarkerIds = []; this.workflowTargetIndex = -1; this.currentWorkflowPlan = null;
