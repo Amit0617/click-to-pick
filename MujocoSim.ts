@@ -8,6 +8,7 @@ import { DragStateManager } from "./DragStateManager";
 import { IkSystem } from "./IkSystem";
 import { RenderSystem } from "./RenderSystem";
 import { RobotLoader } from "./RobotLoader";
+import { assembleSimulation } from "./SimulationAssembler";
 import { SelectionManager } from "./SelectionManager";
 import { SequenceAnimator } from "./SequenceAnimator";
 import { BehaviorTreeRunner } from "./behavior/BehaviorTreeRunner";
@@ -20,7 +21,7 @@ import { DEFAULT_PICK_AND_PLACE_TREE } from "./behavior/defaultPickAndPlace";
 import { State } from "mistreevous";
 import { MujocoData, MujocoModel, MujocoModule, PickTargetSelection } from "./types";
 import { getName } from "./utils/StringUtils";
-import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, generateCubePlacements, type SceneComponentToggles, type SceneVariationProfile } from "./scene/SceneComposer";
+import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, generateCubePlacements, stripGeneratedSceneComponents, type SceneComponentToggles, type SceneVariationProfile } from "./scene/SceneComposer";
 
 export interface ExecutionEvent {
   id: number;
@@ -69,7 +70,8 @@ export class MujocoSim {
   private composedSceneXml = "";
   private nextVariationSeed = DEFAULT_STACKING_VARIATION.seed + 1;
   private lastVariationSeed = DEFAULT_STACKING_VARIATION.seed;
-  private activeRobotId = "franka_panda_stack";
+  private activeRobotId = "franka_emika_panda";
+  private activeScenePreset: "stacking-workcell" | "single-pick-workcell" = "stacking-workcell";
   private trayBodyId = -1;
   private droppedCount = 0;
   private workflowTargets: PickTargetSelection[] = [];
@@ -277,22 +279,32 @@ export class MujocoSim {
     variationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION,
     componentToggles: SceneComponentToggles = DEFAULT_SCENE_COMPONENTS,
   ) {
-    this.activeRobotId = robotId;
+    const isStacking = robotId === "franka_panda_stack";
+    const robotModelId = isStacking ? "franka_emika_panda" : robotId;
+    this.activeRobotId = robotModelId;
+    this.activeScenePreset = isStacking ? "stacking-workcell" : "single-pick-workcell";
     this.sceneVariationProfile = variationProfile;
     this.sceneComponentToggles = { ...componentToggles };
     this.nextVariationSeed = variationProfile.seed + 1;
     this.lastVariationSeed = variationProfile.seed;
     const loader = new RobotLoader(this.mujoco);
-    const { isDouble, isStacking, authoredSceneXml } = await loader.load(
-      robotId,
+    const { isDouble, authoredSceneXml } = await loader.load(
+      robotModelId,
       sceneFile,
       onProgress,
-      sceneOverride,
-      variationProfile,
-      componentToggles,
+      sceneOverride === undefined ? undefined : stripGeneratedSceneComponents(sceneOverride),
     );
-    this.authoredSceneXml = authoredSceneXml;
-    this.composedSceneXml = this.mujoco.FS.readFile(`/working/${sceneFile}`, { encoding: "utf8" }) as string;
+    const robotModelXml = this.mujoco.FS.readFile(`/working/${sceneFile}`, { encoding: "utf8" }) as string;
+    const assembly = assembleSimulation({
+      robotModelXml,
+      scenePreset: this.activeScenePreset,
+      variation: variationProfile,
+      components: componentToggles,
+      seed: variationProfile.seed,
+    });
+    this.mujoco.FS.writeFile(`/working/${sceneFile}`, assembly.mjcf);
+    this.authoredSceneXml = stripGeneratedSceneComponents(authoredSceneXml);
+    this.composedSceneXml = assembly.mjcf;
 
         try {
             this.mjModel = this.mujoco.MjModel.from_xml_path(`/working/${sceneFile}`);
@@ -675,8 +687,22 @@ export class MujocoSim {
     if (this.behaviorTreeRunner.isRunning || this.sequenceAnimator.running || this.motionController.isMoving || this.gripperController.isActive || this.waitController.isWaiting) throw new Error("Stop the active workflow before applying a scene");
     const loader = new RobotLoader(this.mujoco);
     let nextModel: MujocoModel | null = null, nextData: MujocoData | null = null;
-    const loadedScene = await loader.load(this.activeRobotId, "scene.xml", onProgress, xml, variationProfile, componentToggles);
-    const nextComposedSceneXml = this.mujoco.FS.readFile("/working/scene.xml", { encoding: "utf8" }) as string;
+    const loadedScene = await loader.load(
+      this.activeRobotId,
+      "scene.xml",
+      onProgress,
+      stripGeneratedSceneComponents(xml),
+    );
+    const robotModelXml = this.mujoco.FS.readFile("/working/scene.xml", { encoding: "utf8" }) as string;
+    const assembly = assembleSimulation({
+      robotModelXml,
+      scenePreset: this.activeScenePreset,
+      variation: variationProfile,
+      components: componentToggles,
+      seed: variationProfile.seed,
+    });
+    this.mujoco.FS.writeFile("/working/scene.xml", assembly.mjcf);
+    const nextComposedSceneXml = assembly.mjcf;
     try {
       onProgress?.("Compiling edited MJCF...");
       nextModel = this.mujoco.MjModel.from_xml_path("/working/scene.xml");
@@ -691,7 +717,7 @@ export class MujocoSim {
     const previousIsStacking = this.isStacking;
     try {
       this.mjModel = nextModel; this.mjData = nextData;
-      this.isStacking = this.activeRobotId === "franka_panda_stack";
+      this.isStacking = this.activeScenePreset === "stacking-workcell";
       this.trayBodyId = -1; this.droppedCount = 0; this.graspCandidate = null;
       this.lastExecutionError = null; this.executionEvents = []; this.executionEventSequence = 0;
       this.workflowTargets = []; this.workflowMarkerIds = []; this.workflowTargetIndex = -1; this.currentWorkflowPlan = null;
@@ -713,7 +739,7 @@ export class MujocoSim {
       this.ikSys.target.position.set(0, 0, 0.45);
       this.firstIkEnable = true; this.userIkEnabled = false;
       this.sequenceAnimator.init(nextModel, this.isStacking, addr => getName(nextModel!, addr));
-      this.authoredSceneXml = loadedScene.authoredSceneXml;
+      this.authoredSceneXml = stripGeneratedSceneComponents(loadedScene.authoredSceneXml);
       this.composedSceneXml = nextComposedSceneXml;
       this.sceneVariationProfile = variationProfile;
       this.sceneComponentToggles = { ...componentToggles };
