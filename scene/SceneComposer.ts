@@ -72,6 +72,7 @@ const CUBE_COLORS = ["0.8 0.1 0.1 1", "0.0 0.8 0.8 1", "0.1 0.8 0.1 1", "0.8 0.8
 export { createSeededRandom } from "./VariationEngine";
 
 export function generateCubePlacements(profile: SceneVariationProfile, seed = profile.seed): CubePlacement[] {
+  if (!Number.isFinite(profile.objectHeight)) throw new Error("Scene variation objectHeight must be finite");
   const points = generateSeparatedPoints({
     count: profile.objectCount,
     region: profile.spawnRegion,
