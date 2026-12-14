@@ -47,7 +47,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [applyingComposition, setApplyingComposition] = useState(false);
   const [selectedSceneEntityId, setSelectedSceneEntityId] = useState<string | null>(null);
   const [sceneDraft, setSceneDraft] = useState<SceneDefinition>(p.sceneDefinition);
-  const [assetCatalogExpanded, setAssetCatalogExpanded] = useState(false);
+  const [assetCatalogExpanded, setAssetCatalogExpanded] = useState(true);
   const sceneDefinition = sceneDraft;
   const selectedSceneEntity = sceneDefinition.entities.find(entity => entity.id === selectedSceneEntityId) ?? null;
   const selectedSceneAsset = selectedSceneEntity ? DEFAULT_ASSET_CATALOG.find(asset => asset.id === selectedSceneEntity.asset) ?? null : null;
@@ -215,7 +215,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             <div className="robotics-toolbar px-2.5 py-2 flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold"><span>Scene hierarchy</span><button onClick={p.onRefreshObjects} className="text-indigo-500 normal-case tracking-normal">Refresh</button></div>
             <div className="p-1.5 space-y-0.5">
               <div className={"px-2 py-1.5 flex items-center gap-2 rounded text-[10px] " + subtle}><ChevronRight size={12}/><Layers3 size={13}/> {sceneDefinition.id}</div>
-              <div className={"pl-6 pt-1 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Scene entities · {sceneDefinition.entities.length}</div>
+              <div className={"pl-6 pt-1 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Scene entities · {sceneDefinition.entities.length}</div>\n              <p className={"pl-6 pb-2 text-[9px] leading-relaxed " + subtle}>Add geometry from the asset library, select it to edit placement, then apply the scene to compile it.</p>
               <div className="pl-6 pr-1 pb-2 flex items-center justify-between"><span className={"text-[9px] " + subtle}>Environment assets</span><span className={"text-[9px] " + subtle}>{sceneDefinition.entities.filter(entity => entity.enabled !== false).length} enabled</span></div>
               {sceneDefinition.entities.map(entity => {
                 const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
@@ -227,7 +227,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/>
                 </div>;
               })}
-              <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {p.objects.length}</div>
+              <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {p.objects.length}</div>\n              <p className={"pl-7 pb-1 text-[9px] leading-relaxed " + subtle}>Select an object, then drag its viewport axis handles. Pause physics for precise placement.</p>
               {p.objects.map(o => <button key={o.bodyId} onClick={() => { setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(o.bodyId); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
               {!p.objects.length && <div className={"pl-7 py-2 text-[10px] " + subtle}>No runtime objects detected.</div>}
             </div>
@@ -243,7 +243,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 return <div key={asset.id} className="px-2 py-2 rounded hover:bg-[var(--app-hover)]">
                   <div className="flex items-center gap-2"><Box size={12} className="text-indigo-500"/><span className="text-[10px] font-medium flex-1">{asset.label}</span><span className={"text-[8px] uppercase tracking-wider " + subtle}>{asset.kind}</span><button disabled={["stacking-cube-population", "stacking-destination", "single-pick-object"].includes(asset.id) && sceneDefinition.entities.some(entity => entity.asset === asset.id)} onClick={() => { const id = `${asset.id}-${Date.now().toString(36)}`; const defaults: Record<string, Record<string, unknown>> = { "stacking-cube-population": { profile: variationDraft }, "stacking-destination": { x: 0.6, y: 0, z: 0 }, "primitive-box": { sizeX: 0.1, sizeY: 0.1, sizeZ: 0.1 }, "primitive-cylinder": { radius: 0.05, height: 0.1 }, "work-surface": { width: 0.8, depth: 0.6, height: 0.04, legHeight: 0.7 } }; setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: asset.id, enabled: true, pose: { position: [0, 0, 0] as [number, number, number] }, parameters: defaults[asset.id] ?? {} }] })); setSelectedSceneEntityId(id); setSelectedBody(null); p.onSelectSceneObject(null); }} className="text-[9px] text-indigo-500 hover:underline disabled:opacity-30 disabled:cursor-not-allowed">Add</button></div>
                   <p className={"pl-5 mt-1 text-[9px] leading-relaxed " + subtle}>{asset.description}</p>
-                  <div className={"pl-5 mt-1 text-[8px] uppercase tracking-wider " + (present ? "text-emerald-500" : subtle)}>{present ? "Used by current scene" : "Registered · not in current preset"}</div>
+                  <div className={"pl-5 mt-1 text-[8px] uppercase tracking-wider " + (present ? "text-emerald-500" : subtle)}>{present ? "In current scene" : "Available to add"}</div>
                 </div>;
               })}
             </div>}
