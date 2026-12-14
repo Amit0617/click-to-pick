@@ -1,0 +1,118 @@
+import { SceneAssetRegistry } from "./AssetRegistry";
+import type { SceneDefinition } from "./SceneModel";
+import { createDefaultSceneAssetRegistry } from "./DefaultSceneAssets";
+import { composeSceneDefinition } from "./SceneComposer";
+import { createSeededRandom, generateSeparatedPoints, type CircleExclusion } from "./VariationEngine";
+import type { AnnulusRegion } from "./VariationEngine";
+
+export interface SceneComponentDefinition {
+  id: string;
+  label: string;
+  description: string;
+  defaultEnabled: boolean;
+}
+export type SceneComponentToggles = Record<string, boolean>;
+
+export const SCENE_COMPONENTS: SceneComponentDefinition[] = [
+  { id: "stacking-cube-population", label: "Cube population", description: "Generate movable cubes from the active variation profile.", defaultEnabled: true },
+  { id: "stacking-destination", label: "Stacking destination", description: "Add the destination platform and its keep-out clearance.", defaultEnabled: true },
+  { id: "single-pick-object", label: "Single object and tray", description: "Add the single-cube pick-and-place example and tray.", defaultEnabled: true },
+];
+
+export const DEFAULT_SCENE_COMPONENTS: SceneComponentToggles = {
+  "stacking-cube-population": true,
+  "stacking-destination": true,
+  "single-pick-object": true,
+};
+
+export interface CircleKeepOutZone extends CircleExclusion {}
+export interface AnnulusSpawnRegion extends AnnulusRegion {}
+
+export interface SceneVariationProfile {
+  id: string;
+  objectCount: number;
+  spawnRegion: AnnulusSpawnRegion;
+  keepOutZones: CircleKeepOutZone[];
+  minimumSeparation: number;
+  objectHeight: number;
+  maxAttemptsPerObject: number;
+  seed: number;
+}
+
+export interface CubePlacement {
+  index: number;
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+export const DEFAULT_STACKING_VARIATION: SceneVariationProfile = {
+  id: "stacking-cubes-v1",
+  objectCount: 20,
+  spawnRegion: { center: [0, 0], minRadius: 0.35, maxRadius: 0.8 },
+  keepOutZones: [{ id: "stack-base-clearance", center: [0.6, 0], radius: 0.35 }],
+  minimumSeparation: Math.sqrt(0.004),
+  objectHeight: 0.02,
+  maxAttemptsPerObject: 500,
+  seed: 1,
+};
+
+export { createSeededRandom };
+
+export function generateCubePlacements(profile: SceneVariationProfile, seed = profile.seed): CubePlacement[] {
+  if (!Number.isFinite(profile.objectHeight)) throw new Error("Scene variation objectHeight must be finite");
+  const points = generateSeparatedPoints({
+    count: profile.objectCount,
+    region: profile.spawnRegion,
+    exclusions: profile.keepOutZones,
+    minimumSeparation: profile.minimumSeparation,
+    maxAttemptsPerPoint: profile.maxAttemptsPerObject,
+  }, seed);
+  return points.map((point, index) => ({
+    index,
+    name: `cube${index}`,
+    x: point.x,
+    y: point.y,
+    z: profile.objectHeight,
+  }));
+}
+
+/** Compatibility adapter: the default tasks are scene definitions built from registered assets. */
+export function composeDefaultWorkcell(
+  authoredXml: string,
+  isStacking: boolean,
+  variationProfile: SceneVariationProfile = DEFAULT_STACKING_VARIATION,
+  seed = variationProfile.seed,
+  componentToggles: SceneComponentToggles = DEFAULT_SCENE_COMPONENTS,
+): string {
+  const entities = isStacking
+    ? [
+        {
+          id: "stacking-cube-population",
+          asset: "stacking-cube-population",
+          enabled: componentToggles["stacking-cube-population"] !== false,
+          parameters: {
+            profile: componentToggles["stacking-destination"] === false
+              ? { ...variationProfile, keepOutZones: variationProfile.keepOutZones.filter(zone => zone.id !== "stack-base-clearance") }
+              : variationProfile,
+          },
+        },
+        {
+          id: "stacking-destination",
+          asset: "stacking-destination",
+          enabled: componentToggles["stacking-destination"] !== false,
+          parameters: { x: 0.6, y: 0, z: 0 },
+        },
+      ]
+    : [
+        { id: "single-pick-object", asset: "single-pick-object", enabled: componentToggles["single-pick-object"] !== false },
+      ];
+  const registry: SceneAssetRegistry = createDefaultSceneAssetRegistry();
+  const definition: SceneDefinition = {
+    id: isStacking ? "default-stacking-workcell" : "default-single-pick-workcell",
+    version: 1,
+    entities,
+  };
+  return composeSceneDefinition(authoredXml, definition, registry, seed).xml;
+}
