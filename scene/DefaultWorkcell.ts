@@ -86,7 +86,7 @@ export function composeDefaultWorkcell(
   seed = variationProfile.seed,
   componentToggles: SceneComponentToggles = DEFAULT_SCENE_COMPONENTS,
 ): string {
-  const entities = isStacking
+  const entities: SceneDefinition["entities"] = isStacking
     ? [
         {
           id: "stacking-cube-population",
