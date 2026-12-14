@@ -162,8 +162,10 @@ export function composeSceneXml(
   }
 
   const componentXml = components.map(component => {
-    if (!component.id.trim()) throw new Error("Scene components require a stable id");
-    return `\n    <!-- scene-component:${component.id} -->\n    ${component.worldbodyXml}`;
+    if (!/^[a-z0-9][a-z0-9._:-]*$/i.test(component.id)) {
+      throw new Error("Scene component ids must be stable XML-comment-safe identifiers");
+    }
+    return `\n    <!-- scene-component:start:${component.id} -->\n    ${component.worldbodyXml}\n    <!-- scene-component:end:${component.id} -->`;
   }).join("");
 
   return baseXml.replace(closingWorldbody, `${componentXml}\n  </worldbody>`);
