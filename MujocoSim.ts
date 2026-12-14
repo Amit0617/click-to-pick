@@ -354,7 +354,7 @@ export class MujocoSim {
   }
 
   private randomizeCubes() {
-    if (!this.mjModel || !this.mjData || !this.isStacking) return;
+    if (!this.mjModel || !this.mjData) return;
 
     const cubeBodyIds: number[] = [];
     for (let bodyId = 0; bodyId < this.mjModel.nbody; bodyId++) {
