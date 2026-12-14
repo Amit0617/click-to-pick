@@ -15,7 +15,7 @@ interface RoboticsIDEProps {
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; objects: WorkspaceObject[];
-  sceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
+  sceneXml: string; composedSceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
   sceneVariationProfile: SceneVariationProfile; sceneComponents: SceneComponentToggles;
   onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles) => Promise<void>;
   targetCount: number;
@@ -219,7 +219,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             <button onClick={applyTransform} className="w-full rounded-md bg-indigo-600 hover:bg-indigo-500 text-white py-2 text-[10px] font-semibold">Apply transform to simulation</button>
             <p className={"text-[9px] leading-relaxed " + subtle}>Moves this existing cube in the live MuJoCo physics state. Geometry and object creation are not yet editable; reset may randomize cube positions.</p>
           </div> : <div className={"rounded-lg border p-4 text-center text-[10px] " + subtle}>Select a cube in the scene tree to edit its world position.</div>}
-          <div className="robotics-surface rounded-lg border p-3"><div className="font-semibold mb-1">Scene source</div><p className={"text-[10px] leading-relaxed " + subtle}>The runtime loads the Panda MJCF and its referenced assets. Use Edit MJCF to change the actual scene definition, then Apply & recompile to rebuild the MuJoCo model and viewport.</p></div>
+          <div className="robotics-surface rounded-lg border p-3"><div className="font-semibold mb-1">Authored vs. composed</div><p className={"text-[10px] leading-relaxed " + subtle}>The MJCF editor changes the authored source. Generated workcell components are layered onto it at compile time and remain independently configurable above.</p></div>
         </>}
         {tab === "workflow" && <>
           <div className="flex items-center gap-2"><Workflow size={16} className="text-indigo-500"/><div><div className="font-semibold">Workflow controls</div><div className={"text-[9px] " + subtle}>Validate, deploy and manage the active definition</div></div></div>
