@@ -124,12 +124,14 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const height = numeric(parameters.height ?? 0.04, "height");
       const legHeight = numeric(parameters.legHeight ?? 0.7, "legHeight");
       if ([width, depth, height, legHeight].some(value => value <= 0)) throw new Error("Work surface dimensions must be greater than zero");
+      const color = rgba(parameters, "0.42 0.46 0.52 1");
+      const contact = friction(parameters);
       const legX = width / 2 - 0.035, legY = depth / 2 - 0.035;
       const topZ = legHeight + height / 2;
       const legs = [[-legX,-legY],[legX,-legY],[-legX,legY],[legX,legY]]
-        .map(([x,y], index) => `<geom name="scene_table_${name}_leg_${index}" type="box" pos="${x} ${y} ${legHeight / 2}" size="0.035 0.035 ${legHeight / 2}" rgba="0.34 0.38 0.44 1"/>`)
+        .map(([x,y], index) => `<geom name="scene_table_${name}_leg_${index}" type="box" pos="${x} ${y} ${legHeight / 2}" size="0.035 0.035 ${legHeight / 2}" rgba="${color}" friction="${contact} 0.3 0.1"/>`)
         .join("");
-      return { worldbodyXml: `<body name="scene_work_surface_${name}"><geom name="scene_table_${name}_top" type="box" pos="0 0 ${topZ}" size="${width / 2} ${depth / 2} ${height / 2}" rgba="0.42 0.46 0.52 1"/>${legs}</body>` };
+      return { worldbodyXml: `<body name="scene_work_surface_${name}"><geom name="scene_table_${name}_top" type="box" pos="0 0 ${topZ}" size="${width / 2} ${depth / 2} ${height / 2}" rgba="${color}" friction="${contact} 0.3 0.1"/>${legs}</body>` };
     },
   };
   const sphere: SceneAsset = {
@@ -181,6 +183,12 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       if (quaternion && (Math.abs(quaternion[1]) > 1e-8 || Math.abs(quaternion[2]) > 1e-8 || Math.abs(quaternion[3]) > 1e-8 || Math.abs(Math.abs(quaternion[0]) - 1) > 1e-8)) {
         throw new Error("Pick-bin rotation is not supported yet; use world-aligned bins");
       }
+      const binColor = rgba(parameters, "0.32 0.37 0.44 1");
+      const binFriction = friction(parameters);
+      const itemColor = rgba({ color: parameters.itemColor ?? "#299dcf", alpha: parameters.itemAlpha ?? 1 }, "0.16 0.62 0.84 1");
+      const itemMass = numeric(parameters.itemMass ?? 0.04, "itemMass");
+      const itemFriction = friction(parameters, "itemFriction");
+      if (itemMass <= 0) throw new Error("Item mass must be greater than zero");
       const floorZ = 0.006;
       const innerWidth = width - wall * 2, innerDepth = depth - wall * 2;
       if (innerWidth < size || innerDepth < size || height < floorZ + size + wall) {
@@ -191,13 +199,13 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const rows = Math.max(1, Math.floor((innerDepth - spacing) / pitch));
       const layers = Math.max(1, Math.floor((height - wall - floorZ - spacing) / pitch));
       if (count > columns * rows * layers) throw new Error(`Bin capacity is ${columns * rows * layers} items at the current size and spacing`);
-      const floor = `<geom name="bin_${name}_floor" type="box" pos="${pose[0]} ${pose[1]} ${pose[2] + floorZ / 2}" size="${width / 2} ${depth / 2} ${floorZ / 2}" rgba="0.32 0.37 0.44 1"/>`;
+      const floor = `<geom name="bin_${name}_floor" type="box" pos="${pose[0]} ${pose[1]} ${pose[2] + floorZ / 2}" size="${width / 2} ${depth / 2} ${floorZ / 2}" rgba="${binColor}" friction="${binFriction} 0.3 0.1"/>`;
       const walls = [
         [0, -depth / 2 + wall / 2, height / 2, width / 2, wall / 2, height / 2],
         [0, depth / 2 - wall / 2, height / 2, width / 2, wall / 2, height / 2],
         [-width / 2 + wall / 2, 0, height / 2, wall / 2, depth / 2, height / 2],
         [width / 2 - wall / 2, 0, height / 2, wall / 2, depth / 2, height / 2],
-      ].map((v, i) => `<geom name="bin_${name}_wall_${i}" type="box" pos="${pose[0] + v[0]} ${pose[1] + v[1]} ${pose[2] + v[2]}" size="${v[3]} ${v[4]} ${v[5]}" rgba="0.32 0.37 0.44 1"/>`).join("");
+      ].map((v, i) => `<geom name="bin_${name}_wall_${i}" type="box" pos="${pose[0] + v[0]} ${pose[1] + v[1]} ${pose[2] + v[2]}" size="${v[3]} ${v[4]} ${v[5]}" rgba="${binColor}" friction="${binFriction} 0.3 0.1"/>`).join("");
       const items = Array.from({ length: count }, (_, index) => {
         const layer = Math.floor(index / (columns * rows));
         const row = Math.floor((index % (columns * rows)) / columns);
@@ -206,7 +214,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         const y = pose[1] - (rows - 1) * pitch / 2 + row * pitch;
         const z = pose[2] + floorZ + size / 2 + layer * pitch;
         const geom = shape === "sphere"
-          ? `<geom type="sphere" size="${size / 2}" mass="0.04" rgba="0.16 0.62 0.84 1" friction="1.5 0.3 0.1"/>`
+          ? `<geom type="sphere" size="${size / 2}" mass="${itemMass}" rgba="${itemColor}" friction="${itemFriction} 0.3 0.1"/>`
           : shape === "cylinder"
             ? `<geom type="cylinder" size="${size / 2} ${size / 2}" mass="0.04" rgba="0.16 0.62 0.84 1" friction="1.5 0.3 0.1"/>`
             : `<geom type="box" size="${size / 2} ${size / 2} ${size / 2}" mass="0.04" rgba="0.16 0.62 0.84 1" friction="1.5 0.3 0.1"/>`;
