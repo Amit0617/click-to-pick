@@ -154,6 +154,9 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const pose = context.pose?.position ?? [0, 0, 0];
       const floorZ = 0.006;
       const innerWidth = width - wall * 2, innerDepth = depth - wall * 2;
+      if (innerWidth < size || innerDepth < size || height < floorZ + size + wall) {
+        throw new Error("Bin interior is too small for the configured item dimensions");
+      }
       const pitch = size + spacing;
       const columns = Math.max(1, Math.floor((innerWidth - spacing) / pitch));
       const rows = Math.max(1, Math.floor((innerDepth - spacing) / pitch));
