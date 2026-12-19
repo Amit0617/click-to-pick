@@ -360,6 +360,54 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         }}
         onReady={onDockReady}
       />
+      {tab === "scene" && <aside className={"pointer-events-auto absolute top-3 right-3 bottom-3 z-30 w-[304px] max-w-[calc(100%-24px)] rounded-xl border shadow-2xl flex flex-col overflow-hidden " + panel}>
+        <div className={"shrink-0 px-3 py-3 border-b flex items-center justify-between " + line}>
+          <div><div className="text-[10px] font-bold tracking-widest uppercase">Inspector</div><div className={"text-[9px] mt-0.5 " + subtle}>{selectedSceneEntity ? "Scene entity" : selectedObject ? "Runtime body" : "No selection"}</div></div>
+          {selectedSceneEntity && <button onClick={() => { setSceneDraft(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== selectedSceneEntity.id) })); setSelectedSceneEntityId(null); }} className="text-[9px] text-rose-500 hover:underline">Remove</button>}
+        </div>
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs">
+          {selectedSceneEntity ? <>
+            <div><div className="font-semibold text-[12px] truncate">{selectedSceneEntity.id}</div><div className={"text-[9px] mt-1 " + subtle}>{selectedSceneAsset?.label ?? selectedSceneEntity.asset} · {selectedSceneAsset?.kind ?? "entity"}</div></div>
+            <section className="space-y-2">
+              <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Transform · metres</div>
+              <div className="grid grid-cols-3 gap-2">{(["x","y","z"] as const).map((axis, index) => <label key={axis} className={"text-[9px] uppercase " + subtle}>{axis}<input type="number" step="0.01" value={selectedSceneEntity.pose?.position?.[index] ?? 0} onChange={event => { const value = Number(event.target.value) || 0; setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id !== selectedSceneEntity.id ? entity : { ...entity, pose: { ...entity.pose, position: (["x","y","z"] as const).map((_, i) => i === index ? value : entity.pose?.position?.[i] ?? 0) as [number, number, number] } }) })); }} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
+            </section>
+            {selectedParameterFields.length > 0 && <section className={"border-t pt-3 space-y-2 " + line}>
+              <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Geometry</div>
+              <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min="0" step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? 0)} onChange={event => updateSelectedParameter(field.key, Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
+            </section>}
+            <section className={"border-t pt-3 space-y-2 " + line}>
+              <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Appearance · RGBA</div>
+              <div className="flex items-center gap-2"><input aria-label="Entity color" type="color" value={String(selectedSceneEntity.parameters?.color ?? "#71849d")} onChange={event => updateSelectedParameter("color", event.target.value)} className="h-8 w-10 rounded border-0 bg-transparent"/><div className="flex-1"><div className="text-[9px]">Base color</div><div className={"text-[8px] font-mono " + subtle}>{String(selectedSceneEntity.parameters?.color ?? "#71849d").toUpperCase()}</div></div><label className={"text-[9px] " + subtle}>Alpha<input type="number" min="0" max="1" step="0.05" value={Number(selectedSceneEntity.parameters?.alpha ?? 1)} onChange={event => updateSelectedParameter("alpha", Math.max(0, Math.min(1, Number(event.target.value) || 0)))} className={"mt-1 w-14 rounded border px-1.5 py-1.5 text-[10px] " + input}/></label></div>
+            </section>
+            {["primitive-box","primitive-cylinder","primitive-sphere","drop-plate"].includes(selectedSceneEntity.asset) && <section className={"border-t pt-3 space-y-2 " + line}>
+              <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Physics · MuJoCo</div>
+              <label className="flex items-center justify-between text-[10px]"><span>Dynamic body</span><input type="checkbox" checked={selectedSceneEntity.parameters?.dynamic === true} onChange={event => updateSelectedParameter("dynamic", event.target.checked)} className="accent-indigo-500"/></label>
+              {selectedSceneEntity.parameters?.dynamic === true && <label className={"block text-[9px] " + subtle}>Mass · kg<input type="number" min="0.001" step="0.01" value={Number(selectedSceneEntity.parameters?.mass ?? 0.1)} onChange={event => updateSelectedParameter("mass", Math.max(0.001, Number(event.target.value) || 0.001))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>}
+              <label className={"block text-[9px] " + subtle}>Friction · sliding<input type="number" min="0" step="0.1" value={Number(selectedSceneEntity.parameters?.friction ?? 1.2)} onChange={event => updateSelectedParameter("friction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>
+              <label className={"block text-[9px] " + subtle}>Contact dimension<select value={String(selectedSceneEntity.parameters?.condim ?? 4)} onChange={event => updateSelectedParameter("condim", Number(event.target.value))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}><option value="1">1 · frictionless</option><option value="3">3 · elliptic</option><option value="4">4 · torsional</option><option value="6">6 · rolling</option></select></label>
+            </section>}
+            {selectedSceneEntity.asset === "container-bin" && <section className={"border-t pt-3 space-y-2 " + line}>
+              <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Contents</div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className={"text-[9px] " + subtle}>Item count<input type="number" min="0" max="200" step="1" value={Number(selectedSceneEntity.parameters?.itemCount ?? 0)} onChange={event => updateSelectedParameter("itemCount", Math.max(0, Math.min(200, Math.floor(Number(event.target.value) || 0))))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
+                <label className={"text-[9px] " + subtle}>Item size · m<input type="number" min="0.005" step="0.005" value={Number(selectedSceneEntity.parameters?.itemSize ?? 0.035)} onChange={event => updateSelectedParameter("itemSize", Math.max(0.005, Number(event.target.value) || 0.005))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
+                <label className={"col-span-2 text-[9px] " + subtle}>Shape<select value={String(selectedSceneEntity.parameters?.itemShape ?? "box")} onChange={event => updateSelectedParameter("itemShape", event.target.value)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}><option value="box">Cube / box</option><option value="sphere">Sphere</option><option value="cylinder">Cylinder</option></select></label>
+                <label className={"text-[9px] " + subtle}>Item mass · kg<input type="number" min="0.001" step="0.01" value={Number(selectedSceneEntity.parameters?.itemMass ?? 0.04)} onChange={event => updateSelectedParameter("itemMass", Math.max(0.001, Number(event.target.value) || 0.001))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
+                <label className={"text-[9px] " + subtle}>Item friction<input type="number" min="0" step="0.1" value={Number(selectedSceneEntity.parameters?.itemFriction ?? 1.5)} onChange={event => updateSelectedParameter("itemFriction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
+              </div>
+              <div className="flex items-center gap-2"><input aria-label="Contained item color" type="color" value={String(selectedSceneEntity.parameters?.itemColor ?? "#299dcf")} onChange={event => updateSelectedParameter("itemColor", event.target.value)} className="h-8 w-10 rounded border-0 bg-transparent"/><label className={"flex-1 text-[9px] " + subtle}>Item alpha<input type="number" min="0" max="1" step="0.05" value={Number(selectedSceneEntity.parameters?.itemAlpha ?? 1)} onChange={event => updateSelectedParameter("itemAlpha", Math.max(0, Math.min(1, Number(event.target.value) || 0)))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label></div>
+              <p className={"text-[9px] leading-relaxed " + subtle}>The bin contents are independent free-joint bodies. Count, shape and physical properties are applied when the scene is compiled.</p>
+            </section>}
+            <div className={"text-[9px] leading-relaxed " + subtle}>Draft changes are applied to MuJoCo when you choose Apply scene.</div>
+          </> : selectedObject ? <>
+            <div><div className="font-semibold text-[12px]">{selectedObject.name}</div><div className={"text-[9px] mt-1 " + subtle}>MuJoCo body {selectedObject.bodyId} · free joint</div></div>
+            <div className="grid grid-cols-3 gap-2">{(["x","y","z"] as const).map(axis => <label key={axis} className={"text-[9px] uppercase " + subtle}>{axis}<input type="number" step="0.01" value={draftPosition[axis]} onChange={event => setDraftPosition(value => ({ ...value, [axis]: Number(event.target.value) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
+            <button onClick={applyTransform} className="w-full rounded-md bg-indigo-600 text-white py-2 text-[10px] font-semibold">Apply transform to simulation</button>
+            <p className={"text-[9px] leading-relaxed " + subtle}>Runtime object transforms act on the live MuJoCo state. Pause physics for precise placement.</p>
+          </> : <div className={"py-10 text-center text-[10px] " + subtle}>Select an entity in the hierarchy or add an asset to inspect its properties.</div>}
+        </div>
+      </aside>}
     </div>
   </div>;
 }
