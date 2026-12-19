@@ -141,7 +141,7 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [assets]);
+  }, []);
 
   return <div ref={rootRef} className="relative grid grid-cols-2 gap-2">
     {assets.map(asset => <button key={asset.id} onClick={() => onAdd(asset.id)} title={asset.description} className={"relative z-[1] min-w-0 overflow-hidden rounded-lg border text-left transition-colors " + (selectedId === asset.id ? "border-indigo-500 bg-indigo-500/10" : "border-[var(--app-border)] hover:border-indigo-500/60 hover:bg-[var(--app-hover)]")}>
