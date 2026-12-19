@@ -95,9 +95,10 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const x = numeric(parameters.sizeX ?? 0.1, "sizeX");
       const y = numeric(parameters.sizeY ?? 0.1, "sizeY");
       const z = numeric(parameters.sizeZ ?? 0.1, "sizeZ");
-      const color = typeof parameters.color === "string" ? parameters.color : "0.55 0.62 0.72 1";
+      const dynamic = parameters.dynamic === true;
+      const attributes = physicalAttributes(parameters, "0.55 0.62 0.72 1");
       if ([x, y, z].some(value => value <= 0)) throw new Error("Box dimensions must be greater than zero");
-      return { worldbodyXml: `<body name="scene_box_${name}"><geom type="box" size="${x / 2} ${y / 2} ${z / 2}" rgba="${color}"/></body>` };
+      return { worldbodyXml: `<body name="scene_box_${name}">${dynamic ? "<freejoint/>" : ""}<geom type="box" size="${x / 2} ${y / 2} ${z / 2}" ${attributes}/></body>` };
     },
   };
   const cylinder: SceneAsset = {
@@ -107,9 +108,10 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const radius = numeric(parameters.radius ?? 0.05, "radius");
       const height = numeric(parameters.height ?? 0.1, "height");
-      const color = typeof parameters.color === "string" ? parameters.color : "0.62 0.58 0.48 1";
+      const dynamic = parameters.dynamic === true;
+      const attributes = physicalAttributes(parameters, "0.62 0.58 0.48 1");
       if (radius <= 0 || height <= 0) throw new Error("Cylinder dimensions must be greater than zero");
-      return { worldbodyXml: `<body name="scene_cylinder_${name}"><geom type="cylinder" size="${radius} ${height / 2}" rgba="${color}"/></body>` };
+      return { worldbodyXml: `<body name="scene_cylinder_${name}">${dynamic ? "<freejoint/>" : ""}<geom type="cylinder" size="${radius} ${height / 2}" ${attributes}/></body>` };
     },
   };
   const workSurface: SceneAsset = {
@@ -136,9 +138,10 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const radius = numeric(parameters.radius ?? 0.05, "radius");
-      const color = typeof parameters.color === "string" ? parameters.color : "0.32 0.62 0.86 1";
+      const dynamic = parameters.dynamic === true;
+      const attributes = physicalAttributes(parameters, "0.32 0.62 0.86 1");
       if (radius <= 0) throw new Error("Sphere radius must be greater than zero");
-      return { worldbodyXml: `<body name="scene_sphere_${name}"><geom type="sphere" size="${radius}" rgba="${color}"/></body>` };
+      return { worldbodyXml: `<body name="scene_sphere_${name}">${dynamic ? "<freejoint/>" : ""}<geom type="sphere" size="${radius}" ${attributes}/></body>` };
     },
   };
   const plate: SceneAsset = {
@@ -149,9 +152,10 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const width = numeric(parameters.width ?? 0.3, "width");
       const depth = numeric(parameters.depth ?? 0.24, "depth");
       const thickness = numeric(parameters.thickness ?? 0.012, "thickness");
-      const color = typeof parameters.color === "string" ? parameters.color : "0.28 0.34 0.42 1";
+      const dynamic = parameters.dynamic === true;
+      const attributes = physicalAttributes(parameters, "0.28 0.34 0.42 1");
       if ([width, depth, thickness].some(value => value <= 0)) throw new Error("Plate dimensions must be greater than zero");
-      return { worldbodyXml: `<body name="scene_plate_${name}"><geom type="box" size="${width / 2} ${depth / 2} ${thickness / 2}" rgba="${color}"/></body>` };
+      return { worldbodyXml: `<body name="scene_plate_${name}">${dynamic ? "<freejoint/>" : ""}<geom type="box" size="${width / 2} ${depth / 2} ${thickness / 2}" ${attributes}/></body>` };
     },
   };
   const bin: SceneAsset = {
