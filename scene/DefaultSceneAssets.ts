@@ -110,8 +110,82 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       return { worldbodyXml: `<body name="scene_work_surface_${name}"><geom name="scene_table_${name}_top" type="box" pos="0 0 ${topZ}" size="${width / 2} ${depth / 2} ${height / 2}" rgba="0.42 0.46 0.52 1"/>${legs}</body>` };
     },
   };
+  const sphere: SceneAsset = {
+    id: "primitive-sphere", kind: "geometry", label: "Sphere",
+    description: "Static sphere. Configure radius and color in metres.",
+    build(parameters, context) {
+      const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
+      const radius = numeric(parameters.radius ?? 0.05, "radius");
+      const color = typeof parameters.color === "string" ? parameters.color : "0.32 0.62 0.86 1";
+      if (radius <= 0) throw new Error("Sphere radius must be greater than zero");
+      return { worldbodyXml: `<body name="scene_sphere_${name}"><geom type="sphere" size="${radius}" rgba="${color}"/></body>` };
+    },
+  };
+  const plate: SceneAsset = {
+    id: "drop-plate", kind: "fixture", label: "Drop plate",
+    description: "Low-profile rectangular plate for receiving or staging parts.",
+    build(parameters, context) {
+      const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
+      const width = numeric(parameters.width ?? 0.3, "width");
+      const depth = numeric(parameters.depth ?? 0.24, "depth");
+      const thickness = numeric(parameters.thickness ?? 0.012, "thickness");
+      const color = typeof parameters.color === "string" ? parameters.color : "0.28 0.34 0.42 1";
+      if ([width, depth, thickness].some(value => value <= 0)) throw new Error("Plate dimensions must be greater than zero");
+      return { worldbodyXml: `<body name="scene_plate_${name}"><geom type="box" size="${width / 2} ${depth / 2} ${thickness / 2}" rgba="${color}"/></body>` };
+    },
+  };
+  const bin: SceneAsset = {
+    id: "container-bin", kind: "fixture", label: "Pick bin",
+    description: "Open-top bin. Set its dimensions, then populate it with free-joint parts for pick-and-pack tasks.",
+    build(parameters, context) {
+      const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
+      const width = numeric(parameters.width ?? 0.36, "width");
+      const depth = numeric(parameters.depth ?? 0.28, "depth");
+      const height = numeric(parameters.height ?? 0.16, "height");
+      const wall = numeric(parameters.wallThickness ?? 0.008, "wallThickness");
+      const count = Math.floor(numeric(parameters.itemCount ?? 0, "itemCount"));
+      const size = numeric(parameters.itemSize ?? 0.035, "itemSize");
+      const spacing = numeric(parameters.itemSpacing ?? 0.004, "itemSpacing");
+      const shape = typeof parameters.itemShape === "string" ? parameters.itemShape : "box";
+      if ([width, depth, height, wall, size].some(value => value <= 0) || spacing < 0 || count < 0 || count > 200) {
+        throw new Error("Bin dimensions, item size, count or spacing are invalid");
+      }
+      if (!["box", "sphere", "cylinder"].includes(shape)) throw new Error("Bin itemShape must be box, sphere or cylinder");
+      const pose = context.pose?.position ?? [0, 0, 0];
+      const floorZ = 0.006;
+      const innerWidth = width - wall * 2, innerDepth = depth - wall * 2;
+      const pitch = size + spacing;
+      const columns = Math.max(1, Math.floor((innerWidth - spacing) / pitch));
+      const rows = Math.max(1, Math.floor((innerDepth - spacing) / pitch));
+      const itemHeight = shape === "sphere" ? size : size;
+      const layers = Math.max(1, Math.floor((height - wall - floorZ - spacing) / pitch));
+      if (count > columns * rows * layers) throw new Error(`Bin capacity is ${columns * rows * layers} items at the current size and spacing`);
+      const floor = `<geom name="bin_${name}_floor" type="box" pos="${pose[0]} ${pose[1]} ${pose[2] + floorZ / 2}" size="${width / 2} ${depth / 2} ${floorZ / 2}" rgba="0.32 0.37 0.44 1"/>`;
+      const walls = [
+        [0, -depth / 2 + wall / 2, height / 2, width / 2, wall / 2, height / 2],
+        [0, depth / 2 - wall / 2, height / 2, width / 2, wall / 2, height / 2],
+        [-width / 2 + wall / 2, 0, height / 2, wall / 2, depth / 2, height / 2],
+        [width / 2 - wall / 2, 0, height / 2, wall / 2, depth / 2, height / 2],
+      ].map((v, i) => `<geom name="bin_${name}_wall_${i}" type="box" pos="${pose[0] + v[0]} ${pose[1] + v[1]} ${pose[2] + v[2]}" size="${v[3]} ${v[4]} ${v[5]}" rgba="0.32 0.37 0.44 1"/>`).join("");
+      const items = Array.from({ length: count }, (_, index) => {
+        const layer = Math.floor(index / (columns * rows));
+        const row = Math.floor((index % (columns * rows)) / columns);
+        const column = index % columns;
+        const x = pose[0] - (columns - 1) * pitch / 2 + column * pitch;
+        const y = pose[1] - (rows - 1) * pitch / 2 + row * pitch;
+        const z = pose[2] + floorZ + size / 2 + layer * pitch;
+        const geom = shape === "sphere"
+          ? `<geom type="sphere" size="${size / 2}" mass="0.04" rgba="0.16 0.62 0.84 1" friction="1.5 0.3 0.1"/>`
+          : shape === "cylinder"
+            ? `<geom type="cylinder" size="${size / 2} ${size / 2}" mass="0.04" rgba="0.16 0.62 0.84 1" friction="1.5 0.3 0.1"/>`
+            : `<geom type="box" size="${size / 2} ${size / 2} ${size / 2}" mass="0.04" rgba="0.16 0.62 0.84 1" friction="1.5 0.3 0.1"/>`;
+        return `<body name="bin_${name}_item_${index}" pos="${x} ${y} ${z}"><freejoint/>${geom}</body>`;
+      }).join("");
+      return { worldbodyXml: `<body name="scene_bin_${name}">${floor}${walls}</body>${items}`, handlesPose: true };
+    },
+  };
   return registry.register(population).register(destination).register(singlePick)
-    .register(box).register(cylinder).register(workSurface);
+    .register(box).register(cylinder).register(workSurface).register(sphere).register(plate).register(bin);
 }
 
 /** Read-only catalog for the default example workcell. */
