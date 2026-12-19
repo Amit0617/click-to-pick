@@ -63,7 +63,7 @@ export function composeSceneDefinition(
     }
     const safeId = entity.id.replace(/[^a-zA-Z0-9_]/g, "_");
     let worldbodyXml = fragment.worldbodyXml;
-    if (entity.pose) {
+    if (entity.pose && !fragment.handlesPose) {
       const position = entity.pose.position ?? [0, 0, 0];
       if (!position.every(Number.isFinite)) throw new Error(`Scene entity "${entity.id}" has a non-finite position`);
       const quaternion = entity.pose.quaternion;
