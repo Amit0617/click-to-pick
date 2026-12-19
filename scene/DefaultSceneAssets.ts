@@ -39,13 +39,24 @@ function friction(parameters: Record<string, unknown>, key = "friction"): number
   if (value < 0) throw new Error("Friction must be zero or greater");
   return value;
 }
+function frictionTriplet(parameters: Record<string, unknown>, key = "friction"): string {
+  const item = key === "itemFriction";
+  const sliding = friction(parameters, key);
+  const torsionalKey = item ? "itemTorsionalFriction" : "torsionalFriction";
+  const rollingKey = item ? "itemRollingFriction" : "rollingFriction";
+  const torsional = numeric(parameters[torsionalKey] ?? 0.3, torsionalKey);
+  const rolling = numeric(parameters[rollingKey] ?? 0.1, rollingKey);
+  if (torsional < 0 || rolling < 0) throw new Error("Friction coefficients must be zero or greater");
+  return sliding + " " + torsional + " " + rolling;
+}
+
 function physicalAttributes(parameters: Record<string, unknown>, fallback: string): string {
   const dynamic = parameters.dynamic === true;
   const mass = numeric(parameters.mass ?? 0.1, "mass");
   if (dynamic && mass <= 0) throw new Error("Dynamic object mass must be greater than zero");
   const condim = Math.floor(numeric(parameters.condim ?? 4, "condim"));
   if (![1, 3, 4, 6].includes(condim)) throw new Error("Contact dimension must be 1, 3, 4 or 6");
-  return "rgba=\"" + rgba(parameters, fallback) + "\" friction=\"" + friction(parameters) + " 0.3 0.1\" condim=\"" + condim + "\"" + (dynamic ? " mass=\"" + mass + "\"" : "");
+  return "rgba=\"" + rgba(parameters, fallback) + "\" friction=\"" + frictionTriplet(parameters) + "\" condim=\"" + condim + "\"" + (dynamic ? " mass=\"" + mass + "\"" : "");
 }
 
 /** Example assets for the default workcell; the generic composer knows nothing about them. */
@@ -137,11 +148,11 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const legHeight = numeric(parameters.legHeight ?? 0.7, "legHeight");
       if ([width, depth, height, legHeight].some(value => value <= 0)) throw new Error("Work surface dimensions must be greater than zero");
       const color = rgba(parameters, "0.42 0.46 0.52 1");
-      const contact = friction(parameters);
+      const contact = frictionTriplet(parameters);
       const legX = width / 2 - 0.035, legY = depth / 2 - 0.035;
       const topZ = legHeight + height / 2;
       const legs = [[-legX,-legY],[legX,-legY],[-legX,legY],[legX,legY]]
-        .map(([x,y], index) => `<geom name="scene_table_${name}_leg_${index}" type="box" pos="${x} ${y} ${legHeight / 2}" size="0.035 0.035 ${legHeight / 2}" rgba="${color}" friction="${contact} 0.3 0.1"/>`)
+        .map(([x,y], index) => `<geom name="scene_table_${name}_leg_${index}" type="box" pos="${x} ${y} ${legHeight / 2}" size="0.035 0.035 ${legHeight / 2}" rgba="${color}" friction="${contact}"/>`)
         .join("");
       return { worldbodyXml: `<body name="scene_work_surface_${name}"><geom name="scene_table_${name}_top" type="box" pos="0 0 ${topZ}" size="${width / 2} ${depth / 2} ${height / 2}" rgba="${color}" friction="${contact} 0.3 0.1"/>${legs}</body>` };
     },
@@ -198,10 +209,10 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         throw new Error("Pick-bin rotation is not supported yet; use world-aligned bins");
       }
       const binColor = rgba(parameters, "0.32 0.37 0.44 1");
-      const binFriction = friction(parameters);
+      const binFriction = frictionTriplet(parameters);
       const itemColor = rgba({ color: parameters.itemColor ?? "#299dcf", alpha: parameters.itemAlpha ?? 1 }, "0.16 0.62 0.84 1");
       const itemMass = numeric(parameters.itemMass ?? 0.04, "itemMass");
-      const itemFriction = friction(parameters, "itemFriction");
+      const itemFriction = frictionTriplet(parameters, "itemFriction");
       if (itemMass <= 0) throw new Error("Item mass must be greater than zero");
       const floorZ = 0.006;
       const innerWidth = width - wall * 2, innerDepth = depth - wall * 2;
@@ -213,7 +224,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const rows = Math.max(1, Math.floor((innerDepth - spacing) / pitch));
       const layers = Math.max(1, Math.floor((height - wall - floorZ - spacing) / pitch));
       if (count > columns * rows * layers) throw new Error(`Bin capacity is ${columns * rows * layers} items at the current size and spacing`);
-      const floor = `<geom name="bin_${name}_floor" type="box" pos="${pose[0]} ${pose[1]} ${pose[2] + floorZ / 2}" size="${width / 2} ${depth / 2} ${floorZ / 2}" rgba="${binColor}" friction="${binFriction} 0.3 0.1"/>`;
+      const floor = `<geom name="bin_${name}_floor" type="box" pos="${pose[0]} ${pose[1]} ${pose[2] + floorZ / 2}" size="${width / 2} ${depth / 2} ${floorZ / 2}" rgba="${binColor}" friction="${binFriction}"/>`;
       const walls = [
         [0, -depth / 2 + wall / 2, height / 2, width / 2, wall / 2, height / 2],
         [0, depth / 2 - wall / 2, height / 2, width / 2, wall / 2, height / 2],
@@ -228,7 +239,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         const y = pose[1] - (rows - 1) * pitch / 2 + row * pitch;
         const z = pose[2] + floorZ + size / 2 + layer * pitch;
         const geom = shape === "sphere"
-          ? `<geom type="sphere" size="${size / 2}" mass="${itemMass}" rgba="${itemColor}" friction="${itemFriction} 0.3 0.1"/>`
+          ? `<geom type="sphere" size="${size / 2}" mass="${itemMass}" rgba="${itemColor}" friction="${itemFriction}"/>`
           : shape === "cylinder"
             ? `<geom type="cylinder" size="${size / 2} ${size / 2}" mass="${itemMass}" rgba="${itemColor}" friction="${itemFriction} 0.3 0.1"/>`
             : `<geom type="box" size="${size / 2} ${size / 2} ${size / 2}" mass="${itemMass}" rgba="${itemColor}" friction="${itemFriction} 0.3 0.1"/>`;
