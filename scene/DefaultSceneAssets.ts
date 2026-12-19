@@ -152,6 +152,11 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       }
       if (!["box", "sphere", "cylinder"].includes(shape)) throw new Error("Bin itemShape must be box, sphere or cylinder");
       const pose = context.pose?.position ?? [0, 0, 0];
+      if (!pose.every(Number.isFinite)) throw new Error("Pick-bin position must be finite");
+      const quaternion = context.pose?.quaternion;
+      if (quaternion && (Math.abs(quaternion[1]) > 1e-8 || Math.abs(quaternion[2]) > 1e-8 || Math.abs(quaternion[3]) > 1e-8 || Math.abs(Math.abs(quaternion[0]) - 1) > 1e-8)) {
+        throw new Error("Pick-bin rotation is not supported yet; use world-aligned bins");
+      }
       const floorZ = 0.006;
       const innerWidth = width - wall * 2, innerDepth = depth - wall * 2;
       if (innerWidth < size || innerDepth < size || height < floorZ + size + wall) {
