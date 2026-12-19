@@ -38,6 +38,7 @@ const NAV = [
 export function RoboticsIDE(p: RoboticsIDEProps) {
   const [tab, setTab] = useState<WorkspaceTab>("scene");
   const [consoleVisible, setConsoleVisible] = useState(true);
+  const [inspectorVisible, setInspectorVisible] = useState(true);
   const dockThemeName = p.themeName;
   const dockTheme = DOCK_THEMES[dockThemeName];
   const [panelWidth, setPanelWidth] = useState(360);
@@ -78,6 +79,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   };
   const dockApiRef = useRef<DockviewReadyEvent["api"] | null>(null);
   const openDocument = (id: "scene" | "console" | "workflow" | "mjcf") => {
+    setInspectorVisible(id === "scene");
     const api = dockApiRef.current;
     if (!api) return;
     const existing = api.getPanel(id);
@@ -361,7 +363,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         }}
         onReady={onDockReady}
       />
-      {tab === "scene" && <aside className={"pointer-events-auto absolute top-3 right-3 bottom-3 z-30 w-[304px] max-w-[calc(100%-24px)] rounded-xl border shadow-2xl flex flex-col overflow-hidden " + panel}>
+      {tab === "scene" && inspectorVisible && <aside className={"pointer-events-auto absolute top-3 right-3 bottom-3 z-30 w-[304px] max-w-[calc(100%-24px)] rounded-xl border shadow-2xl flex flex-col overflow-hidden " + panel}>
         <div className={"shrink-0 px-3 py-3 border-b flex items-center justify-between " + line}>
           <div><div className="text-[10px] font-bold tracking-widest uppercase">Inspector</div><div className={"text-[9px] mt-0.5 " + subtle}>{selectedSceneEntity ? "Scene entity" : selectedObject ? "Runtime body" : "No selection"}</div></div>
           {selectedSceneEntity && <button onClick={() => { setSceneDraft(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== selectedSceneEntity.id) })); setSelectedSceneEntityId(null); }} className="text-[9px] text-rose-500 hover:underline">Remove</button>}
