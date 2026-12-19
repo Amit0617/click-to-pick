@@ -57,6 +57,7 @@ export function composeSceneDefinition(
       sceneId: definition.id,
       entityId: entity.id,
       seed,
+      pose: entity.pose,
     });
     if (!fragment || typeof fragment.worldbodyXml !== "string") {
       throw new Error(`Scene asset "${asset.id}" did not return worldbody XML`);
