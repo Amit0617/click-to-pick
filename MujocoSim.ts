@@ -392,7 +392,7 @@ export class MujocoSim {
     const cubeBodyIds: number[] = [];
     for (let bodyId = 0; bodyId < this.mjModel.nbody; bodyId++) {
       const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
-      if (name.startsWith("cube")) cubeBodyIds.push(bodyId);
+      if (/^cube\d+$/.test(name)) cubeBodyIds.push(bodyId);
     }
     if (cubeBodyIds.length === 0) return;
 
