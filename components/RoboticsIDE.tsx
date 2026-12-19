@@ -7,6 +7,7 @@ import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
 import type { SceneComponentToggles, SceneVariationProfile } from "../scene/DefaultWorkcell";
 import type { SceneDefinition } from "../scene/SceneModel";
 import { listDefaultSceneAssets } from "../scene/DefaultSceneAssets";
+import { SceneAssetPalette } from "./SceneAssetPalette";
 
 export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
@@ -158,9 +159,23 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 : selectedSceneEntity?.asset === "container-bin"
                   ? [{ key: "width", label: "Bin width", step: 0.01 }, { key: "depth", label: "Bin depth", step: 0.01 }, { key: "height", label: "Bin height", step: 0.01 }, { key: "wallThickness", label: "Wall thickness", step: 0.002 }, { key: "itemCount", label: "Item count", step: 1 }, { key: "itemSize", label: "Item size", step: 0.005 }, { key: "itemSpacing", label: "Item spacing", step: 0.002 }]
                   : [];
-  const updateSelectedParameter = (key: string, value: number) => {
+  const updateSelectedParameter = (key: string, value: unknown) => {
     if (!selectedSceneEntity) return;
     setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id === selectedSceneEntity.id ? { ...entity, parameters: { ...(entity.parameters ?? {}), [key]: value } } : entity) }));
+  };
+  const addSceneAsset = (assetId: string) => {
+    const id = assetId + "-" + Date.now().toString(36);
+    const defaults: Record<string, Record<string, unknown>> = {
+      "stacking-cube-population": { profile: variationDraft },
+      "primitive-box": { sizeX: 0.1, sizeY: 0.1, sizeZ: 0.1, color: "#8c9eb8", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
+      "primitive-cylinder": { radius: 0.05, height: 0.1, color: "#9e947c", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
+      "primitive-sphere": { radius: 0.05, color: "#529edb", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
+      "drop-plate": { width: 0.3, depth: 0.24, thickness: 0.012, color: "#48566b", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
+      "container-bin": { width: 0.36, depth: 0.28, height: 0.16, wallThickness: 0.008, itemCount: 0, itemShape: "box", itemSize: 0.035, itemSpacing: 0.004, color: "#52677f", alpha: 1, friction: 1.2, itemMass: 0.04, itemFriction: 1.5, itemColor: "#299dcf", itemAlpha: 1 },
+      "work-surface": { width: 0.8, depth: 0.6, height: 0.04, legHeight: 0.7, color: "#6b7280", alpha: 1, friction: 1.2 },
+    };
+    setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: assetId, enabled: true, pose: { position: [0, 0, 0] as [number, number, number] }, parameters: defaults[assetId] ?? {} }] }));
+    setSelectedSceneEntityId(id); setSelectedBody(null); p.onSelectSceneObject(null);
   };
 
   const downloadJson = () => {
