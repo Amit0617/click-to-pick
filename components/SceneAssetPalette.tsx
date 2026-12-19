@@ -68,25 +68,23 @@ function makePreview(id: string): THREE.Group {
 /** One shared WebGL renderer draws every palette preview using scissored viewports. */
 export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPaletteProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const assetKey = assets.map(asset => asset.id).join("|");
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
     } catch {
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setClearColor(0x000000, 0);
-    renderer.domElement.style.position = "absolute";
-    renderer.domElement.style.inset = "0";
-    renderer.domElement.style.width = "100%";
-    renderer.domElement.style.height = "100%";
-    renderer.domElement.style.pointerEvents = "none";
-    renderer.domElement.style.zIndex = "0";
-    root.prepend(renderer.domElement);
+
 
     const scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight(0xffffff, 0x738197, 2.0));
@@ -139,11 +137,11 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
       cancelAnimationFrame(frame);
       observer.disconnect();
       renderer.dispose();
-      renderer.domElement.remove();
     };
-  }, []);
+  }, [assetKey]);
 
   return <div ref={rootRef} className="relative grid grid-cols-2 gap-2">
+    <canvas ref={canvasRef} className="absolute inset-0 z-0 h-full w-full pointer-events-none"/>
     {assets.map(asset => <button key={asset.id} onClick={() => onAdd(asset.id)} title={asset.description} className={"relative z-[1] min-w-0 overflow-hidden rounded-lg border text-left transition-colors " + (selectedId === asset.id ? "border-indigo-500 bg-indigo-500/10" : "border-[var(--app-border)] hover:border-indigo-500/60 hover:bg-[var(--app-hover)]")}>
       <div data-asset-preview={asset.id} className="h-[86px] w-full relative"/>
       <div className="relative z-[1] px-2 pb-2">
