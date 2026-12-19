@@ -1,4 +1,4 @@
-import { Bot, FlaskConical, Layers3, RotateCcw, Play, Terminal, Workflow, Box, ChevronRight, FileCode2, Download, Upload } from "lucide-react";
+import { Bot, FlaskConical, Layers3, RotateCcw, Play, Terminal, Workflow, Box, ChevronRight, FileCode2, Download, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
@@ -368,7 +368,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       {tab === "scene" && inspectorVisible && (selectedSceneEntity || selectedObject) && <aside className={"pointer-events-auto absolute top-3 right-3 z-30 w-[252px] max-w-[calc(100%-24px)] max-h-[min(72%,560px)] rounded-lg border shadow-xl flex flex-col overflow-hidden backdrop-blur-md " + panel}>
         <div className={"shrink-0 px-2.5 py-2 border-b flex items-center justify-between " + line}>
           <div><div className="text-[10px] font-bold tracking-widest uppercase">Inspector</div><div className={"text-[9px] mt-0.5 " + subtle}>{selectedSceneEntity ? "Scene entity" : selectedObject ? "Runtime body" : "No selection"}</div></div>
-          {selectedSceneEntity && <button onClick={() => { setSceneDraft(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== selectedSceneEntity.id) })); setSelectedSceneEntityId(null); }} className="text-[9px] text-rose-500 hover:underline">Remove</button>}
+          <div className="flex items-center gap-2">{selectedSceneEntity && <button onClick={() => { setSceneDraft(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== selectedSceneEntity.id) })); setSelectedSceneEntityId(null); }} className="text-[9px] text-rose-500 hover:underline">Remove</button>}<button aria-label="Close inspector" title="Close inspector" onClick={() => { setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"rounded p-1 " + subtle}><X size={13}/></button></div>
         </div>
         <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs">
           {selectedSceneEntity ? <>
