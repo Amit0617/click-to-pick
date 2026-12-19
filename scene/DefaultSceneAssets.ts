@@ -157,7 +157,6 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const pitch = size + spacing;
       const columns = Math.max(1, Math.floor((innerWidth - spacing) / pitch));
       const rows = Math.max(1, Math.floor((innerDepth - spacing) / pitch));
-      const itemHeight = shape === "sphere" ? size : size;
       const layers = Math.max(1, Math.floor((height - wall - floorZ - spacing) / pitch));
       if (count > columns * rows * layers) throw new Error(`Bin capacity is ${columns * rows * layers} items at the current size and spacing`);
       const floor = `<geom name="bin_${name}_floor" type="box" pos="${pose[0]} ${pose[1]} ${pose[2] + floorZ / 2}" size="${width / 2} ${depth / 2} ${floorZ / 2}" rgba="0.32 0.37 0.44 1"/>`;
