@@ -53,7 +53,7 @@ SceneDefinition + SceneAssetRegistry
 
 ## Current migration strategy
 
-The Scene workspace maintains an editable `SceneDefinition` draft, lists registered assets from `listDefaultSceneAssets`, and supports adding/removing assets, toggling entities, and editing supported parameters. The applied definition is passed through `MujocoSim` to `SimulationAssembler`; when present, the assembler uses the generic `SceneComposer` directly. The default asset catalog includes primitives, work surfaces, drop plates, and open-top pick bins. A pick bin emits free-joint object bodies in a deterministic grid, with the bin world translation applied by the asset builder; generated item bodies use the `cube_` prefix so existing ground-truth targeting can enumerate them. Legacy cube scatter remains a separate population asset.
+The Scene workspace maintains an editable `SceneDefinition` draft, lists registered assets from `listDefaultSceneAssets`, and supports adding/removing assets, toggling entities, and editing supported parameters in a persistent right-side inspector. The asset palette uses one shared Three.js renderer to show lit 3D previews rather than CSS silhouettes. The applied definition is passed through `MujocoSim` to `SimulationAssembler`; when present, the assembler uses the generic `SceneComposer` directly. The default asset catalog includes primitives, work surfaces, drop plates, and open-top pick bins. A pick bin emits free-joint object bodies in a deterministic grid, with the bin world translation applied by the asset builder; generated item bodies use the `cube_` prefix so existing ground-truth targeting can enumerate them. Primitive box/cylinder/sphere/plate assets can optionally compile as dynamic free-joint bodies; dynamic bodies are emitted at world scope because MuJoCo free joints cannot be nested under scene anchor bodies. Material color/alpha, mass, contact dimension, and sliding/torsional/rolling friction are compiled into MJCF. Legacy cube scatter remains a separate population asset.
 
 ## Deliberate non-goals for this stage
 
@@ -61,4 +61,4 @@ The Scene workspace maintains an editable `SceneDefinition` draft, lists registe
 - No visual programming language for scene construction.
 - No generic arbitrary-MJCF AST/editor rewrite.
 - No runtime mutation of topology during reset.
-- No durable project-level persistence or general parameter-schema-driven asset inspector yet; current asset-specific controls are explicit in the Scene workspace.
+- No durable project-level persistence or schema-generated inspector yet; the current right-side inspector has explicit controls for the supported asset types.
