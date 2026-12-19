@@ -1,5 +1,5 @@
 import { SceneAssetRegistry } from "./AssetRegistry";
-import type { SceneAsset } from "./SceneModel";
+import type { SceneAsset, SceneBuildContext } from "./SceneModel";
 import { generateSeparatedPoints } from "./VariationEngine";
 
 interface StackingVariationProfile {
@@ -24,6 +24,15 @@ function rgba(parameters: Record<string, unknown>, fallback: string): string {
   const alpha = Math.max(0, Math.min(1, numeric(parameters.alpha ?? 1, "alpha")));
   return [...rgb, alpha].map(value => value.toFixed(4)).join(" ");
 }
+function bodyPose(context: SceneBuildContext): string {
+  const position = context.pose?.position ?? [0, 0, 0];
+  if (!position.every(Number.isFinite)) throw new Error("Dynamic object position must be finite");
+  const pos = position.map(value => value.toFixed(6)).join(" ");
+  const quaternion = context.pose?.quaternion;
+  const quat = quaternion ? ` quat="${quaternion.map(value => value.toFixed(8)).join(" ")}"` : "";
+  return ` pos="${pos}"${quat}`;
+}
+
 function friction(parameters: Record<string, unknown>, key = "friction"): number {
   const value = numeric(parameters[key] ?? 1.2, key);
   if (value < 0) throw new Error("Friction must be zero or greater");
@@ -96,9 +105,10 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const y = numeric(parameters.sizeY ?? 0.1, "sizeY");
       const z = numeric(parameters.sizeZ ?? 0.1, "sizeZ");
       const dynamic = parameters.dynamic === true;
+      const poseAttribute = dynamic ? bodyPose(context) : "";
       const attributes = physicalAttributes(parameters, "0.55 0.62 0.72 1");
       if ([x, y, z].some(value => value <= 0)) throw new Error("Box dimensions must be greater than zero");
-      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_box_" + name}">${dynamic ? "<freejoint/>" : ""}<geom type="box" size="${x / 2} ${y / 2} ${z / 2}" ${attributes}/></body>` };
+      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_box_" + name}">${poseAttribute}${dynamic ? "<freejoint/>" : ""}<geom type="box" size="${x / 2} ${y / 2} ${z / 2}" ${attributes}/></body>`, handlesPose: dynamic };
     },
   };
   const cylinder: SceneAsset = {
@@ -109,9 +119,10 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const radius = numeric(parameters.radius ?? 0.05, "radius");
       const height = numeric(parameters.height ?? 0.1, "height");
       const dynamic = parameters.dynamic === true;
+      const poseAttribute = dynamic ? bodyPose(context) : "";
       const attributes = physicalAttributes(parameters, "0.62 0.58 0.48 1");
       if (radius <= 0 || height <= 0) throw new Error("Cylinder dimensions must be greater than zero");
-      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_cylinder_" + name}">${dynamic ? "<freejoint/>" : ""}<geom type="cylinder" size="${radius} ${height / 2}" ${attributes}/></body>` };
+      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_cylinder_" + name}">${poseAttribute}${dynamic ? "<freejoint/>" : ""}<geom type="cylinder" size="${radius} ${height / 2}" ${attributes}/></body>`, handlesPose: dynamic };
     },
   };
   const workSurface: SceneAsset = {
@@ -141,9 +152,10 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const radius = numeric(parameters.radius ?? 0.05, "radius");
       const dynamic = parameters.dynamic === true;
+      const poseAttribute = dynamic ? bodyPose(context) : "";
       const attributes = physicalAttributes(parameters, "0.32 0.62 0.86 1");
       if (radius <= 0) throw new Error("Sphere radius must be greater than zero");
-      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_sphere_" + name}">${dynamic ? "<freejoint/>" : ""}<geom type="sphere" size="${radius}" ${attributes}/></body>` };
+      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_sphere_" + name}">${poseAttribute}${dynamic ? "<freejoint/>" : ""}<geom type="sphere" size="${radius}" ${attributes}/></body>`, handlesPose: dynamic };
     },
   };
   const plate: SceneAsset = {
@@ -155,9 +167,10 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const depth = numeric(parameters.depth ?? 0.24, "depth");
       const thickness = numeric(parameters.thickness ?? 0.012, "thickness");
       const dynamic = parameters.dynamic === true;
+      const poseAttribute = dynamic ? bodyPose(context) : "";
       const attributes = physicalAttributes(parameters, "0.28 0.34 0.42 1");
       if ([width, depth, thickness].some(value => value <= 0)) throw new Error("Plate dimensions must be greater than zero");
-      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_plate_" + name}">${dynamic ? "<freejoint/>" : ""}<geom type="box" size="${width / 2} ${depth / 2} ${thickness / 2}" ${attributes}/></body>` };
+      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_plate_" + name}">${poseAttribute}${dynamic ? "<freejoint/>" : ""}<geom type="box" size="${width / 2} ${depth / 2} ${thickness / 2}" ${attributes}/></body>`, handlesPose: dynamic };
     },
   };
   const bin: SceneAsset = {
