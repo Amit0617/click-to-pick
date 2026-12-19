@@ -53,7 +53,7 @@ SceneDefinition + SceneAssetRegistry
 
 ## Current migration strategy
 
-The generic composer applies build-phase `SceneDefinition.variation` rules. Reset-phase rules are exposed by the variation engine but still need to be wired into the runtime adapter. `RobotLoader` now loads and patches robot MJCF without generating scene entities. `SimulationAssembler` owns the application-level join between that model and a scene preset. The Scene workspace maintains an editable `SceneDefinition` draft, lists registered assets from `listDefaultSceneAssets`, and supports adding/removing assets and toggling entities. The applied definition is passed through `MujocoSim` to `SimulationAssembler`; when present, the assembler uses the generic `SceneComposer` directly. Variation controls still adapt the default stacking profile into the cube-population asset parameters. `DefaultWorkcell` remains the compatibility adapter for initial presets. The generic `SceneComposer` contains no stacking-specific asset logic. The legacy selector value `franka_panda_stack` is resolved in `MujocoSim` into a Panda model plus a stacking scene preset; it is not a robot model in the scene registry. New scene types should be added as assets and scene definitions, not as more stacking-specific branches in the generic composition pipeline.
+The Scene workspace maintains an editable `SceneDefinition` draft, lists registered assets from `listDefaultSceneAssets`, and supports adding/removing assets, toggling entities, and editing supported parameters. The applied definition is passed through `MujocoSim` to `SimulationAssembler`; when present, the assembler uses the generic `SceneComposer` directly. The default asset catalog includes primitives, work surfaces, drop plates, and open-top pick bins. A pick bin emits free-joint object bodies in a deterministic grid, with the bin world translation applied by the asset builder; generated item bodies use the `cube_` prefix so existing ground-truth targeting can enumerate them. Legacy cube scatter remains a separate population asset.
 
 ## Deliberate non-goals for this stage
 
@@ -61,4 +61,4 @@ The generic composer applies build-phase `SceneDefinition.variation` rules. Rese
 - No visual programming language for scene construction.
 - No generic arbitrary-MJCF AST/editor rewrite.
 - No runtime mutation of topology during reset.
-- No durable project-level persistence or parameter-schema-driven asset inspector yet.
+- No durable project-level persistence or general parameter-schema-driven asset inspector yet; current asset-specific controls are explicit in the Scene workspace.
