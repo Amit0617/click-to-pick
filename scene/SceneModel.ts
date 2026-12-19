@@ -33,12 +33,15 @@ export interface SceneDefinition {
 export interface SceneFragment {
   /** MJCF children inserted into the root worldbody. */
   worldbodyXml: string;
+  /** True when the asset has already applied its scene pose to world-space bodies. */
+  handlesPose?: boolean;
 }
 
 export interface SceneBuildContext {
   sceneId: string;
   entityId: string;
   seed: number;
+  pose?: ScenePose;
 }
 
 export interface SceneAsset<P extends Record<string, unknown> = Record<string, unknown>> {
