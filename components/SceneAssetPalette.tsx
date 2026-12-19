@@ -29,7 +29,15 @@ function makePreview(id: string): THREE.Group {
     group.add(mesh);
   };
 
-  if (id === "primitive-sphere") {
+  if (id === "stacking-cube-population") {
+    for (let i = 0; i < 7; i++) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), material([0x4e9bb8, 0x6ca77b, 0xc18d62][i % 3]));
+      mesh.position.set(((i * 37) % 5 - 2) * 0.28, ((i * 19) % 3 - 1) * 0.3, 0.12);
+      mesh.rotation.z = i * 0.22;
+      mesh.castShadow = true;
+      group.add(mesh);
+    }
+  } else if (id === "primitive-sphere") {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.55, 32, 20), body);
     mesh.position.z = 0.55;
     mesh.castShadow = true;
