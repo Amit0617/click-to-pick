@@ -274,23 +274,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               </div>
             </div>}
           </section>
-          {selectedSceneEntity && <section className="robotics-surface rounded-lg border p-3 space-y-2">
-            <div className="text-[9px] uppercase tracking-widest text-indigo-500 font-semibold">Entity inspector</div>
-            <div className="font-semibold text-[11px]">{selectedSceneEntity.id}</div>
-            <button onClick={() => { setSceneDraft(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== selectedSceneEntity.id) })); setSelectedSceneEntityId(null); }} className="text-[9px] text-rose-500 hover:underline">Remove entity from scene</button>
-            <div className="grid grid-cols-2 gap-2 text-[9px]"><span className={subtle}>Asset</span><span className="text-right">{selectedSceneEntity.asset}</span><span className={subtle}>Kind</span><span className="text-right">{selectedSceneAsset?.kind ?? "Unknown"}</span><span className={subtle}>State</span><span className="text-right">{selectedSceneEntity.enabled === false ? "Disabled" : "Enabled"}</span></div>
-            <div className={"border-t pt-2 " + line}>
-              <div className={"text-[9px] mb-2 " + subtle}>Placement · world metres</div>
-              <div className="grid grid-cols-3 gap-2">{(["x","y","z"] as const).map((axis, index) => <label key={axis} className={"text-[9px] uppercase " + subtle}>{axis}<input type="number" step="0.01" value={selectedSceneEntity.pose?.position?.[index] ?? 0} onChange={event => { const value = Number(event.target.value) || 0; setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id !== selectedSceneEntity.id ? entity : { ...entity, pose: { ...entity.pose, position: (["x","y","z"] as const).map((_, i) => i === index ? value : entity.pose?.position?.[i] ?? 0) as [number, number, number] } }) })); }} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
-            </div>
-            <div className={"border-t pt-2 " + line}>
-              <div className={"text-[9px] mb-2 " + subtle}>Asset parameters</div>
-              {selectedParameterFields.length > 0 ? <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min="0" step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? 0)} onChange={event => updateSelectedParameter(field.key, Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}
-                {selectedSceneEntity.asset === "container-bin" && <label className={"col-span-2 text-[9px] " + subtle}>Contained item shape<select value={String(selectedSceneEntity.parameters?.itemShape ?? "box")} onChange={event => { const value = event.target.value; setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id === selectedSceneEntity.id ? { ...entity, parameters: { ...(entity.parameters ?? {}), itemShape: value } } : entity) })); }} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}><option value="box">Cube / box</option><option value="sphere">Sphere</option><option value="cylinder">Cylinder</option></select></label>}
-              </div> : <pre className="text-[9px] leading-relaxed whitespace-pre-wrap break-all">{JSON.stringify(selectedSceneEntity.parameters ?? {}, null, 2)}</pre>}
-            </div>
-            <p className={"text-[9px] leading-relaxed " + subtle}>{selectedSceneEntity.asset === "container-bin" ? "Changing item count or shape rebuilds the scene. Generated parts are separate free-joint bodies, so they can be grasped independently." : "Changes stay in the scene draft until Apply scene recompiles the MuJoCo model."}</p>
-          </section>}
           {sceneDefinition.entities.some(entity => entity.asset === "stacking-cube-population") && <section className="robotics-surface rounded-lg border p-3 space-y-3">
             <div className="flex items-center justify-between">
               <div><div className="font-semibold">Cube population variation</div><div className={"text-[9px] mt-0.5 " + subtle}>Compatibility controls for the default workcell</div></div>
@@ -310,13 +293,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             <p className={"text-[9px] leading-relaxed " + subtle}>A fixed seed reproduces the same layout. Change it to generate another layout; reset reuses the active profile with the next seed.</p>
           </section>}
           <button onClick={async () => { setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, { ...sceneDraft, entities: sceneDraft.entities.map(entity => entity.asset === "stacking-cube-population" ? { ...entity, parameters: { ...(entity.parameters ?? {}), profile: variationDraft } } : entity) }); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || (sceneDraft.entities.some(entity => entity.asset === "stacking-cube-population") && variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius)} className="w-full rounded-md bg-indigo-600 hover:bg-indigo-500 text-white py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying scene…" : "Apply scene"}</button>
-          <div className="flex items-center justify-between"><div className="font-semibold flex items-center gap-1.5"><Settings2 size={13} className="text-indigo-500"/> Transform</div><span className={"text-[9px] " + subtle}>World · metres</span></div>
-          {selectedObject ? <div className="robotics-surface rounded-lg border p-3 space-y-3">
-            <div className="font-semibold">{selectedObject.name}<div className={"font-normal text-[9px] mt-0.5 " + subtle}>MuJoCo body {selectedObject.bodyId} · free joint</div></div>
-            <div className="grid grid-cols-3 gap-2">{(["x","y","z"] as const).map(axis => <label key={axis} className={"text-[9px] uppercase " + subtle}>{axis}<input type="number" step="0.01" value={draftPosition[axis]} onChange={e => setDraftPosition(v => ({ ...v, [axis]: Number(e.target.value) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
-            <button onClick={applyTransform} className="w-full rounded-md bg-indigo-600 hover:bg-indigo-500 text-white py-2 text-[10px] font-semibold">Apply transform to simulation</button>
-            <p className={"text-[9px] leading-relaxed " + subtle}>Moves this existing cube in the live MuJoCo physics state. Geometry and object creation are not yet editable; reset may randomize cube positions.</p>
-          </div> : <div className={"rounded-lg border p-4 text-center text-[10px] " + subtle}>Select a cube in the scene tree to edit its world position.</div>}
           <div className="robotics-surface rounded-lg border p-3"><div className="font-semibold mb-1">Authored vs. composed</div><p className={"text-[10px] leading-relaxed " + subtle}>The MJCF editor changes the authored source. Generated workcell components are layered onto it at compile time and remain independently configurable above.</p></div>
         </>}
         {tab === "workflow" && <>
