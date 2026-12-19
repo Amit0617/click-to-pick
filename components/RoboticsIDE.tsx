@@ -110,9 +110,12 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         initialHeight: 178, closeable: true,
       });
     }
-    const syncConsoleVisible = () => setConsoleVisible(Boolean(api.getPanel("console")?.api.isVisible));
-    syncConsoleVisible();
-    api.onDidActivePanelChange(syncConsoleVisible);
+    const syncActivePanels = () => {
+      setConsoleVisible(Boolean(api.getPanel("console")?.api.isVisible));
+      setInspectorVisible(api.activePanel?.id === "scene");
+    };
+    syncActivePanels();
+    api.onDidActivePanelChange(syncActivePanels);
     api.onDidLayoutChange(() => {
       syncConsoleVisible();
       try { window.localStorage.setItem("robotics-studio.dock-layout.v3", JSON.stringify(api.toJSON())); }
@@ -122,7 +125,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const selectedObject = p.objects.find(o => o.bodyId === selectedBody) ?? null;
   useEffect(() => {
     if (selectedObject) setDraftPosition({ ...selectedObject.position });
-    else if (p.objects.length) setSelectedBody(p.objects[0].bodyId);
   }, [selectedObject?.bodyId, selectedObject?.position.x, selectedObject?.position.y, selectedObject?.position.z, p.objects.length]);
   const dark = p.isDarkMode;
   const shell = "robotics-shell";
@@ -233,7 +235,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         <div className="flex items-center gap-2"><span className="text-[10px] font-bold tracking-widest uppercase">{tab === "scene" ? "Scene explorer" : NAV.find(n => n.id === tab)?.label}</span><span className={"text-[9px] " + subtle}>/{tab}</span></div>
         
       </div>
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs">
+      <div className="min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-2.5 text-xs">
         {tab === "scene" && <>
           <div className="flex items-center justify-between"><div><div className="font-semibold flex items-center gap-1.5"><FileCode2 size={13} className="text-indigo-500"/> {sceneDefinition.id}</div><div className={"text-[9px] mt-1 " + subtle}>Declarative scene · {sceneDefinition.entities.length} entities</div></div><div className="flex gap-1"><button onClick={() => { setSceneDraft(current => ({ ...current, id: "untitled-scene", entities: [], variation: [] })); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"rounded-md border px-2 py-1.5 text-[9px] " + input}>New empty</button><button onClick={() => openDocument("mjcf")} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold">MJCF</button><button onClick={async () => { setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, { ...sceneDraft, entities: sceneDraft.entities.map(entity => entity.asset === "stacking-cube-population" ? { ...entity, parameters: { ...(entity.parameters ?? {}), profile: variationDraft } } : entity) }); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || (sceneDraft.entities.some(entity => entity.asset === "stacking-cube-population") && variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius)} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying…" : "Apply"}</button><button onClick={downloadJson} title="Export scene definition and runtime snapshot" className={"p-1.5 rounded border " + input}><Download size={13}/></button></div></div>
           <div className="robotics-surface rounded-lg border overflow-hidden">
@@ -363,8 +365,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         }}
         onReady={onDockReady}
       />
-      {tab === "scene" && inspectorVisible && <aside className={"pointer-events-auto absolute top-3 right-3 bottom-3 z-30 w-[304px] max-w-[calc(100%-24px)] rounded-xl border shadow-2xl flex flex-col overflow-hidden " + panel}>
-        <div className={"shrink-0 px-3 py-3 border-b flex items-center justify-between " + line}>
+      {tab === "scene" && inspectorVisible && (selectedSceneEntity || selectedObject) && <aside className={"pointer-events-auto absolute top-3 right-3 z-30 w-[252px] max-w-[calc(100%-24px)] max-h-[min(72%,560px)] rounded-lg border shadow-xl flex flex-col overflow-hidden backdrop-blur-md " + panel}>
+        <div className={"shrink-0 px-2.5 py-2 border-b flex items-center justify-between " + line}>
           <div><div className="text-[10px] font-bold tracking-widest uppercase">Inspector</div><div className={"text-[9px] mt-0.5 " + subtle}>{selectedSceneEntity ? "Scene entity" : selectedObject ? "Runtime body" : "No selection"}</div></div>
           {selectedSceneEntity && <button onClick={() => { setSceneDraft(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== selectedSceneEntity.id) })); setSelectedSceneEntityId(null); }} className="text-[9px] text-rose-500 hover:underline">Remove</button>}
         </div>
