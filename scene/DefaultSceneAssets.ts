@@ -230,7 +230,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         [0, depth / 2 - wall / 2, height / 2, width / 2, wall / 2, height / 2],
         [-width / 2 + wall / 2, 0, height / 2, wall / 2, depth / 2, height / 2],
         [width / 2 - wall / 2, 0, height / 2, wall / 2, depth / 2, height / 2],
-      ].map((v, i) => `<geom name="bin_${name}_wall_${i}" type="box" pos="${pose[0] + v[0]} ${pose[1] + v[1]} ${pose[2] + v[2]}" size="${v[3]} ${v[4]} ${v[5]}" rgba="${binColor}" friction="${binFriction} 0.3 0.1"/>`).join("");
+      ].map((v, i) => `<geom name="bin_${name}_wall_${i}" type="box" pos="${pose[0] + v[0]} ${pose[1] + v[1]} ${pose[2] + v[2]}" size="${v[3]} ${v[4]} ${v[5]}" rgba="${binColor}" friction="${binFriction}"/>`).join("");
       const items = Array.from({ length: count }, (_, index) => {
         const layer = Math.floor(index / (columns * rows));
         const row = Math.floor((index % (columns * rows)) / columns);
@@ -241,8 +241,8 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         const geom = shape === "sphere"
           ? `<geom type="sphere" size="${size / 2}" mass="${itemMass}" rgba="${itemColor}" friction="${itemFriction}"/>`
           : shape === "cylinder"
-            ? `<geom type="cylinder" size="${size / 2} ${size / 2}" mass="${itemMass}" rgba="${itemColor}" friction="${itemFriction} 0.3 0.1"/>`
-            : `<geom type="box" size="${size / 2} ${size / 2} ${size / 2}" mass="${itemMass}" rgba="${itemColor}" friction="${itemFriction} 0.3 0.1"/>`;
+            ? `<geom type="cylinder" size="${size / 2} ${size / 2}" mass="${itemMass}" rgba="${itemColor}" friction="${itemFriction}"/>`
+            : `<geom type="box" size="${size / 2} ${size / 2} ${size / 2}" mass="${itemMass}" rgba="${itemColor}" friction="${itemFriction}"/>`;
         return `<body name="cube_${name}_item_${index}" pos="${x} ${y} ${z}"><freejoint/>${geom}</body>`;
       }).join("");
       return { worldbodyXml: `<body name="scene_bin_${name}">${floor}${walls}</body>${items}`, handlesPose: true };
