@@ -263,30 +263,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <div className="flex gap-1 mb-2">
                 {(["all", "geometry", "fixture", "population"] as const).map(filter => <button key={filter} onClick={() => setAssetFilter(filter)} className={"px-2 py-1 rounded text-[8px] capitalize " + (assetFilter === filter ? "bg-indigo-500/15 text-indigo-500" : subtle)}>{filter === "all" ? "All" : filter === "geometry" ? "Shapes" : filter === "fixture" ? "Fixtures" : "Distribution"}</button>)}
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {DEFAULT_ASSET_CATALOG.filter(asset => asset.id !== "single-pick-object" && asset.id !== "stacking-destination" && (assetFilter === "all" || asset.kind === assetFilter)).map(asset => {
-                  const count = sceneDefinition.entities.filter(entity => entity.asset === asset.id).length;
-                  const shape = asset.id.includes("sphere") ? "rounded-full" : asset.id.includes("cylinder") ? "rounded-full scale-x-75" : asset.id.includes("bin") ? "rounded-sm border-2 border-dashed" : asset.id.includes("plate") ? "rounded-sm h-2" : asset.id.includes("work-surface") ? "rounded-sm h-3" : "rounded-sm";
-                  return <button key={asset.id} title={asset.description} onClick={() => {
-                    const id = asset.id + "-" + Date.now().toString(36);
-                    const defaults: Record<string, Record<string, unknown>> = {
-                      "stacking-cube-population": { profile: variationDraft },
-                      "primitive-box": { sizeX: 0.1, sizeY: 0.1, sizeZ: 0.1 },
-                      "primitive-cylinder": { radius: 0.05, height: 0.1 },
-                      "primitive-sphere": { radius: 0.05 },
-                      "drop-plate": { width: 0.3, depth: 0.24, thickness: 0.012 },
-                      "container-bin": { width: 0.36, depth: 0.28, height: 0.16, wallThickness: 0.008, itemCount: 0, itemShape: "box", itemSize: 0.035, itemSpacing: 0.004 },
-                      "work-surface": { width: 0.8, depth: 0.6, height: 0.04, legHeight: 0.7 },
-                    };
-                    setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: asset.id, enabled: true, pose: { position: [0, 0, 0] as [number, number, number] }, parameters: defaults[asset.id] ?? {} }] }));
-                    setSelectedSceneEntityId(id); setSelectedBody(null); p.onSelectSceneObject(null);
-                  }} className="group min-w-0 rounded-md border border-[var(--app-border)] p-2 text-left hover:border-indigo-500/60 hover:bg-[var(--app-hover)] transition-colors">
-                    <div className="h-10 flex items-center justify-center"><div className={"w-7 h-7 bg-indigo-500/20 border border-indigo-400/50 " + shape}/></div>
-                    <div className="flex items-center gap-1"><span className="text-[9px] font-medium truncate flex-1">{asset.label}</span><span className="text-[8px] text-indigo-500">+</span></div>
-                    <div className={"text-[8px] mt-0.5 " + subtle}>{count ? count + " in scene" : asset.kind}</div>
-                  </button>;
-                })}
-              </div>
+              <SceneAssetPalette
+                assets={DEFAULT_ASSET_CATALOG.filter(asset => asset.id !== "single-pick-object" && asset.id !== "stacking-destination" && (assetFilter === "all" || asset.kind === assetFilter)).map(asset => ({ ...asset, count: sceneDefinition.entities.filter(entity => entity.asset === asset.id).length }))}
+                onAdd={addSceneAsset}
+                selectedId={selectedSceneEntity?.asset}
+              />
               <div className={"mt-2 border-t pt-2 flex items-center justify-between text-[9px] " + line}>
                 <span className={subtle}>Need a randomized spread?</span>
                 <button onClick={() => { const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { profile: variationDraft } }] })); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add cube scatter</button>
