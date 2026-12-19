@@ -98,16 +98,14 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
 
     const draw = () => {
       const rootRect = root.getBoundingClientRect();
-      const width = Math.max(1, Math.round(root.clientWidth * renderer.getPixelRatio()));
-      const height = Math.max(1, Math.round(root.clientHeight * renderer.getPixelRatio()));
       renderer.setSize(root.clientWidth, root.clientHeight, false);
       renderer.setScissorTest(true);
       for (const preview of Array.from(root.querySelectorAll<HTMLElement>("[data-asset-preview]"))) {
         const rect = preview.getBoundingClientRect();
-        const x = Math.round((rect.left - rootRect.left) * renderer.getPixelRatio());
-        const y = Math.round((rootRect.bottom - rect.bottom) * renderer.getPixelRatio());
-        const w = Math.max(1, Math.round(rect.width * renderer.getPixelRatio()));
-        const h = Math.max(1, Math.round(rect.height * renderer.getPixelRatio()));
+        const x = rect.left - rootRect.left;
+        const y = rootRect.bottom - rect.bottom;
+        const w = Math.max(1, rect.width);
+        const h = Math.max(1, rect.height);
         renderer.setViewport(x, y, w, h);
         renderer.setScissor(x, y, w, h);
         renderer.clear(true, true, true);
@@ -128,7 +126,6 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
         });
       }
       renderer.setScissorTest(false);
-      void width; void height;
     };
     const observer = new ResizeObserver(draw);
     observer.observe(root);
