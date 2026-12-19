@@ -154,7 +154,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const legs = [[-legX,-legY],[legX,-legY],[-legX,legY],[legX,legY]]
         .map(([x,y], index) => `<geom name="scene_table_${name}_leg_${index}" type="box" pos="${x} ${y} ${legHeight / 2}" size="0.035 0.035 ${legHeight / 2}" rgba="${color}" friction="${contact}"/>`)
         .join("");
-      return { worldbodyXml: `<body name="scene_work_surface_${name}"><geom name="scene_table_${name}_top" type="box" pos="0 0 ${topZ}" size="${width / 2} ${depth / 2} ${height / 2}" rgba="${color}" friction="${contact} 0.3 0.1"/>${legs}</body>` };
+      return { worldbodyXml: `<body name="scene_work_surface_${name}"><geom name="scene_table_${name}_top" type="box" pos="0 0 ${topZ}" size="${width / 2} ${depth / 2} ${height / 2}" rgba="${color}" friction="${contact}"/>${legs}</body>` };
     },
   };
   const sphere: SceneAsset = {
