@@ -18,6 +18,26 @@ function numeric(value: unknown, name: string): number {
   return value;
 }
 
+function rgba(parameters: Record<string, unknown>, fallback: string): string {
+  const color = typeof parameters.color === "string" && /^#[0-9a-fA-F]{6}$/.test(parameters.color) ? parameters.color : null;
+  const rgb = color ? [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16) / 255) : fallback.split(" ").slice(0, 3).map(Number);
+  const alpha = Math.max(0, Math.min(1, numeric(parameters.alpha ?? 1, "alpha")));
+  return [...rgb, alpha].map(value => value.toFixed(4)).join(" ");
+}
+function friction(parameters: Record<string, unknown>, key = "friction"): number {
+  const value = numeric(parameters[key] ?? 1.2, key);
+  if (value < 0) throw new Error("Friction must be zero or greater");
+  return value;
+}
+function physicalAttributes(parameters: Record<string, unknown>, fallback: string): string {
+  const dynamic = parameters.dynamic === true;
+  const mass = numeric(parameters.mass ?? 0.1, "mass");
+  if (dynamic && mass <= 0) throw new Error("Dynamic object mass must be greater than zero");
+  const condim = Math.floor(numeric(parameters.condim ?? 4, "condim"));
+  if (![1, 3, 4, 6].includes(condim)) throw new Error("Contact dimension must be 1, 3, 4 or 6");
+  return "rgba=\"" + rgba(parameters, fallback) + "\" friction=\"" + friction(parameters) + " 0.3 0.1\" condim=\"" + condim + "\"" + (dynamic ? " mass=\"" + mass + "\"" : "");
+}
+
 /** Example assets for the default workcell; the generic composer knows nothing about them. */
 export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
   const registry = new SceneAssetRegistry();
