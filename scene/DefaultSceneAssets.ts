@@ -29,6 +29,7 @@ function bodyPose(context: SceneBuildContext): string {
   if (!position.every(Number.isFinite)) throw new Error("Dynamic object position must be finite");
   const pos = position.map(value => value.toFixed(6)).join(" ");
   const quaternion = context.pose?.quaternion;
+  if (quaternion && (!quaternion.every(Number.isFinite) || Math.hypot(...quaternion) < 1e-9)) throw new Error("Dynamic object rotation must be a valid quaternion");
   const quat = quaternion ? ` quat="${quaternion.map(value => value.toFixed(8)).join(" ")}"` : "";
   return ` pos="${pos}"${quat}`;
 }
