@@ -174,10 +174,28 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     return { x: 0.2, y: 0.2, z: 0.05 };
   };
   useEffect(() => {
+    if (!selectedSceneEntity || !inspectorVisible) {
+      p.onSelectSceneObject(null);
+      return;
+    }
+    const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
+    p.onSelectSceneEntity(
+      { x: position[0], y: position[1], z: position[2] },
+      selectedEntityBounds(selectedSceneEntity),
+      next => setSceneDraft(current => ({
+        ...current,
+        entities: current.entities.map(item => item.id === selectedSceneEntity.id
+          ? { ...item, pose: { ...item.pose, position: [next.x, next.y, next.z] } }
+          : item),
+      })),
+    );
+    return () => p.onSelectSceneObject(null);
+  }, [selectedSceneEntity?.id, inspectorVisible]);
+  useEffect(() => {
     if (!selectedSceneEntity || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
     p.onUpdateSceneEntityTransform({ x: position[0], y: position[1], z: position[2] });
-  }, [selectedSceneEntity?.id, selectedSceneEntity?.pose?.position?.[0], selectedSceneEntity?.pose?.position?.[1], selectedSceneEntity?.pose?.position?.[2], inspectorVisible]);
+  }, [selectedSceneEntity?.pose?.position?.[0], selectedSceneEntity?.pose?.position?.[1], selectedSceneEntity?.pose?.position?.[2], inspectorVisible]);
   const updateSelectedParameter = (key: string, value: unknown) => {
     if (!selectedSceneEntity) return;
     setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id === selectedSceneEntity.id ? { ...entity, parameters: { ...(entity.parameters ?? {}), [key]: value } } : entity) }));
@@ -263,7 +281,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
                 const active = selectedSceneEntityId === entity.id;
                 return <div key={entity.id} className={"pl-7 pr-1 py-1 rounded flex items-center gap-1 " + (active ? "bg-indigo-500/15" : "hover:bg-[var(--app-hover)]")}>
-                  <button onClick={() => { setSelectedSceneEntityId(entity.id); setSelectedBody(null); const position = entity.pose?.position ?? [0, 0, 0]; const size = selectedEntityBounds(entity); p.onSelectSceneEntity({ x: position[0], y: position[1], z: position[2] }, size, next => setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, pose: { ...item.pose, position: [next.x, next.y, next.z] } } : item) }))); }} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] " + (active ? "text-indigo-500" : subtle)}>
+                  <button onClick={() => { setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] " + (active ? "text-indigo-500" : subtle)}>
                     <ChevronRight size={11}/><Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{asset?.kind ?? "asset"}</span>
                   </button>
                   <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/>
