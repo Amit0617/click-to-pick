@@ -18,6 +18,7 @@ export function resolvePickAndPlaceTargets(
   isStacking: boolean,
   droppedCount: number,
   explicitTarget: boolean,
+  traySurfaceZ = trayWorldPosition.z + 0.005,
 ): PickAndPlaceTargets {
   const cube = cubeWorldPosition.clone();
   // Vision/click targets describe the cube-top plane; compensate to the TCP
@@ -36,7 +37,9 @@ export function resolvePickAndPlaceTargets(
 
     drop.x += (row - 1) * 0.06;
     drop.y += (column - 1) * 0.06;
-    dropZ = 0.005 + 0.02 + layerIndex * 0.04 + 0.02 + 0.04;
+    // Preserve the existing cube/gripper clearance, but anchor it to the
+    // actual top surface so changing destination thickness moves the drop.
+    dropZ = traySurfaceZ + 0.02 + layerIndex * 0.04 + 0.02 + 0.04;
     hoverZ = dropZ + 0.1;
     drop.z = dropZ;
   }
