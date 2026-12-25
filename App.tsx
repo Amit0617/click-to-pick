@@ -1099,6 +1099,7 @@ export function App() {
             sceneComponents={sceneComponents}
             onApplySceneComposition={handleApplySceneComposition}
             objects={workcellObjects}
+            onSelectSceneObject={handleSelectSceneObject}
             onSelectSceneEntity={handleSelectSceneEntity}
             onUpdateSceneEntityTransform={handleUpdateSceneEntityTransform}
             workflowRunning={executionSnapshot?.isRunning ?? false}
