@@ -317,6 +317,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         version.scene,
         version.authoredXml,
       );
+      if (restored) setSelectedSceneVersionId(null);
       setSceneVersionNotice(restored ? `Restored “${version.name}”.` : `Could not restore “${version.name}”; the active simulation was retained.`);
     } finally {
       setApplyingComposition(false);
@@ -404,6 +405,10 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             </div>
             <div className={"border-t " + line}>
               {savedSceneVersions.length ? <div className="max-h-36 overflow-y-auto custom-scrollbar divide-y divide-[var(--app-border)]">
+                <button onClick={() => { setSelectedSceneVersionId(null); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={!isSceneVersionPreview} className={"w-full px-3 py-2 text-left " + (!isSceneVersionPreview ? "bg-indigo-500/10" : "hover:bg-[var(--app-hover)]")}>
+                  <span className={"block text-[10px] font-medium " + (!isSceneVersionPreview ? "text-indigo-500" : "")}>Current scene</span>
+                  <span className={"block text-[9px] mt-0.5 " + subtle}>{sceneDefinition.id} · active draft</span>
+                </button>
                 {savedSceneVersions.map(version => <div key={version.id} className={"flex items-center gap-1 px-2 py-1.5 " + (selectedSceneVersionId === version.id ? "bg-indigo-500/10" : "")}>
                   <button onClick={() => { setSelectedSceneVersionId(version.id); setExpandedPopulationIds(new Set(version.scene.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id))); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={selectedSceneVersionId === version.id} className="min-w-0 flex-1 text-left px-1 py-1">
                     <span className={"block truncate text-[10px] font-medium " + (selectedSceneVersionId === version.id ? "text-indigo-500" : "")}>{version.name}</span>
@@ -419,7 +424,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             <div className="robotics-toolbar px-2.5 py-2 flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold">
               <span>{isSceneVersionPreview ? "Saved scene hierarchy" : "Scene hierarchy"}</span>
               <div className="flex items-center gap-2 normal-case tracking-normal">
-                {isSceneVersionPreview && <button onClick={() => void restoreSceneVersion(selectedSceneVersion!)} disabled={applyingComposition} className="text-indigo-500 font-semibold disabled:opacity-40">Restore</button>}
+                {isSceneVersionPreview && <span className={"text-[9px] " + subtle}>Preview</span>}
                 {!isSceneVersionPreview && <button onClick={p.onRefreshObjects} className="text-indigo-500">Refresh</button>}
               </div>
             </div>
@@ -464,10 +469,12 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   </div>}
                 </div>;
               })}
+              {!isSceneVersionPreview && <>
               <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {looseRuntimeObjects.length}</div>
               <p className={"pl-7 pb-1 text-[9px] leading-relaxed " + subtle}>Select an object, then drag its viewport axis handles. Pause physics for precise placement.</p>
               {looseRuntimeObjects.map(o => <button key={o.bodyId} onClick={() => { activateScenePanel(); setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(o.bodyId); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
               {!isSceneVersionPreview && !looseRuntimeObjects.length && <div className={"pl-7 py-2 text-[10px] " + subtle}>No ungrouped runtime objects.</div>}
+              </>}
             </div>
           </div>
           <section className="robotics-surface rounded-lg border overflow-hidden">
