@@ -100,10 +100,9 @@ export function createDefaultWorkcellDefinition(
           id: "stacking-destination",
           asset: "stacking-destination",
           enabled: componentToggles["stacking-destination"] !== false,
-          // The platform's placement belongs to the entity transform. Keep
-          // the asset-local offset at zero so the viewport gizmo shares its origin.
+          // The entity pose is the sole source of placement.
           pose: { position: [0.6, 0, 0] },
-          parameters: { x: 0, y: 0, z: 0 },
+          parameters: { sizeX: 0.2, sizeY: 0.2, sizeZ: 0.01, color: "#4d4d4d", alpha: 1 },
         },
       ]
     : [
