@@ -405,7 +405,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             <div className={"border-t " + line}>
               {savedSceneVersions.length ? <div className="max-h-36 overflow-y-auto custom-scrollbar divide-y divide-[var(--app-border)]">
                 {savedSceneVersions.map(version => <div key={version.id} className={"flex items-center gap-1 px-2 py-1.5 " + (selectedSceneVersionId === version.id ? "bg-indigo-500/10" : "")}>
-                  <button onClick={() => { setSelectedSceneVersionId(version.id); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={selectedSceneVersionId === version.id} className="min-w-0 flex-1 text-left px-1 py-1">
+                  <button onClick={() => { setSelectedSceneVersionId(version.id); setExpandedPopulationIds(new Set(version.scene.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id))); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={selectedSceneVersionId === version.id} className="min-w-0 flex-1 text-left px-1 py-1">
                     <span className={"block truncate text-[10px] font-medium " + (selectedSceneVersionId === version.id ? "text-indigo-500" : "")}>{version.name}</span>
                     <span className={"block text-[9px] mt-0.5 " + subtle}>{new Date(version.createdAt).toLocaleString()}</span>
                   </button>
