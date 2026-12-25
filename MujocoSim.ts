@@ -25,6 +25,18 @@ import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, generateCubePlace
 import { stripGeneratedSceneComponents } from "./scene/SceneComposer";
 import type { SceneDefinition } from "./scene/SceneModel";
 
+/** Highest local-Z point of geometry attached to a destination body. */
+function getBodyTopSurfaceOffset(model: MujocoModel, bodyId: number): number {
+  if (bodyId < 0) return 0.005;
+  let top = Number.NEGATIVE_INFINITY;
+  for (let geomId = 0; geomId < model.ngeom; geomId++) {
+    if (model.geom_bodyid[geomId] !== bodyId) continue;
+    const z = model.geom_pos[geomId * 3 + 2] + model.geom_size[geomId * 3 + 2];
+    if (Number.isFinite(z)) top = Math.max(top, z);
+  }
+  return Number.isFinite(top) ? top : 0.005;
+}
+
 export interface ExecutionEvent {
   id: number;
   timestamp: number;
@@ -76,6 +88,7 @@ export class MujocoSim {
   private activeRobotId = "franka_emika_panda";
   private activeScenePreset: "stacking-workcell" | "single-pick-workcell" = "stacking-workcell";
   private trayBodyId = -1;
+  private traySurfaceOffset = 0.005;
   private droppedCount = 0;
   private workflowTargets: PickTargetSelection[] = [];
   private targetAcquirer: ((provider: string) => Promise<{ targets: PickTargetSelection[]; markerIds?: number[] }>) | null = null;
@@ -330,6 +343,7 @@ export class MujocoSim {
           this.trayBodyId = bodyId;
         }
       }
+      this.traySurfaceOffset = getBodyTopSurfaceOffset(this.mjModel, this.trayBodyId);
       this.ikSys.gripperSiteId = -1;
       this.gripperActuatorId = -1;
       for (let i = 0; i < this.mjModel.nsite; i++) {
@@ -366,6 +380,7 @@ export class MujocoSim {
 
       this.sequenceAnimator.init(this.mjModel, isStacking, (addr) =>
         getName(this.mjModel!, addr),
+        this.traySurfaceOffset,
       );
 
       this.startLoop();
@@ -736,6 +751,7 @@ export class MujocoSim {
         const name = getName(nextModel, nextModel.name_bodyadr[bodyId]);
         if (name === "stack_base" || (!this.isStacking && name === "tray")) this.trayBodyId = bodyId;
       }
+      this.traySurfaceOffset = getBodyTopSurfaceOffset(nextModel, this.trayBodyId);
       this.ikSys.gripperSiteId = -1; this.gripperActuatorId = -1;
       for (let i = 0; i < nextModel.nsite; i++) if (getName(nextModel, nextModel.name_siteadr[i]).includes("tcp")) { this.ikSys.gripperSiteId = i; break; }
       for (let i = 0; i < nextModel.nu; i++) if (getName(nextModel, nextModel.name_actuatoradr[i]).includes("gripper")) { this.gripperActuatorId = i; break; }
@@ -745,7 +761,7 @@ export class MujocoSim {
       this.ikSys.target.quaternion.setFromEuler(new THREE.Euler(Math.PI, 0, 0));
       this.ikSys.target.position.set(0, 0, 0.45);
       this.firstIkEnable = true; this.userIkEnabled = false;
-      this.sequenceAnimator.init(nextModel, this.isStacking, addr => getName(nextModel!, addr));
+      this.sequenceAnimator.init(nextModel, this.isStacking, addr => getName(nextModel!, addr), this.traySurfaceOffset);
       this.authoredSceneXml = stripGeneratedSceneComponents(loadedScene.authoredSceneXml);
       this.composedSceneXml = nextComposedSceneXml;
       this.sceneVariationProfile = variationProfile;
@@ -923,6 +939,7 @@ export class MujocoSim {
       this.isStacking,
       this.droppedCount,
       true,
+      this.workflowTrayPosition.z + this.traySurfaceOffset,
     );
     this.recordExecutionEvent({
       kind: "target",
