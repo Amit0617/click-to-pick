@@ -26,6 +26,7 @@ export class SequenceAnimator {
     private curCubeIdx = 0; // Which cube are we currently trying to pick?
     private droppedCount = 0; // How many cubes have been successfully stacked
     private trayId = -1;    // Body ID of the target tray
+    private traySurfaceOffset = 0.005; // Local +Z offset from tray body origin to its top surface
     
     // New: Explicit Target Positions (for Blind/ER mode)
     private targetPositions: THREE.Vector3[] = [];
@@ -57,8 +58,9 @@ export class SequenceAnimator {
     }
 
     // Initialize by finding the IDs of all cubes and the tray
-    init(mjModel: MujocoModel, isStacking: boolean, getName: (addr: number) => string) {
+    init(mjModel: MujocoModel, isStacking: boolean, getName: (addr: number) => string, traySurfaceOffset = 0.005) {
         this.isStacking = isStacking;
+        this.traySurfaceOffset = Number.isFinite(traySurfaceOffset) ? traySurfaceOffset : 0.005;
         // Default initialization just scans the scene
         this.trayId = -1;
         for (let i = 0; i < mjModel.nbody; i++) {
@@ -238,6 +240,7 @@ export class SequenceAnimator {
              this.isStacking,
              this.droppedCount,
              !this.useLivePosition,
+             trayPosition.z + this.traySurfaceOffset,
          );
          const cPos = plan.cube;
          const dropPos = plan.drop;
