@@ -47,6 +47,7 @@ export class RenderSystem {
     private workspaceOffsetPx = 0;
     private resizeObserver: ResizeObserver;
     private objectTransform: TransformControls | null = null;
+    private sceneEntityProxy: THREE.Mesh | null = null;
 
     constructor(container: HTMLElement, mujoco: MujocoModule) {
         this.container = container;
@@ -206,6 +207,51 @@ export class RenderSystem {
         this.renderer.render(this.scene, this.camera); 
     }
 
+    /** Attach a draft-only translate gizmo to an authored scene entity proxy. */
+    selectSceneEntityForTransform(
+        position: { x: number; y: number; z: number },
+        size: { x: number; y: number; z: number },
+        onChange: (position: THREE.Vector3) => void,
+    ) {
+        this.detachObjectTransform();
+        const geometry = new THREE.BoxGeometry(
+            Math.max(0.01, size.x),
+            Math.max(0.01, size.y),
+            Math.max(0.01, size.z),
+        );
+        const material = new THREE.MeshBasicMaterial({
+            transparent: true,
+            opacity: 0,
+            colorWrite: false,
+            depthWrite: false,
+        });
+        const proxy = new THREE.Mesh(geometry, material);
+        proxy.position.set(position.x, position.y, position.z);
+        proxy.userData.sceneEntityProxy = true;
+        this.scene.add(proxy);
+        const control = new TransformControls(this.camera, this.renderer.domElement);
+        control.setMode("translate");
+        control.setSpace("world");
+        control.addEventListener("dragging-changed", (event: { value: boolean }) => {
+            this.controls.enabled = !event.value;
+        });
+        control.addEventListener("objectChange", () => {
+            if (control.object) onChange(control.object.position.clone());
+        });
+        this.sceneEntityProxy = proxy;
+        this.objectTransform = control;
+        this.scene.add(control.getHelper());
+        control.attach(proxy);
+        this.renderer.render(this.scene, this.camera);
+    }
+
+    /** Keep the gizmo proxy aligned with numeric inspector edits. */
+    updateSceneEntityTransform(position: { x: number; y: number; z: number }) {
+        if (!this.sceneEntityProxy) return;
+        this.sceneEntityProxy.position.set(position.x, position.y, position.z);
+        this.renderer.render(this.scene, this.camera);
+    }
+
     /** Attach a translate gizmo to a live free-joint object. */
     selectBodyForTransform(bodyId: number | null, onChange?: (position: THREE.Vector3) => void) {
         this.detachObjectTransform();
@@ -234,6 +280,12 @@ export class RenderSystem {
         if (!this.objectTransform) return;
         this.objectTransform.detach();
         this.scene.remove(this.objectTransform.getHelper());
+        if (this.sceneEntityProxy) {
+            this.scene.remove(this.sceneEntityProxy);
+            this.sceneEntityProxy.geometry.dispose();
+            (this.sceneEntityProxy.material as THREE.Material).dispose();
+            this.sceneEntityProxy = null;
+        }
         this.objectTransform.dispose();
         this.objectTransform = null;
         this.controls.enabled = true;
