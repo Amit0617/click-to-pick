@@ -12,6 +12,15 @@ import { SceneAssetPalette } from "./SceneAssetPalette";
 export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
 interface WorkspaceObject { bodyId: number; name: string; position: { x: number; y: number; z: number } }
 interface SavedWorkflowSkill { id: string; name: string; definition: string; updatedAt: string }
+interface SavedSceneVersion {
+  id: string;
+  name: string;
+  authoredXml: string;
+  scene: SceneDefinition;
+  variation: SceneVariationProfile;
+  components: SceneComponentToggles;
+  createdAt: string;
+}
 const DEFAULT_ASSET_CATALOG = listDefaultSceneAssets();
 interface RoboticsIDEProps {
   isDarkMode: boolean; themeName: DockThemeName; onThemeChange: (theme: DockThemeName) => void;
@@ -23,7 +32,7 @@ interface RoboticsIDEProps {
   onUpdateSceneEntityTransform: (position: { x: number; y: number; z: number }) => void; objects: WorkspaceObject[];
   sceneXml: string; composedSceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
   sceneVariationProfile: SceneVariationProfile; sceneComponents: SceneComponentToggles; sceneDefinition: SceneDefinition;
-  onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles, definition: SceneDefinition) => Promise<void>;
+  onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles, definition: SceneDefinition, authoredXml?: string) => Promise<boolean>;
   targetCount: number;
   workflowRunning: boolean; workflowDraft: string; workflowNotice: string | null; onWorkflowDraftChange: (value: string) => void;
   onLoadWorkflow: (definition: string) => void; onRunWorkflow: (definition: string) => void; onStopWorkflow: () => void;
@@ -51,11 +60,27 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [applyingComposition, setApplyingComposition] = useState(false);
   const [selectedSceneEntityId, setSelectedSceneEntityId] = useState<string | null>(null);
   const [sceneDraft, setSceneDraft] = useState<SceneDefinition>(p.sceneDefinition);
+  const [expandedPopulationIds, setExpandedPopulationIds] = useState<Set<string>>(
+    () => new Set(p.sceneDefinition.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id)),
+  );
   const [assetCatalogExpanded, setAssetCatalogExpanded] = useState(true);
   const [assetFilter, setAssetFilter] = useState<"all" | "geometry" | "fixture" | "population">("all");
   const sceneDefinition = sceneDraft;
   const selectedSceneEntity = sceneDefinition.entities.find(entity => entity.id === selectedSceneEntityId) ?? null;
   const selectedSceneAsset = selectedSceneEntity ? DEFAULT_ASSET_CATALOG.find(asset => asset.id === selectedSceneEntity.asset) ?? null : null;
+  const getPopulationChildren = (entityId: string) => {
+    const prefix = `cube_${entityId.replace(/[^a-zA-Z0-9_]/g, "_")}_`;
+    return p.objects.filter(object =>
+      object.name.startsWith(prefix) ||
+      (entityId === "stacking-cube-population" && /^cube\\d+$/.test(object.name)),
+    );
+  };
+  const groupedRuntimeBodyIds = new Set(
+    sceneDefinition.entities
+      .filter(entity => entity.asset === "stacking-cube-population")
+      .flatMap(entity => getPopulationChildren(entity.id).map(object => object.bodyId)),
+  );
+  const looseRuntimeObjects = p.objects.filter(object => !groupedRuntimeBodyIds.has(object.bodyId));
   const workflowFileRef = useRef<HTMLInputElement | null>(null);
   const [skillName, setSkillName] = useState("Pick and place");
   const [savedSkills, setSavedSkills] = useState<SavedWorkflowSkill[]>(() => {
@@ -66,6 +91,18 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     try { window.localStorage.setItem("robotics-studio.skills", JSON.stringify(savedSkills)); }
     catch { /* storage unavailable */ }
   }, [savedSkills]);
+  const [sceneVersionName, setSceneVersionName] = useState(p.sceneDefinition.id);
+  const [savedSceneVersions, setSavedSceneVersions] = useState<SavedSceneVersion[]>(() => {
+    try {
+      const parsed = JSON.parse(window.localStorage.getItem("robotics-studio.scene-versions") ?? "[]");
+      return Array.isArray(parsed) ? parsed as SavedSceneVersion[] : [];
+    } catch { return []; }
+  });
+  const [sceneVersionNotice, setSceneVersionNotice] = useState<string | null>(null);
+  useEffect(() => {
+    try { window.localStorage.setItem("robotics-studio.scene-versions", JSON.stringify(savedSceneVersions)); }
+    catch { setSceneVersionNotice("Browser storage is unavailable; this version could not be persisted."); }
+  }, [savedSceneVersions]);
   useEffect(() => setVariationDraft(p.sceneVariationProfile), [p.sceneVariationProfile]);
   useEffect(() => setComponentDraft({ ...p.sceneComponents }), [p.sceneComponents]);
   useEffect(() => setSceneDraft(p.sceneDefinition), [p.sceneDefinition]);
@@ -216,6 +253,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const addSceneAsset = (assetId: string) => {
     activateScenePanel();
     const id = assetId + "-" + Date.now().toString(36);
+    if (assetId === "stacking-cube-population") {
+      setExpandedPopulationIds(current => new Set(current).add(id));
+    }
     const defaults: Record<string, Record<string, unknown>> = {
       "stacking-cube-population": { profile: variationDraft },
       "stacking-destination": { sizeX: 0.2, sizeY: 0.2, sizeZ: 0.01, color: "#4d4d4d", alpha: 1 },
@@ -231,6 +271,42 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     setSelectedSceneEntityId(id); setSelectedBody(null); p.onSelectSceneObject(null);
   };
 
+  const saveSceneVersion = () => {
+    const name = sceneVersionName.trim();
+    if (!name || !p.sceneXml.trim()) return;
+    const version: SavedSceneVersion = {
+      id: `scene-${Date.now().toString(36)}`,
+      name,
+      authoredXml: p.sceneXml,
+      scene: sceneDefinition,
+      variation: variationDraft,
+      components: { ...componentDraft },
+      createdAt: new Date().toISOString(),
+    };
+    setSavedSceneVersions(items => [version, ...items].slice(0, 30));
+    setSceneVersionNotice(`Saved “${name}” to this browser.`);
+  };
+  const restoreSceneVersion = async (version: SavedSceneVersion) => {
+    setApplyingComposition(true);
+    setSceneVersionNotice(`Restoring “${version.name}”…`);
+    setSceneDraft(version.scene);
+    setVariationDraft(version.variation);
+    setComponentDraft(version.components);
+    setSelectedSceneEntityId(null);
+    setSelectedBody(null);
+    p.onSelectSceneObject(null);
+    try {
+      const restored = await p.onApplySceneComposition(
+        version.variation,
+        version.components,
+        version.scene,
+        version.authoredXml,
+      );
+      setSceneVersionNotice(restored ? `Restored “${version.name}”.` : `Could not restore “${version.name}”; the active simulation was retained.`);
+    } finally {
+      setApplyingComposition(false);
+    }
+  };
   const downloadJson = () => {
     const payload = {
       schemaVersion: 1,
@@ -295,16 +371,39 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               {sceneDefinition.entities.map(entity => {
                 const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
                 const active = selectedSceneEntityId === entity.id;
-                return <div key={entity.id} className={"pl-7 pr-1 py-1 rounded flex items-center gap-1 " + (active ? "bg-indigo-500/15" : "hover:bg-[var(--app-hover)]")}>
-                  <button onClick={() => { activateScenePanel(); setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] " + (active ? "text-indigo-500" : subtle)}>
-                    <ChevronRight size={11}/><Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{asset?.kind ?? "asset"}</span>
-                  </button>
-                  <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/>
+                const isPopulation = entity.asset === "stacking-cube-population";
+                const children = isPopulation ? getPopulationChildren(entity.id) : [];
+                const expanded = expandedPopulationIds.has(entity.id);
+                return <div key={entity.id}>
+                  <div className={"pl-7 pr-1 py-1 rounded flex items-center gap-1 " + (active ? "bg-indigo-500/15" : "hover:bg-[var(--app-hover)]")}>
+                    <button
+                      aria-label={isPopulation ? (expanded ? "Collapse cube population" : "Expand cube population") : undefined}
+                      aria-expanded={isPopulation ? expanded : undefined}
+                      disabled={!isPopulation}
+                      onClick={() => setExpandedPopulationIds(current => {
+                        const next = new Set(current);
+                        if (next.has(entity.id)) next.delete(entity.id); else next.add(entity.id);
+                        return next;
+                      })}
+                      className={"w-4 h-5 flex items-center justify-center " + (isPopulation ? "cursor-pointer " + subtle : "opacity-25 cursor-default")}
+                    ><ChevronRight size={11} className={"transition-transform " + (expanded ? "rotate-90" : "")}/></button>
+                    <button onClick={() => { activateScenePanel(); setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] " + (active ? "text-indigo-500" : subtle)}>
+                      <Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{isPopulation ? `${children.length} items` : asset?.kind ?? "asset"}</span>
+                    </button>
+                    <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/>
+                  </div>
+                  {isPopulation && expanded && <div className="ml-10 border-l border-[var(--app-border)] pl-2">
+                    {children.map(object => <button key={object.bodyId} onClick={() => { activateScenePanel(); setSelectedBody(object.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(object.bodyId); }} className={"w-full text-left px-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === object.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}>
+                      <Box size={11}/><span className="truncate flex-1">{object.name}</span><span className="text-[9px] opacity-60">#{object.bodyId}</span>
+                    </button>)}
+                    {!children.length && <div className={"px-2 py-1.5 text-[9px] " + subtle}>No members compiled yet. Apply the scene to generate this population.</div>}
+                  </div>}
                 </div>;
               })}
-              <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {p.objects.length}</div>\n              <p className={"pl-7 pb-1 text-[9px] leading-relaxed " + subtle}>Select an object, then drag its viewport axis handles. Pause physics for precise placement.</p>
-              {p.objects.map(o => <button key={o.bodyId} onClick={() => { activateScenePanel(); setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(o.bodyId); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
-              {!p.objects.length && <div className={"pl-7 py-2 text-[10px] " + subtle}>No runtime objects detected.</div>}
+              <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {looseRuntimeObjects.length}</div>\n
+              <p className={"pl-7 pb-1 text-[9px] leading-relaxed " + subtle}>Select an object, then drag its viewport axis handles. Pause physics for precise placement.</p>
+              {looseRuntimeObjects.map(o => <button key={o.bodyId} onClick={() => { activateScenePanel(); setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(o.bodyId); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
+              {!looseRuntimeObjects.length && <div className={"pl-7 py-2 text-[10px] " + subtle}>No ungrouped runtime objects.</div>}
             </div>
           </div>
           <section className="robotics-surface rounded-lg border overflow-hidden">
@@ -323,7 +422,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               />
               <div className={"mt-2 border-t pt-2 flex items-center justify-between text-[9px] " + line}>
                 <span className={subtle}>Need a randomized spread?</span>
-                <button onClick={() => { activateScenePanel(); const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { profile: variationDraft } }] })); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add cube scatter</button>
+                <button onClick={() => { activateScenePanel(); const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { profile: variationDraft } }] })); setExpandedPopulationIds(current => new Set(current).add(id)); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add cube scatter</button>
               </div>
             </div>}
           </section>
@@ -347,6 +446,21 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           </section>}
 
           <div className="robotics-surface rounded-lg border p-3"><div className="font-semibold mb-1">Authored vs. composed</div><p className={"text-[10px] leading-relaxed " + subtle}>The MJCF editor changes the authored source. Generated workcell components are layered onto it at compile time and remain independently configurable above.</p></div>
+          <section className="robotics-surface rounded-lg border p-3 space-y-2">
+            <div className="flex items-center justify-between"><div><div className="font-semibold">MJCF versions</div><div className={"text-[9px] mt-0.5 " + subtle}>Saved locally in this browser</div></div><span className={"text-[9px] " + subtle}>{savedSceneVersions.length}/30</span></div>
+            <div className="flex gap-1.5">
+              <input value={sceneVersionName} onChange={event => setSceneVersionName(event.target.value)} aria-label="Scene version name" placeholder="Version name" className={"min-w-0 flex-1 rounded border px-2 py-1.5 text-[10px] " + input}/>
+              <button onClick={saveSceneVersion} disabled={!sceneVersionName.trim() || !p.sceneXml.trim()} className="rounded bg-indigo-600 px-2.5 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">Save</button>
+            </div>
+            {sceneVersionNotice && <p className={"text-[9px] " + subtle}>{sceneVersionNotice}</p>}
+            {savedSceneVersions.length ? <div className="divide-y divide-[var(--app-border)]">
+              {savedSceneVersions.map(version => <div key={version.id} className="flex items-center gap-2 py-2">
+                <div className="min-w-0 flex-1"><div className="truncate text-[10px] font-medium">{version.name}</div><div className={"text-[9px] " + subtle}>{new Date(version.createdAt).toLocaleString()}</div></div>
+                <button onClick={() => void restoreSceneVersion(version)} disabled={applyingComposition} className={"rounded border px-2 py-1 text-[9px] " + input}>Restore</button>
+                <button onClick={() => setSavedSceneVersions(items => items.filter(item => item.id !== version.id))} aria-label={`Delete ${version.name}`} title="Delete version" className="rounded p-1 text-rose-500"><X size={12}/></button>
+              </div>)}
+            </div> : <p className={"text-[9px] " + subtle}>No saved scene versions yet.</p>}
+          </section>
         </>}
         {tab === "workflow" && <>
           <div className="flex items-center gap-2"><Workflow size={16} className="text-indigo-500"/><div><div className="font-semibold">Workflow controls</div><div className={"text-[9px] " + subtle}>Validate, deploy and manage the active definition</div></div></div>
