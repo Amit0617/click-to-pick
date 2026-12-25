@@ -72,7 +72,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const prefix = `cube_${entityId.replace(/[^a-zA-Z0-9_]/g, "_")}_`;
     return p.objects.filter(object =>
       object.name.startsWith(prefix) ||
-      (entityId === "stacking-cube-population" && /^cube\\d+$/.test(object.name)),
+      (entityId === "stacking-cube-population" && /^cube\d+$/.test(object.name)),
     );
   };
   const groupedRuntimeBodyIds = new Set(
