@@ -93,10 +93,13 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
     label: "Stacking destination",
     description: "Static platform used as the stacking target.",
     build(parameters) {
-      const x = numeric(parameters.x ?? 0.6, "x");
-      const y = numeric(parameters.y ?? 0, "y");
-      const z = numeric(parameters.z ?? 0, "z");
-      return { worldbodyXml: `<body name="stack_base" pos="${x} ${y} ${z}"><geom type="box" size="0.1 0.1 0.005" rgba="0.3 0.3 0.3 1"/></body>` };
+      const x = numeric(parameters.sizeX ?? 0.2, "sizeX");
+      const y = numeric(parameters.sizeY ?? 0.2, "sizeY");
+      const z = numeric(parameters.sizeZ ?? 0.01, "sizeZ");
+      if ([x, y, z].some(value => value <= 0)) throw new Error("Stacking destination dimensions must be greater than zero");
+      const color = rgba(parameters, "0.3 0.3 0.3 1");
+      // Position is applied once by SceneComposer from entity.pose.
+      return { worldbodyXml: `<body name="stack_base"><geom type="box" size="${x / 2} ${y / 2} ${z / 2}" rgba="${color}"/></body>` };
     },
   };
   const singlePick: SceneAsset = {
