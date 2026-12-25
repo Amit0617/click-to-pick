@@ -477,6 +477,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               </>}
             </div>
           </div>
+          {!isSceneVersionPreview && <>
           <section className="robotics-surface rounded-lg border overflow-hidden">
             <button onClick={() => setAssetCatalogExpanded(value => !value)} aria-expanded={assetCatalogExpanded} className={"w-full px-3 py-2.5 flex items-center justify-between text-left " + input}>
               <span><span className="block text-[10px] font-semibold">Add to scene</span><span className={"block text-[9px] mt-0.5 " + subtle}>Primitives, fixtures and reusable workcell assets</span></span>
@@ -522,7 +523,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <label className={"text-[9px] " + subtle}>Object height<input type="number" min="0" step="0.005" value={variationDraft.objectHeight} onChange={event => setVariationDraft(current => ({ ...current, objectHeight: Math.max(0, Number(event.target.value) || 0) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
             </div>
             <p className={"text-[9px] leading-relaxed " + subtle}>A fixed seed reproduces the same layout. Change it to generate another layout; reset reuses the active profile with the next seed.</p>
-          </section>}
+          </section>
+          </>}
+}
 
 
         </>}
