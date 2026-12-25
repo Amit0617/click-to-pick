@@ -523,9 +523,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <label className={"text-[9px] " + subtle}>Object height<input type="number" min="0" step="0.005" value={variationDraft.objectHeight} onChange={event => setVariationDraft(current => ({ ...current, objectHeight: Math.max(0, Number(event.target.value) || 0) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
             </div>
             <p className={"text-[9px] leading-relaxed " + subtle}>A fixed seed reproduces the same layout. Change it to generate another layout; reset reuses the active profile with the next seed.</p>
-          </section>
+          </section>}
           </>}
-}
 
 
         </>}
