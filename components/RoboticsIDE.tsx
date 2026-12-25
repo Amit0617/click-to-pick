@@ -405,7 +405,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             </div>
             <div className={"border-t " + line}>
               {savedSceneVersions.length ? <div className="max-h-36 overflow-y-auto custom-scrollbar divide-y divide-[var(--app-border)]">
-                <button onClick={() => { setSelectedSceneVersionId(null); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={!isSceneVersionPreview} className={"w-full px-3 py-2 text-left " + (!isSceneVersionPreview ? "bg-indigo-500/10" : "hover:bg-[var(--app-hover)]")}>
+                <button onClick={() => { setSelectedSceneVersionId(null); setExpandedPopulationIds(new Set(sceneDefinition.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id))); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={!isSceneVersionPreview} className={"w-full px-3 py-2 text-left " + (!isSceneVersionPreview ? "bg-indigo-500/10" : "hover:bg-[var(--app-hover)]")}>
                   <span className={"block text-[10px] font-medium " + (!isSceneVersionPreview ? "text-indigo-500" : "")}>Current scene</span>
                   <span className={"block text-[9px] mt-0.5 " + subtle}>{sceneDefinition.id} · active draft</span>
                 </button>
