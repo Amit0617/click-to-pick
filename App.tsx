@@ -982,7 +982,7 @@ export function App() {
     if (!sim) return false;
     try {
       setSceneNotice("Generating scene variation and compiling MJCF…");
-      await sim.applySceneXml(authoredXml ?? sceneXml || sim.getSceneXml() || "", setSceneNotice, profile, components, definition);
+      await sim.applySceneXml((authoredXml ?? sceneXml) || sim.getSceneXml() || "", setSceneNotice, profile, components, definition);
       if (!isMounted.current) return false;
       setSceneVariationProfile(profile);
       setSceneComponents({ ...components });
