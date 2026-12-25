@@ -220,9 +220,11 @@ export class RenderSystem {
             Math.max(0.01, size.z),
         );
         const material = new THREE.MeshBasicMaterial({
+            color: 0x818cf8,
             transparent: true,
-            opacity: 0,
-            colorWrite: false,
+            opacity: 0.58,
+            wireframe: true,
+            depthTest: false,
             depthWrite: false,
         });
         const proxy = new THREE.Mesh(geometry, material);
