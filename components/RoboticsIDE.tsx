@@ -275,10 +275,15 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const name = sceneVersionName.trim();
     if (!name || !p.sceneXml.trim()) return;
     const version: SavedSceneVersion = {
-      id: `scene-${Date.now().toString(36)}`,
+      id: `scene-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       name,
       authoredXml: p.sceneXml,
-      scene: sceneDefinition,
+      scene: {
+        ...sceneDefinition,
+        entities: sceneDefinition.entities.map(entity => entity.asset === "stacking-cube-population"
+          ? { ...entity, parameters: { ...(entity.parameters ?? {}), profile: variationDraft } }
+          : entity),
+      },
       variation: variationDraft,
       components: { ...componentDraft },
       createdAt: new Date().toISOString(),
@@ -290,6 +295,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     setApplyingComposition(true);
     setSceneVersionNotice(`Restoring “${version.name}”…`);
     setSceneDraft(version.scene);
+    setExpandedPopulationIds(new Set(version.scene.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id)));
     setVariationDraft(version.variation);
     setComponentDraft(version.components);
     setSelectedSceneEntityId(null);
@@ -361,7 +367,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
       <div className="min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-2.5 text-xs">
         {tab === "scene" && <>
-          <div className="flex items-center justify-between"><div><div className="font-semibold flex items-center gap-1.5"><FileCode2 size={13} className="text-indigo-500"/> {sceneDefinition.id}</div><div className={"text-[9px] mt-1 " + subtle}>Declarative scene · {sceneDefinition.entities.length} entities</div></div><div className="flex gap-1"><button onClick={() => { setSceneDraft(current => ({ ...current, id: "untitled-scene", entities: [], variation: [] })); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"rounded-md border px-2 py-1.5 text-[9px] " + input}>New empty</button><button onClick={() => openDocument("mjcf")} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold">MJCF</button><button onClick={async () => { setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, { ...sceneDraft, entities: sceneDraft.entities.map(entity => entity.asset === "stacking-cube-population" ? { ...entity, parameters: { ...(entity.parameters ?? {}), profile: variationDraft } } : entity) }); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || (sceneDraft.entities.some(entity => entity.asset === "stacking-cube-population") && variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius)} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying…" : "Apply"}</button><button onClick={downloadJson} title="Export scene definition and runtime snapshot" className={"p-1.5 rounded border " + input}><Download size={13}/></button></div></div>
+          <div className="flex items-center justify-between"><div><div className="font-semibold flex items-center gap-1.5"><FileCode2 size={13} className="text-indigo-500"/> {sceneDefinition.id}</div><div className={"text-[9px] mt-1 " + subtle}>Declarative scene · {sceneDefinition.entities.length} entities</div></div><div className="flex gap-1"><button onClick={() => { setSceneDraft(current => ({ ...current, id: "untitled-scene", entities: [], variation: [] })); setSceneVersionName("untitled-scene"); setExpandedPopulationIds(new Set()); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"rounded-md border px-2 py-1.5 text-[9px] " + input}>New empty</button><button onClick={() => openDocument("mjcf")} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold">MJCF</button><button onClick={async () => { setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, { ...sceneDraft, entities: sceneDraft.entities.map(entity => entity.asset === "stacking-cube-population" ? { ...entity, parameters: { ...(entity.parameters ?? {}), profile: variationDraft } } : entity) }); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || (sceneDraft.entities.some(entity => entity.asset === "stacking-cube-population") && variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius)} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying…" : "Apply"}</button><button onClick={downloadJson} title="Export scene definition and runtime snapshot" className={"p-1.5 rounded border " + input}><Download size={13}/></button></div></div>
           <div className="robotics-surface rounded-lg border overflow-hidden">
             <div className="robotics-toolbar px-2.5 py-2 flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold"><span>Scene hierarchy</span><button onClick={p.onRefreshObjects} className="text-indigo-500 normal-case tracking-normal">Refresh</button></div>
             <div className="p-1.5 space-y-0.5">
@@ -416,7 +422,15 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 {(["all", "geometry", "fixture", "population"] as const).map(filter => <button key={filter} onClick={() => setAssetFilter(filter)} className={"px-2 py-1 rounded text-[8px] capitalize " + (assetFilter === filter ? "bg-indigo-500/15 text-indigo-500" : subtle)}>{filter === "all" ? "All" : filter === "geometry" ? "Shapes" : filter === "fixture" ? "Fixtures" : "Distribution"}</button>)}
               </div>
               <SceneAssetPalette
-                assets={DEFAULT_ASSET_CATALOG.filter(asset => asset.id !== "single-pick-object" && asset.id !== "stacking-destination" && (assetFilter === "all" || asset.kind === assetFilter)).map(asset => ({ ...asset, count: sceneDefinition.entities.filter(entity => entity.asset === asset.id).length }))}
+                assets={DEFAULT_ASSET_CATALOG.filter(asset => asset.id !== "single-pick-object" && asset.id !== "stacking-destination" && (assetFilter === "all" || asset.kind === assetFilter)).map(asset => ({
+                  ...asset,
+                  count: asset.id === "stacking-cube-population"
+                    ? sceneDefinition.entities.filter(entity => entity.asset === asset.id && entity.enabled !== false).reduce((total, entity) => {
+                        const profile = entity.parameters?.profile as { objectCount?: unknown } | undefined;
+                        return total + (typeof profile?.objectCount === "number" ? profile.objectCount : 0);
+                      }, 0)
+                    : sceneDefinition.entities.filter(entity => entity.asset === asset.id).length,
+                }))}
                 onAdd={addSceneAsset}
                 selectedId={selectedSceneEntity?.asset}
               />
