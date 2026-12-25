@@ -176,23 +176,28 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     return { x: 0.2, y: 0.2, z: 0.05 };
   };
   useEffect(() => {
-    if (!selectedSceneEntity || !inspectorVisible) {
+    if (!inspectorVisible) {
       p.onSelectSceneObject(null);
       return;
     }
-    const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
-    p.onSelectSceneEntity(
-      { x: position[0], y: position[1], z: position[2] },
-      selectedEntityBounds(selectedSceneEntity),
-      next => setSceneDraft(current => ({
-        ...current,
-        entities: current.entities.map(item => item.id === selectedSceneEntity.id
-          ? { ...item, pose: { ...item.pose, position: [next.x, next.y, next.z] } }
-          : item),
-      })),
-    );
-    return () => p.onSelectSceneObject(null);
-  }, [selectedSceneEntity?.id, inspectorVisible]);
+    if (selectedSceneEntity) {
+      const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
+      p.onSelectSceneEntity(
+        { x: position[0], y: position[1], z: position[2] },
+        selectedEntityBounds(selectedSceneEntity),
+        next => setSceneDraft(current => ({
+          ...current,
+          entities: current.entities.map(item => item.id === selectedSceneEntity.id
+            ? { ...item, pose: { ...item.pose, position: [next.x, next.y, next.z] as [number, number, number] } }
+            : item),
+        })),
+      );
+    } else if (selectedBody !== null) {
+      p.onSelectSceneObject(selectedBody);
+    } else {
+      p.onSelectSceneObject(null);
+    }
+  }, [selectedSceneEntity?.id, selectedBody, inspectorVisible]);
   useEffect(() => {
     if (!selectedSceneEntity || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
