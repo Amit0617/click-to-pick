@@ -80,11 +80,20 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         minimumSeparation: profile.minimumSeparation,
         maxAttemptsPerPoint: profile.maxAttemptsPerObject,
       }, context.seed);
+      // Free-joint bodies must be direct children of worldbody in MuJoCo.
+      // Apply the population anchor translation to each member instead of
+      // wrapping the generated bodies in a parent body.
+      const origin = context.pose?.position ?? [0, 0, 0];
+      if (!origin.every(Number.isFinite)) throw new Error("Cube population position must be finite");
+      const populationName = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const worldbodyXml = placements.map((placement, index) => {
         const color = CUBE_COLORS[index % CUBE_COLORS.length];
-        return `<body name="cube${index}" pos="${placement.x.toFixed(3)} ${placement.y.toFixed(3)} ${profile.objectHeight.toFixed(3)}"><freejoint/><geom type="box" size="0.02 0.02 0.02" rgba="${color}" mass="0.05" friction="1.5 0.3 0.1" solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2" condim="4"/></body>`;
+        const x = placement.x + origin[0];
+        const y = placement.y + origin[1];
+        const z = profile.objectHeight + origin[2];
+        return `<body name="cube_${populationName}_${index}" pos="${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}"><freejoint/><geom type="box" size="0.02 0.02 0.02" rgba="${color}" mass="0.05" friction="1.5 0.3 0.1" solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2" condim="4"/></body>`;
       }).join("");
-      return { worldbodyXml };
+      return { worldbodyXml, handlesPose: true };
     },
   };
   const destination: SceneAsset = {
