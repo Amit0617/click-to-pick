@@ -123,18 +123,25 @@ export function App() {
   const [showSidebar, setShowSidebar] = useState(false); 
   const [dockThemeName, setDockThemeName] = useState<DockThemeName>(() => {
     try {
-      const saved = window.localStorage.getItem("robotics-studio.dock-theme");
+      const saved = window.localStorage.getItem("robotics-studio.dock-theme-selection");
       if (saved && saved in DOCK_THEMES) return saved as DockThemeName;
     } catch { /* storage unavailable */ }
-    return "abyss";
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "abyss" : "light";
   });
   const dockTheme = DOCK_THEMES[dockThemeName];
   const isDarkMode = dockTheme.colorScheme !== "light";
 
   useEffect(() => {
-    try { window.localStorage.setItem("robotics-studio.dock-theme", dockThemeName); }
-    catch { /* storage unavailable */ }
-  }, [dockThemeName]);
+    const preference = window.matchMedia("(prefers-color-scheme: dark)");
+    const syncSystemTheme = () => {
+      try {
+        if (window.localStorage.getItem("robotics-studio.dock-theme-selection")) return;
+      } catch { /* storage unavailable */ }
+      setDockThemeName(preference.matches ? "abyss" : "light");
+    };
+    preference.addEventListener("change", syncSystemTheme);
+    return () => preference.removeEventListener("change", syncSystemTheme);
+  }, []);
 
   const applyRendererTheme = useCallback(() => {
     const root = document.querySelector<HTMLElement>(".robotics-app-theme");
@@ -325,7 +332,11 @@ export function App() {
       return () => cancelAnimationFrame(animId);
   }, [isLoading]);
 
-  const handleDockviewThemeChange = (theme: DockThemeName) => setDockThemeName(theme);
+  const handleDockviewThemeChange = (theme: DockThemeName) => {
+    try { window.localStorage.setItem("robotics-studio.dock-theme-selection", theme); }
+    catch { /* storage unavailable; keep the choice for this session */ }
+    setDockThemeName(theme);
+  };
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -961,17 +972,22 @@ export function App() {
     }
   };
 
-  const handleApplySceneComposition = async (profile: SceneVariationProfile, components: SceneComponentToggles, definition: SceneDefinition) => {
+  const handleApplySceneComposition = async (
+    profile: SceneVariationProfile,
+    components: SceneComponentToggles,
+    definition: SceneDefinition,
+    authoredXml?: string,
+  ): Promise<boolean> => {
     const sim = simRef.current;
-    if (!sim) return;
+    if (!sim) return false;
     try {
       setSceneNotice("Generating scene variation and compiling MJCF…");
-      await sim.applySceneXml(sceneXml || sim.getSceneXml() || "", setSceneNotice, profile, components, definition);
-      if (!isMounted.current) return;
+      await sim.applySceneXml(authoredXml ?? sceneXml || sim.getSceneXml() || "", setSceneNotice, profile, components, definition);
+      if (!isMounted.current) return false;
       setSceneVariationProfile(profile);
       setSceneComponents({ ...components });
       setSceneDefinition(definition);
-      setSceneXml(sim.getSceneXml() ?? "");
+      setSceneXml(sim.getSceneXml() ?? authoredXml ?? "");
       setComposedSceneXml(sim.getComposedSceneXml() ?? "");
       const cubes = sim.getGroundTruthCubePositions();
       setWorkcellObjects(cubes.map(cube => ({
@@ -979,9 +995,11 @@ export function App() {
         position: { x: cube.position.x, y: cube.position.y, z: cube.position.z },
       })));
       setSceneNotice("Scene composition applied.");
+      return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setSceneNotice(`Composition failed — active simulation retained. ${message}`);
+      return false;
     }
   };
 
