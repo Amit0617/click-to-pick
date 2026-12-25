@@ -918,6 +918,20 @@ export function App() {
     });
   };
 
+  const handleSelectSceneEntity = (
+    position: { x: number; y: number; z: number },
+    size: { x: number; y: number; z: number },
+    onChange: (position: { x: number; y: number; z: number }) => void,
+  ) => {
+    simRef.current?.renderSys.selectSceneEntityForTransform(position, size, next => {
+      onChange({ x: next.x, y: next.y, z: next.z });
+    });
+  };
+
+  const handleUpdateSceneEntityTransform = (position: { x: number; y: number; z: number }) => {
+    simRef.current?.renderSys.updateSceneEntityTransform(position);
+  };
+
   const handleMoveSceneObject = (bodyId: number, position: { x: number; y: number; z: number }) => {
     if (!simRef.current?.setCubePosition(bodyId, position)) {
       setWorkflowNotice("This scene object cannot be repositioned through the current live-scene adapter.");
@@ -1085,6 +1099,8 @@ export function App() {
             sceneComponents={sceneComponents}
             onApplySceneComposition={handleApplySceneComposition}
             objects={workcellObjects}
+            onSelectSceneEntity={handleSelectSceneEntity}
+            onUpdateSceneEntityTransform={handleUpdateSceneEntityTransform}
             workflowRunning={executionSnapshot?.isRunning ?? false}
             targetCount={detectedCount}
             workflowDraft={workflowDraft}
