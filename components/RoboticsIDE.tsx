@@ -152,6 +152,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const selectedParameterFields: { key: string; label: string; step: number }[] =
     selectedSceneEntity?.asset === "primitive-box"
       ? [{ key: "sizeX", label: "Width", step: 0.01 }, { key: "sizeY", label: "Depth", step: 0.01 }, { key: "sizeZ", label: "Height", step: 0.01 }]
+      : selectedSceneEntity?.asset === "stacking-destination"
+        ? [{ key: "sizeX", label: "Width", step: 0.01 }, { key: "sizeY", label: "Depth", step: 0.01 }, { key: "sizeZ", label: "Thickness", step: 0.005 }]
       : selectedSceneEntity?.asset === "primitive-cylinder"
         ? [{ key: "radius", label: "Radius", step: 0.01 }, { key: "height", label: "Height", step: 0.01 }]
         : selectedSceneEntity?.asset === "work-surface"
@@ -210,6 +212,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const id = assetId + "-" + Date.now().toString(36);
     const defaults: Record<string, Record<string, unknown>> = {
       "stacking-cube-population": { profile: variationDraft },
+      "stacking-destination": { sizeX: 0.2, sizeY: 0.2, sizeZ: 0.01, color: "#4d4d4d", alpha: 1 },
       "primitive-box": { sizeX: 0.1, sizeY: 0.1, sizeZ: 0.1, color: "#8c9eb8", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
       "primitive-cylinder": { radius: 0.05, height: 0.1, color: "#9e947c", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
       "primitive-sphere": { radius: 0.05, color: "#529edb", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
