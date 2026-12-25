@@ -80,6 +80,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const a = document.createElement("a"); a.href = url; a.download = "workflow.mdsl"; a.click(); URL.revokeObjectURL(url);
   };
   const dockApiRef = useRef<DockviewReadyEvent["api"] | null>(null);
+  const activateScenePanel = () => {
+    setTab("scene");
+    setInspectorVisible(true);
+    dockApiRef.current?.getPanel("scene")?.api.setActive();
+  };
   const openDocument = (id: "scene" | "console" | "workflow" | "mjcf") => {
     setInspectorVisible(id === "scene");
     const api = dockApiRef.current;
@@ -209,6 +214,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id === selectedSceneEntity.id ? { ...entity, parameters: { ...(entity.parameters ?? {}), [key]: value } } : entity) }));
   };
   const addSceneAsset = (assetId: string) => {
+    activateScenePanel();
     const id = assetId + "-" + Date.now().toString(36);
     const defaults: Record<string, Record<string, unknown>> = {
       "stacking-cube-population": { profile: variationDraft },
@@ -290,14 +296,14 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
                 const active = selectedSceneEntityId === entity.id;
                 return <div key={entity.id} className={"pl-7 pr-1 py-1 rounded flex items-center gap-1 " + (active ? "bg-indigo-500/15" : "hover:bg-[var(--app-hover)]")}>
-                  <button onClick={() => { setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] " + (active ? "text-indigo-500" : subtle)}>
+                  <button onClick={() => { activateScenePanel(); setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] " + (active ? "text-indigo-500" : subtle)}>
                     <ChevronRight size={11}/><Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{asset?.kind ?? "asset"}</span>
                   </button>
                   <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/>
                 </div>;
               })}
               <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {p.objects.length}</div>\n              <p className={"pl-7 pb-1 text-[9px] leading-relaxed " + subtle}>Select an object, then drag its viewport axis handles. Pause physics for precise placement.</p>
-              {p.objects.map(o => <button key={o.bodyId} onClick={() => { setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(o.bodyId); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
+              {p.objects.map(o => <button key={o.bodyId} onClick={() => { activateScenePanel(); setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(o.bodyId); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
               {!p.objects.length && <div className={"pl-7 py-2 text-[10px] " + subtle}>No runtime objects detected.</div>}
             </div>
           </div>
@@ -317,7 +323,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               />
               <div className={"mt-2 border-t pt-2 flex items-center justify-between text-[9px] " + line}>
                 <span className={subtle}>Need a randomized spread?</span>
-                <button onClick={() => { const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { profile: variationDraft } }] })); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add cube scatter</button>
+                <button onClick={() => { activateScenePanel(); const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { profile: variationDraft } }] })); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add cube scatter</button>
               </div>
             </div>}
           </section>
