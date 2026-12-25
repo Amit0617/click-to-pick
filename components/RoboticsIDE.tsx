@@ -172,7 +172,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     if (entity.asset === "primitive-sphere") { const d = Number(parameters.radius ?? 0.05) * 2; return { x: d, y: d, z: d }; }
     if (entity.asset === "drop-plate") return { x: Number(parameters.width ?? 0.3), y: Number(parameters.depth ?? 0.24), z: Number(parameters.thickness ?? 0.012) };
     if (entity.asset === "container-bin" || entity.asset === "work-surface") return { x: Number(parameters.width ?? 0.8), y: Number(parameters.depth ?? 0.6), z: Number(entity.asset === "work-surface" ? Number(parameters.height ?? 0.04) + Number(parameters.legHeight ?? 0.7) : parameters.height ?? 0.16) };
-    if (entity.asset === "stacking-destination") return { x: 0.2, y: 0.2, z: 0.01 };
+    if (entity.asset === "stacking-destination") return { x: Number(parameters.sizeX ?? 0.2), y: Number(parameters.sizeY ?? 0.2), z: Number(parameters.sizeZ ?? 0.01) };
     if (entity.asset === "stacking-cube-population") return { x: 0.5, y: 0.5, z: 0.08 };
     return { x: 0.2, y: 0.2, z: 0.05 };
   };
@@ -198,7 +198,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     } else {
       p.onSelectSceneObject(null);
     }
-  }, [selectedSceneEntity?.id, selectedBody, inspectorVisible]);
+  }, [selectedSceneEntity?.id, selectedSceneEntity?.parameters, selectedBody, inspectorVisible]);
   useEffect(() => {
     if (!selectedSceneEntity || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
