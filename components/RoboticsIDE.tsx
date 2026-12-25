@@ -99,6 +99,10 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     } catch { return []; }
   });
   const [sceneVersionNotice, setSceneVersionNotice] = useState<string | null>(null);
+  const [selectedSceneVersionId, setSelectedSceneVersionId] = useState<string | null>(null);
+  const selectedSceneVersion = savedSceneVersions.find(version => version.id === selectedSceneVersionId) ?? null;
+  const hierarchyScene = selectedSceneVersion?.scene ?? sceneDefinition;
+  const isSceneVersionPreview = Boolean(selectedSceneVersion);
   useEffect(() => {
     try { window.localStorage.setItem("robotics-studio.scene-versions", JSON.stringify(savedSceneVersions)); }
     catch { setSceneVersionNotice("Browser storage is unavailable; this version could not be persisted."); }
@@ -289,10 +293,15 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       createdAt: new Date().toISOString(),
     };
     setSavedSceneVersions(items => [version, ...items].slice(0, 30));
+    setSelectedSceneVersionId(version.id);
+    setSelectedSceneEntityId(null);
+    setSelectedBody(null);
+    p.onSelectSceneObject(null);
     setSceneVersionNotice(`Saved “${name}” to this browser.`);
   };
   const restoreSceneVersion = async (version: SavedSceneVersion) => {
     setApplyingComposition(true);
+    setSelectedSceneVersionId(version.id);
     setSceneVersionNotice(`Restoring “${version.name}”…`);
     setSceneDraft(version.scene);
     setExpandedPopulationIds(new Set(version.scene.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id)));
@@ -367,18 +376,65 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
       <div className="min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-2.5 text-xs">
         {tab === "scene" && <>
-          <div className="flex items-center justify-between"><div><div className="font-semibold flex items-center gap-1.5"><FileCode2 size={13} className="text-indigo-500"/> {sceneDefinition.id}</div><div className={"text-[9px] mt-1 " + subtle}>Declarative scene · {sceneDefinition.entities.length} entities</div></div><div className="flex gap-1"><button onClick={() => { setSceneDraft(current => ({ ...current, id: "untitled-scene", entities: [], variation: [] })); setSceneVersionName("untitled-scene"); setExpandedPopulationIds(new Set()); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"rounded-md border px-2 py-1.5 text-[9px] " + input}>New empty</button><button onClick={() => openDocument("mjcf")} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold">MJCF</button><button onClick={async () => { setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, { ...sceneDraft, entities: sceneDraft.entities.map(entity => entity.asset === "stacking-cube-population" ? { ...entity, parameters: { ...(entity.parameters ?? {}), profile: variationDraft } } : entity) }); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || (sceneDraft.entities.some(entity => entity.asset === "stacking-cube-population") && variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius)} className="rounded-md bg-indigo-600 text-white px-2 py-1.5 text-[9px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying…" : "Apply"}</button><button onClick={downloadJson} title="Export scene definition and runtime snapshot" className={"p-1.5 rounded border " + input}><Download size={13}/></button></div></div>
+          <div className="space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-semibold flex items-center gap-1.5 truncate"><FileCode2 size={13} className="shrink-0 text-indigo-500"/> {sceneDefinition.id}</div>
+                <div className={"text-[9px] mt-1 " + subtle}>Declarative scene · {sceneDefinition.entities.length} entities</div>
+              </div>
+              <button onClick={downloadJson} title="Export scene definition and runtime snapshot" aria-label="Export scene" className={"shrink-0 rounded-md border p-2 " + input}><Download size={13}/></button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button onClick={() => { setSceneDraft(current => ({ ...current, id: "untitled-scene", entities: [], variation: [] })); setSceneVersionName("untitled-scene"); setSelectedSceneVersionId(null); setExpandedPopulationIds(new Set()); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}>New scene</button>
+              <button onClick={() => openDocument("mjcf")} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}><FileCode2 size={11} className="inline mr-1.5"/>Open MJCF</button>
+            </div>
+            <button onClick={async () => { setSelectedSceneVersionId(null); setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, { ...sceneDraft, entities: sceneDraft.entities.map(entity => entity.asset === "stacking-cube-population" ? { ...entity, parameters: { ...(entity.parameters ?? {}), profile: variationDraft } } : entity) }); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || (sceneDraft.entities.some(entity => entity.asset === "stacking-cube-population") && variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius)} className="w-full rounded-md bg-indigo-600 text-white px-3 py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying scene…" : "Apply scene"}</button>
+          </div>
+          <section className="robotics-surface rounded-lg border overflow-hidden">
+            <div className="px-3 py-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div><div className="text-[10px] font-semibold">Scene versions</div><div className={"text-[9px] mt-0.5 " + subtle}>Stored in this browser</div></div>
+                <span className={"text-[9px] tabular-nums " + subtle}>{savedSceneVersions.length}/30</span>
+              </div>
+              <div className="flex gap-1.5">
+                <input value={sceneVersionName} onChange={event => setSceneVersionName(event.target.value)} aria-label="Scene version name" placeholder="Name this version" className={"min-w-0 flex-1 rounded-md border px-2.5 py-2 text-[10px] " + input}/>
+                <button onClick={saveSceneVersion} disabled={!sceneVersionName.trim() || !p.sceneXml.trim()} className="rounded-md bg-indigo-600 px-3 py-2 text-[10px] font-semibold text-white disabled:opacity-40">Save</button>
+              </div>
+              {sceneVersionNotice && <p className={"text-[9px] " + subtle}>{sceneVersionNotice}</p>}
+            </div>
+            <div className={"border-t " + line}>
+              {savedSceneVersions.length ? <div className="max-h-36 overflow-y-auto custom-scrollbar divide-y divide-[var(--app-border)]">
+                {savedSceneVersions.map(version => <div key={version.id} className={"flex items-center gap-1 px-2 py-1.5 " + (selectedSceneVersionId === version.id ? "bg-indigo-500/10" : "")}>
+                  <button onClick={() => { setSelectedSceneVersionId(version.id); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={selectedSceneVersionId === version.id} className="min-w-0 flex-1 text-left px-1 py-1">
+                    <span className={"block truncate text-[10px] font-medium " + (selectedSceneVersionId === version.id ? "text-indigo-500" : "")}>{version.name}</span>
+                    <span className={"block text-[9px] mt-0.5 " + subtle}>{new Date(version.createdAt).toLocaleString()}</span>
+                  </button>
+                  <button onClick={() => void restoreSceneVersion(version)} disabled={applyingComposition} title="Restore this scene" className={"shrink-0 rounded-md border px-2 py-1.5 text-[9px] " + input}>Restore</button>
+                  <button onClick={() => { setSavedSceneVersions(items => items.filter(item => item.id !== version.id)); if (selectedSceneVersionId === version.id) setSelectedSceneVersionId(null); }} aria-label={`Delete ${version.name}`} title="Delete version" className="shrink-0 rounded p-1.5 text-rose-500 hover:bg-rose-500/10"><X size={12}/></button>
+                </div>)}
+              </div> : <div className={"px-3 py-3 text-[9px] " + subtle}>No saved versions yet. Save the current scene to create a snapshot.</div>}
+            </div>
+          </section>
           <div className="robotics-surface rounded-lg border overflow-hidden">
-            <div className="robotics-toolbar px-2.5 py-2 flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold"><span>Scene hierarchy</span><button onClick={p.onRefreshObjects} className="text-indigo-500 normal-case tracking-normal">Refresh</button></div>
+            <div className="robotics-toolbar px-2.5 py-2 flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold">
+              <span>{isSceneVersionPreview ? "Saved scene hierarchy" : "Scene hierarchy"}</span>
+              <div className="flex items-center gap-2 normal-case tracking-normal">
+                {isSceneVersionPreview && <button onClick={() => void restoreSceneVersion(selectedSceneVersion!)} disabled={applyingComposition} className="text-indigo-500 font-semibold disabled:opacity-40">Restore</button>}
+                {!isSceneVersionPreview && <button onClick={p.onRefreshObjects} className="text-indigo-500">Refresh</button>}
+              </div>
+            </div>
             <div className="p-1.5 space-y-0.5">
-              <div className={"px-2 py-1.5 flex items-center gap-2 rounded text-[10px] " + subtle}><ChevronRight size={12}/><Layers3 size={13}/> {sceneDefinition.id}</div>
-              <div className={"pl-6 pt-1 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Scene entities · {sceneDefinition.entities.length}</div>\n              <p className={"pl-6 pb-2 text-[9px] leading-relaxed " + subtle}>Add geometry from the asset library, select it to edit placement, then apply the scene to compile it.</p>
-              <div className="pl-6 pr-1 pb-2 flex items-center justify-between"><span className={"text-[9px] " + subtle}>Environment assets</span><span className={"text-[9px] " + subtle}>{sceneDefinition.entities.filter(entity => entity.enabled !== false).length} enabled</span></div>
-              {sceneDefinition.entities.map(entity => {
+              <div className={"px-2 py-1.5 flex items-center gap-2 rounded text-[10px] " + subtle}><ChevronRight size={12}/><Layers3 size={13}/> {hierarchyScene.id}</div>
+              <div className={"pl-6 pt-1 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Scene entities · {hierarchyScene.entities.length}</div>
+              <p className={"pl-6 pb-2 text-[9px] leading-relaxed " + subtle}>{isSceneVersionPreview ? "Snapshot preview · restore to switch the active scene." : "Select an asset to inspect it or expand a population to view its items."}</p>
+              <div className="pl-6 pr-1 pb-2 flex items-center justify-between"><span className={"text-[9px] " + subtle}>Environment assets</span><span className={"text-[9px] " + subtle}>{hierarchyScene.entities.filter(entity => entity.enabled !== false).length} enabled</span></div>
+              {hierarchyScene.entities.map(entity => {
                 const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
-                const active = selectedSceneEntityId === entity.id;
+                const active = !isSceneVersionPreview && selectedSceneEntityId === entity.id;
                 const isPopulation = entity.asset === "stacking-cube-population";
-                const children = isPopulation ? getPopulationChildren(entity.id) : [];
+                const populationProfile = entity.parameters?.profile as { objectCount?: number } | undefined;
+                const children = isPopulation && !isSceneVersionPreview ? getPopulationChildren(entity.id) : [];
+                const previewChildCount = isPopulation ? Math.max(0, Math.floor(populationProfile?.objectCount ?? selectedSceneVersion?.variation.objectCount ?? 0)) : 0;
                 const expanded = expandedPopulationIds.has(entity.id);
                 return <div key={entity.id}>
                   <div className={"pl-7 pr-1 py-1 rounded flex items-center gap-1 " + (active ? "bg-indigo-500/15" : "hover:bg-[var(--app-hover)]")}>
@@ -393,23 +449,25 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                       })}
                       className={"w-4 h-5 flex items-center justify-center " + (isPopulation ? "cursor-pointer " + subtle : "opacity-25 cursor-default")}
                     ><ChevronRight size={11} className={"transition-transform " + (expanded ? "rotate-90" : "")}/></button>
-                    <button onClick={() => { activateScenePanel(); setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] " + (active ? "text-indigo-500" : subtle)}>
-                      <Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{isPopulation ? `${children.length} items` : asset?.kind ?? "asset"}</span>
+                    <button onClick={() => { if (isSceneVersionPreview) return; activateScenePanel(); setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} disabled={isSceneVersionPreview} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] disabled:cursor-default " + (active ? "text-indigo-500" : subtle)}>
+                      <Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{isPopulation ? `${isSceneVersionPreview ? previewChildCount : children.length} items` : asset?.kind ?? "asset"}</span>
                     </button>
-                    <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/>
+                    {!isSceneVersionPreview && <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/>}
                   </div>
                   {isPopulation && expanded && <div className="ml-10 border-l border-[var(--app-border)] pl-2">
-                    {children.map(object => <button key={object.bodyId} onClick={() => { activateScenePanel(); setSelectedBody(object.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(object.bodyId); }} className={"w-full text-left px-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === object.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}>
-                      <Box size={11}/><span className="truncate flex-1">{object.name}</span><span className="text-[9px] opacity-60">#{object.bodyId}</span>
-                    </button>)}
-                    {!children.length && <div className={"px-2 py-1.5 text-[9px] " + subtle}>No members compiled yet. Apply the scene to generate this population.</div>}
+                    {isSceneVersionPreview
+                      ? Array.from({ length: previewChildCount }, (_, index) => <div key={index} className={"px-2 py-1.5 flex items-center gap-2 text-[10px] " + subtle}><Box size={11}/><span>Cube {index + 1}</span></div>)
+                      : children.map(object => <button key={object.bodyId} onClick={() => { activateScenePanel(); setSelectedBody(object.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(object.bodyId); }} className={"w-full text-left px-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === object.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}>
+                          <Box size={11}/><span className="truncate flex-1">{object.name}</span><span className="text-[9px] opacity-60">#{object.bodyId}</span>
+                        </button>)}
+                    {!isSceneVersionPreview && !children.length && <div className={"px-2 py-1.5 text-[9px] " + subtle}>No members compiled yet. Apply the scene to generate this population.</div>}
                   </div>}
                 </div>;
               })}
               <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {looseRuntimeObjects.length}</div>\n
               <p className={"pl-7 pb-1 text-[9px] leading-relaxed " + subtle}>Select an object, then drag its viewport axis handles. Pause physics for precise placement.</p>
               {looseRuntimeObjects.map(o => <button key={o.bodyId} onClick={() => { activateScenePanel(); setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(o.bodyId); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
-              {!looseRuntimeObjects.length && <div className={"pl-7 py-2 text-[10px] " + subtle}>No ungrouped runtime objects.</div>}
+              {!isSceneVersionPreview && !looseRuntimeObjects.length && <div className={"pl-7 py-2 text-[10px] " + subtle}>No ungrouped runtime objects.</div>}
             </div>
           </div>
           <section className="robotics-surface rounded-lg border overflow-hidden">
@@ -459,22 +517,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             <p className={"text-[9px] leading-relaxed " + subtle}>A fixed seed reproduces the same layout. Change it to generate another layout; reset reuses the active profile with the next seed.</p>
           </section>}
 
-          <div className="robotics-surface rounded-lg border p-3"><div className="font-semibold mb-1">Authored vs. composed</div><p className={"text-[10px] leading-relaxed " + subtle}>The MJCF editor changes the authored source. Generated workcell components are layered onto it at compile time and remain independently configurable above.</p></div>
-          <section className="robotics-surface rounded-lg border p-3 space-y-2">
-            <div className="flex items-center justify-between"><div><div className="font-semibold">MJCF versions</div><div className={"text-[9px] mt-0.5 " + subtle}>Saved locally in this browser</div></div><span className={"text-[9px] " + subtle}>{savedSceneVersions.length}/30</span></div>
-            <div className="flex gap-1.5">
-              <input value={sceneVersionName} onChange={event => setSceneVersionName(event.target.value)} aria-label="Scene version name" placeholder="Version name" className={"min-w-0 flex-1 rounded border px-2 py-1.5 text-[10px] " + input}/>
-              <button onClick={saveSceneVersion} disabled={!sceneVersionName.trim() || !p.sceneXml.trim()} className="rounded bg-indigo-600 px-2.5 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">Save</button>
-            </div>
-            {sceneVersionNotice && <p className={"text-[9px] " + subtle}>{sceneVersionNotice}</p>}
-            {savedSceneVersions.length ? <div className="divide-y divide-[var(--app-border)]">
-              {savedSceneVersions.map(version => <div key={version.id} className="flex items-center gap-2 py-2">
-                <div className="min-w-0 flex-1"><div className="truncate text-[10px] font-medium">{version.name}</div><div className={"text-[9px] " + subtle}>{new Date(version.createdAt).toLocaleString()}</div></div>
-                <button onClick={() => void restoreSceneVersion(version)} disabled={applyingComposition} className={"rounded border px-2 py-1 text-[9px] " + input}>Restore</button>
-                <button onClick={() => setSavedSceneVersions(items => items.filter(item => item.id !== version.id))} aria-label={`Delete ${version.name}`} title="Delete version" className="rounded p-1 text-rose-500"><X size={12}/></button>
-              </div>)}
-            </div> : <p className={"text-[9px] " + subtle}>No saved scene versions yet.</p>}
-          </section>
+
         </>}
         {tab === "workflow" && <>
           <div className="flex items-center gap-2"><Workflow size={16} className="text-indigo-500"/><div><div className="font-semibold">Workflow controls</div><div className={"text-[9px] " + subtle}>Validate, deploy and manage the active definition</div></div></div>
