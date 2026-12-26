@@ -270,7 +270,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       "container-bin": { width: 0.36, depth: 0.28, height: 0.16, wallThickness: 0.008, itemCount: 0, itemShape: "box", itemSize: 0.035, itemSpacing: 0.004, color: "#52677f", alpha: 1, friction: 1.2, itemMass: 0.04, itemFriction: 1.5, itemColor: "#299dcf", itemAlpha: 1 },
       "work-surface": { width: 0.8, depth: 0.6, height: 0.04, legHeight: 0.7, color: "#6b7280", alpha: 1, friction: 1.2 },
     };
-    const centerZ: Record<string, number> = { "primitive-box": 0.05, "primitive-cylinder": 0.05, "primitive-sphere": 0.05, "drop-plate": 0.006, "container-bin": 0, "work-surface": 0 };
+    const centerZ: Record<string, number> = { "stacking-cube-population": (variationDraft.itemSize ?? 0.04) / 2, "primitive-box": 0.05, "primitive-cylinder": 0.05, "primitive-sphere": 0.05, "drop-plate": 0.006, "container-bin": 0, "work-surface": 0 };
     setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: assetId, enabled: true, pose: { position: [0, 0, centerZ[assetId] ?? 0] as [number, number, number] }, parameters: defaults[assetId] ?? {} }] }));
     setSelectedSceneEntityId(id); setSelectedBody(null); p.onSelectSceneObject(null);
   };
