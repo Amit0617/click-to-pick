@@ -173,8 +173,26 @@ function buildGridCandidates(options: PlacementOptions): Point2D[] {
 export function generateGridPoints(options: PlacementOptions): Point2D[] {
   validatePlacementOptions(options);
   if (options.count === 0) return [];
-  const accepted = buildGridCandidates(options).slice(0, options.count);
-  if (accepted.length < options.count) throw new Error(`Grid distribution can fit only ${accepted.length} items with the current region and exclusions`);
+  const candidates = buildGridCandidates(options);
+  if (candidates.length < options.count) throw new Error(`Grid distribution can fit only ${candidates.length} items with the current region and exclusions`);
+  // Farthest-point sampling chooses a well-spread subset of the lattice instead
+  // of clustering a small requested count around the region's center.
+  const accepted: Point2D[] = [];
+  let remaining = candidates.slice();
+  while (accepted.length < options.count) {
+    let bestIndex = 0;
+    let bestDistance = -1;
+    for (let index = 0; index < remaining.length; index++) {
+      const candidate = remaining[index];
+      const nearest = accepted.length === 0
+        ? Math.hypot(candidate.x - options.region.center[0], candidate.y - options.region.center[1])
+        : Math.min(...accepted.map(point => Math.hypot(candidate.x - point.x, candidate.y - point.y)));
+      const score = accepted.length === 0 ? nearest : nearest;
+      if (score > bestDistance) { bestDistance = score; bestIndex = index; }
+    }
+    accepted.push(remaining[bestIndex]);
+    remaining.splice(bestIndex, 1);
+  }
   return accepted;
 }
 
