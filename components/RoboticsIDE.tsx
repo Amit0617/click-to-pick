@@ -165,7 +165,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     syncActivePanels();
     api.onDidActivePanelChange(syncActivePanels);
     api.onDidLayoutChange(() => {
-      syncConsoleVisible();
+      syncActivePanels();
       try { window.localStorage.setItem("robotics-studio.dock-layout.v3", JSON.stringify(api.toJSON())); }
       catch { /* storage unavailable */ }
     });
@@ -385,6 +385,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <button onClick={() => openDocument("mjcf")} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}><FileCode2 size={11} className="inline mr-1.5"/>Open MJCF</button>
             </div>
             <button onClick={async () => { setSelectedSceneVersionId(null); setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, sceneDraft); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning} className="w-full rounded-md bg-indigo-600 text-white px-3 py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying scene…" : "Apply scene"}</button>
+            {p.sceneNotice && <p role="status" aria-live="polite" className={"text-[10px] leading-relaxed " + (p.sceneNotice.toLowerCase().includes("failed") || p.sceneNotice.toLowerCase().includes("unable") || p.sceneNotice.toLowerCase().includes("cannot") ? "text-rose-500" : subtle)}>{p.sceneNotice}</p>}
           </div>
           <section className="robotics-surface rounded-lg border overflow-hidden">
             <div className="px-3 py-2.5 space-y-2">
