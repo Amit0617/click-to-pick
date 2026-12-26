@@ -261,7 +261,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       setExpandedPopulationIds(current => new Set(current).add(id));
     }
     const defaults: Record<string, Record<string, unknown>> = {
-      "stacking-cube-population": { profile: variationDraft },
+      "stacking-cube-population": { profile: structuredClone(variationDraft) },
       "stacking-destination": { sizeX: 0.2, sizeY: 0.2, sizeZ: 0.01, color: "#4d4d4d", alpha: 1 },
       "primitive-box": { sizeX: 0.1, sizeY: 0.1, sizeZ: 0.1, color: "#8c9eb8", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
       "primitive-cylinder": { radius: 0.05, height: 0.1, color: "#9e947c", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
@@ -282,12 +282,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       id: `scene-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       name,
       authoredXml: p.sceneXml,
-      scene: {
-        ...sceneDefinition,
-        entities: sceneDefinition.entities.map(entity => entity.asset === "stacking-cube-population"
-          ? { ...entity, parameters: { ...(entity.parameters ?? {}), profile: variationDraft } }
-          : entity),
-      },
+      scene: structuredClone(sceneDefinition),
       variation: variationDraft,
       components: { ...componentDraft },
       createdAt: new Date().toISOString(),
@@ -389,7 +384,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <button onClick={() => { setSceneDraft(current => ({ ...current, id: "untitled-scene", entities: [], variation: [] })); setSceneVersionName("untitled-scene"); setSelectedSceneVersionId(null); setExpandedPopulationIds(new Set()); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}>New scene</button>
               <button onClick={() => openDocument("mjcf")} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}><FileCode2 size={11} className="inline mr-1.5"/>Open MJCF</button>
             </div>
-            <button onClick={async () => { setSelectedSceneVersionId(null); setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, { ...sceneDraft, entities: sceneDraft.entities.map(entity => entity.asset === "stacking-cube-population" ? { ...entity, parameters: { ...(entity.parameters ?? {}), profile: variationDraft } } : entity) }); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || (sceneDraft.entities.some(entity => entity.asset === "stacking-cube-population") && variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius)} className="w-full rounded-md bg-indigo-600 text-white px-3 py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying scene…" : "Apply scene"}</button>
+            <button onClick={async () => { setSelectedSceneVersionId(null); setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, sceneDraft); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || (sceneDraft.entities.some(entity => entity.asset === "stacking-cube-population") && variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius)} className="w-full rounded-md bg-indigo-600 text-white px-3 py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying scene…" : "Apply scene"}</button>
           </div>
           <section className="robotics-surface rounded-lg border overflow-hidden">
             <div className="px-3 py-2.5 space-y-2">
@@ -502,7 +497,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               />
               <div className={"mt-2 border-t pt-2 flex items-center justify-between text-[9px] " + line}>
                 <span className={subtle}>Need a randomized spread?</span>
-                <button onClick={() => { activateScenePanel(); const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { profile: variationDraft } }] })); setExpandedPopulationIds(current => new Set(current).add(id)); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add cube scatter</button>
+                <button onClick={() => { activateScenePanel(); const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { profile: structuredClone(variationDraft) }] })); setExpandedPopulationIds(current => new Set(current).add(id)); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add cube scatter</button>
               </div>
             </div>}
           </section>
