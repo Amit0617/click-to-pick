@@ -3,7 +3,7 @@ import type { SceneDefinition } from "./SceneModel";
 import { createDefaultSceneAssetRegistry } from "./DefaultSceneAssets";
 import { composeSceneDefinition } from "./SceneComposer";
 import { createSeededRandom, generateSeparatedPoints, type CircleExclusion } from "./VariationEngine";
-import type { AnnulusRegion } from "./VariationEngine";
+import type { AnnulusRegion, SpreadRegion } from "./VariationEngine";
 
 export interface SceneComponentDefinition {
   id: string;
@@ -31,7 +31,8 @@ export interface AnnulusSpawnRegion extends AnnulusRegion {}
 export interface SceneVariationProfile {
   id: string;
   objectCount: number;
-  strategy?: "random-annulus" | "grid";
+  strategy?: "random" | "grid" | "jittered-grid" | "random-annulus";
+  spreadRegion?: SpreadRegion;
   shape?: "box" | "sphere" | "cylinder";
   itemSize?: number;
   spawnRegion: AnnulusSpawnRegion;
@@ -53,7 +54,8 @@ export interface CubePlacement {
 export const DEFAULT_STACKING_VARIATION: SceneVariationProfile = {
   id: "stacking-cubes-v1",
   objectCount: 20,
-  strategy: "random-annulus",
+  strategy: "random",
+  spreadRegion: { shape: "circle", center: [0, 0], radius: 0.8, innerRadius: 0.35 },
   shape: "box",
   itemSize: 0.04,
   spawnRegion: { center: [0, 0], minRadius: 0.35, maxRadius: 0.8 },
