@@ -149,10 +149,7 @@ export function generateRandomPoints(options: PlacementOptions, seed: number): P
   return accepted;
 }
 
-/** Centered lattice clipped to the selected spread region and exclusion zones. */
-export function generateGridPoints(options: PlacementOptions): Point2D[] {
-  validatePlacementOptions(options);
-  if (options.count === 0) return [];
+function buildGridCandidates(options: PlacementOptions): Point2D[] {
   const region = options.region;
   const spacing = Math.max(options.spacing ?? options.minimumSeparation, 0.001);
   const halfWidth = region.shape === "circle" ? region.radius : region.width / 2;
@@ -169,22 +166,36 @@ export function generateGridPoints(options: PlacementOptions): Point2D[] {
     }
   }
   candidates.sort((a, b) => Math.hypot(a.x - region.center[0], a.y - region.center[1]) - Math.hypot(b.x - region.center[0], b.y - region.center[1]));
-  const accepted = candidates.slice(0, options.count);
+  return candidates;
+}
+
+/** Centered lattice clipped to the selected spread region and exclusion zones. */
+export function generateGridPoints(options: PlacementOptions): Point2D[] {
+  validatePlacementOptions(options);
+  if (options.count === 0) return [];
+  const accepted = buildGridCandidates(options).slice(0, options.count);
   if (accepted.length < options.count) throw new Error(`Grid distribution can fit only ${accepted.length} items with the current region and exclusions`);
   return accepted;
 }
 
 /** Grid layout with bounded deterministic jitter; clearance is still enforced. */
-export function generateJitteredGridPoints(options: PlacementOptions, seed: number): Point2D[] {
+export function generateJitteredGridPoints(options: PlacementOptions, seed: number, jitterFraction = 0.25): Point2D[] {
   validatePlacementOptions(options);
+  if (!Number.isFinite(jitterFraction) || jitterFraction < 0 || jitterFraction > 0.49) throw new Error("Jitter fraction must be between 0 and 0.49");
+  if (options.count === 0) return [];
   const spacing = Math.max(options.spacing ?? options.minimumSeparation, 0.001);
-  const candidates = generateGridPoints({ ...options, count: Math.max(options.count * 4, options.count), spacing });
+  const candidates = buildGridCandidates({ ...options, spacing });
   const random = createSeededRandom(seed);
   const accepted: Point2D[] = [];
+  // Shuffle candidate order deterministically so clipped edges do not bias one side.
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
   for (const candidate of candidates) {
     const jittered = {
-      x: candidate.x + (random() - 0.5) * spacing * 0.45,
-      y: candidate.y + (random() - 0.5) * spacing * 0.45,
+      x: candidate.x + (random() - 0.5) * spacing * 2 * jitterFraction,
+      y: candidate.y + (random() - 0.5) * spacing * 2 * jitterFraction,
     };
     if (isAvailable(jittered, accepted, options)) accepted.push(jittered);
     if (accepted.length === options.count) return accepted;
