@@ -99,6 +99,7 @@ export function createDefaultWorkcellDefinition(
           id: "stacking-cube-population",
           asset: "stacking-cube-population",
           enabled: componentToggles["stacking-cube-population"] !== false,
+          pose: { position: [0, 0, (variationProfile.itemSize ?? 0.04) / 2] },
           parameters: {
             distribution: componentToggles["stacking-destination"] === false
               ? { ...variationProfile, keepOutZones: variationProfile.keepOutZones.filter(zone => zone.id !== "stack-base-clearance") }
