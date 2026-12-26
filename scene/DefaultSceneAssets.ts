@@ -1,10 +1,11 @@
 import { SceneAssetRegistry } from "./AssetRegistry";
 import type { SceneAsset, SceneBuildContext } from "./SceneModel";
-import { generateGridPoints, generateSeparatedPoints } from "./VariationEngine";
+import { generateGridPoints, generateJitteredGridPoints, generateRandomPoints, generateSeparatedPoints, type SpreadRegion } from "./VariationEngine";
 
 interface PopulationProfile {
   objectCount: number;
-  strategy?: "random-annulus" | "grid";
+  strategy?: "random" | "grid" | "jittered-grid" | "random-annulus";
+  spreadRegion?: SpreadRegion;
   shape?: "box" | "sphere" | "cylinder";
   itemSize?: number;
   seed?: number;
@@ -74,25 +75,35 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
     build(parameters, context) {
       const profile = (parameters.distribution ?? parameters.profile) as PopulationProfile;
       if (!profile || !profile.spawnRegion || !Array.isArray(profile.keepOutZones)) {
-        throw new Error("Cube population requires a valid variation profile");
+        throw new Error("Object population requires a valid distribution profile");
       }
-      if (!Number.isFinite(profile.objectHeight)) throw new Error("Cube population objectHeight must be finite");
+      if (!Number.isFinite(profile.objectHeight)) throw new Error("Object population objectHeight must be finite");
       const seed = Number.isInteger(profile.seed) ? profile.seed : context.seed;
+      const legacyRegion: SpreadRegion = {
+        shape: "circle",
+        center: profile.spawnRegion.center,
+        radius: profile.spawnRegion.maxRadius,
+        innerRadius: profile.spawnRegion.minRadius,
+      };
       const placementOptions = {
         count: profile.objectCount,
-        region: profile.spawnRegion,
+        region: profile.spreadRegion ?? legacyRegion,
         exclusions: profile.keepOutZones,
         minimumSeparation: Math.max(profile.minimumSeparation, profile.itemSize ?? 0.04),
+        spacing: Math.max(profile.minimumSeparation, profile.itemSize ?? 0.04),
         maxAttemptsPerPoint: profile.maxAttemptsPerObject,
       };
-      const placements = profile.strategy === "grid"
+      const strategy = profile.strategy ?? "random";
+      const placements = strategy === "grid"
         ? generateGridPoints(placementOptions)
-        : generateSeparatedPoints(placementOptions, seed);
+        : strategy === "jittered-grid"
+          ? generateJitteredGridPoints(placementOptions, seed)
+          : generateRandomPoints(placementOptions, seed);
       // Free-joint bodies must be direct children of worldbody in MuJoCo.
       // Apply the population anchor translation to each member instead of
       // wrapping the generated bodies in a parent body.
       const origin = context.pose?.position ?? [0, 0, 0];
-      if (!origin.every(Number.isFinite)) throw new Error("Cube population position must be finite");
+      if (!origin.every(Number.isFinite)) throw new Error("Object population position must be finite");
       const populationName = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const worldbodyXml = placements.map((placement, index) => {
         const color = CUBE_COLORS[index % CUBE_COLORS.length];
