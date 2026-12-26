@@ -8,6 +8,8 @@ interface PopulationProfile {
   spreadRegion?: SpreadRegion;
   shape?: "box" | "sphere" | "cylinder";
   itemSize?: number;
+  gridSpacing?: number;
+  jitterFraction?: number;
   seed?: number;
   spawnRegion: { center: readonly [number, number]; minRadius: number; maxRadius: number };
   keepOutZones: { id: string; center: readonly [number, number]; radius: number }[];
@@ -90,14 +92,14 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         region: profile.spreadRegion ?? legacyRegion,
         exclusions: profile.keepOutZones,
         minimumSeparation: Math.max(profile.minimumSeparation, profile.itemSize ?? 0.04),
-        spacing: Math.max(profile.minimumSeparation, profile.itemSize ?? 0.04),
+        spacing: Math.max(profile.gridSpacing ?? profile.itemSize ?? 0.04, profile.minimumSeparation),
         maxAttemptsPerPoint: profile.maxAttemptsPerObject,
       };
       const strategy = profile.strategy ?? "random";
       const placements = strategy === "grid"
         ? generateGridPoints(placementOptions)
         : strategy === "jittered-grid"
-          ? generateJitteredGridPoints(placementOptions, seed)
+          ? generateJitteredGridPoints(placementOptions, seed, profile.jitterFraction ?? 0.25)
           : generateRandomPoints(placementOptions, seed);
       // Free-joint bodies must be direct children of worldbody in MuJoCo.
       // Apply the population anchor translation to each member instead of
