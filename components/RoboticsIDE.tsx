@@ -426,9 +426,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             </div>
             <div className="p-1.5 space-y-0.5">
               <div className={"px-2 py-1.5 flex items-center gap-2 rounded text-[10px] " + subtle}><ChevronRight size={12}/><Layers3 size={13}/> {hierarchyScene.id}</div>
-              <div className={"pl-6 pt-1 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Scene entities · {hierarchyScene.entities.length}</div>
-              <p className={"pl-6 pb-2 text-[9px] leading-relaxed " + subtle}>{isSceneVersionPreview ? "Snapshot preview · restore to switch the active scene." : "Select an asset to inspect it or expand a population to view its items."}</p>
-              <div className="pl-6 pr-1 pb-2 flex items-center justify-between"><span className={"text-[9px] " + subtle}>Environment assets</span><span className={"text-[9px] " + subtle}>{hierarchyScene.entities.filter(entity => entity.enabled !== false).length} enabled</span></div>
+              <div className={"pl-6 pt-1 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Scene contents · {hierarchyScene.entities.length + (isSceneVersionPreview ? 0 : looseRuntimeObjects.length)}</div>
+              <p className={"pl-6 pb-2 text-[9px] leading-relaxed " + subtle}>{isSceneVersionPreview ? "Snapshot preview · restore to switch the active scene." : "Select an instance to inspect it or expand a population to view its items."}</p>
+              <div className="pl-6 pr-1 pb-2 flex items-center justify-between"><span className={"text-[9px] " + subtle}>Authored entities</span><span className={"text-[9px] " + subtle}>{hierarchyScene.entities.filter(entity => entity.enabled !== false).length} enabled</span></div>
               {hierarchyScene.entities.map(entity => {
                 const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
                 const active = !isSceneVersionPreview && selectedSceneEntityId === entity.id;
@@ -465,12 +465,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   </div>}
                 </div>;
               })}
-              {!isSceneVersionPreview && <>
-              <div className={"pl-6 pt-2 pb-1 text-[9px] uppercase tracking-wider " + subtle}>Runtime objects · {looseRuntimeObjects.length}</div>
-              <p className={"pl-7 pb-1 text-[9px] leading-relaxed " + subtle}>Select an object, then drag its viewport axis handles. Pause physics for precise placement.</p>
-              {looseRuntimeObjects.map(o => <button key={o.bodyId} onClick={() => { activateScenePanel(); setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(o.bodyId); }} className={"w-full text-left pl-7 pr-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>)}
-              {!isSceneVersionPreview && !looseRuntimeObjects.length && <div className={"pl-7 py-2 text-[10px] " + subtle}>No ungrouped runtime objects.</div>}
-              </>}
+              {!isSceneVersionPreview && looseRuntimeObjects.map(o => <button key={o.bodyId} onClick={() => { activateScenePanel(); setSelectedBody(o.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(o.bodyId); }} className={"w-full text-left pl-7 pr-1 py-1 rounded flex items-center gap-2 text-[10px] " + (selectedBody === o.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)} title="Live simulation instance · select to transform"><Box size={12}/><span className="truncate flex-1">{o.name}</span><span className="text-[9px] opacity-60">runtime</span><span className="text-[9px] opacity-60">#{o.bodyId}</span></button>) }
             </div>
           </div>
           {!isSceneVersionPreview && <>
