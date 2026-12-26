@@ -85,8 +85,13 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const assetKey = assets.map(asset => asset.id).join("|");
   const [activeAssetId, setActiveAssetId] = useState(selectedId ?? assets[0]?.id ?? "");
-  const [quantity, setQuantity] = useState(1);
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
   const activeAsset = assets.find(asset => asset.id === activeAssetId) ?? assets[0];
+  const queuedAssets = assets.filter(asset => (quantities[asset.id] ?? 0) > 0);
+  const totalQuantity = queuedAssets.reduce((total, asset) => total + (quantities[asset.id] ?? 0), 0);
+  const setAssetQuantity = (assetId: string, next: number) => {
+    setQuantities(current => ({ ...current, [assetId]: Math.max(0, Math.min(99, Number.isFinite(next) ? Math.floor(next) : 0)) }));
+  };
 
   useEffect(() => {
     if (selectedId && assets.some(asset => asset.id === selectedId)) setActiveAssetId(selectedId);
@@ -173,21 +178,21 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
           </button>
           <div className="px-2 pb-2 pt-1 flex items-center justify-between border-t border-[var(--app-border)]/70">
             <span className="text-[8px] text-[var(--app-muted)]">Quantity</span>
-            <div className="flex items-center gap-2">
-              <button type="button" aria-label={`Decrease ${asset.label} quantity`} disabled={!active || quantity === 0} onClick={() => setQuantity(value => Math.max(0, value - 1))} className="h-5 w-5 rounded border border-[var(--app-border)] flex items-center justify-center text-[var(--app-muted)] hover:text-[var(--app-text)] disabled:opacity-30">−</button>
-              <span aria-live="polite" className="w-4 text-center text-[10px] font-semibold tabular-nums">{active ? quantity : "—"}</span>
-              <button type="button" aria-label={`Increase ${asset.label} quantity`} disabled={!active || quantity >= 99} onClick={() => setQuantity(value => Math.min(99, value + 1))} className="h-5 w-5 rounded border border-[var(--app-border)] flex items-center justify-center text-[var(--app-text)] hover:border-indigo-500 disabled:opacity-30">+</button>
+            <div className="flex items-center gap-1.5">
+              <button type="button" aria-label={`Decrease ${asset.label} quantity`} disabled={(quantities[asset.id] ?? 0) === 0} onClick={() => setAssetQuantity(asset.id, (quantities[asset.id] ?? 0) - 1)} className="h-6 w-6 rounded border border-[var(--app-border)] flex items-center justify-center text-[var(--app-muted)] hover:text-[var(--app-text)] disabled:opacity-30">−</button>
+              <input type="number" min={0} max={99} step={1} aria-label={`${asset.label} quantity to add`} value={quantities[asset.id] ?? 0} onChange={event => setAssetQuantity(asset.id, Number(event.target.value))} onClick={event => event.stopPropagation()} className="h-6 w-10 rounded border border-[var(--app-border)] bg-[var(--app-panel)] px-1 text-center text-[10px] font-semibold tabular-nums text-[var(--app-text)] outline-none focus:border-indigo-500"/>
+              <button type="button" aria-label={`Increase ${asset.label} quantity`} disabled={(quantities[asset.id] ?? 0) >= 99} onClick={() => setAssetQuantity(asset.id, (quantities[asset.id] ?? 0) + 1)} className="h-6 w-6 rounded border border-[var(--app-border)] flex items-center justify-center text-[var(--app-text)] hover:border-indigo-500 disabled:opacity-30">+</button>
             </div>
           </div>
         </div>;
       })}
     </div>
-    {activeAsset && <div className="flex items-center justify-between gap-3 border-t border-[var(--app-border)] pt-3">
+    <div className="flex items-center justify-between gap-3 border-t border-[var(--app-border)] pt-3">
       <div className="min-w-0">
-        <div className="text-[10px] font-medium truncate">{activeAsset.label}</div>
-        <div className="text-[8px] text-[var(--app-muted)]">{quantity} {quantity === 1 ? "instance" : "instances"} to add</div>
+        <div className="text-[10px] font-medium truncate">{queuedAssets.length} asset {queuedAssets.length === 1 ? "type" : "types"} · {totalQuantity} {totalQuantity === 1 ? "instance" : "instances"}</div>
+        <div className="text-[8px] text-[var(--app-muted)]">{queuedAssets.length > 0 ? queuedAssets.map(asset => `${asset.label} × ${quantities[asset.id]}`).join(" · ") : "Set quantities for the assets you want to add"}</div>
       </div>
-      <button type="button" onClick={() => { if (quantity > 0) { onAdd(activeAsset.id, quantity); setQuantity(0); } }} disabled={quantity === 0} className="shrink-0 rounded-md bg-indigo-600 px-3 py-2 text-[9px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Add to scene</button>
-    </div>}
+      <button type="button" onClick={() => { queuedAssets.forEach(asset => onAdd(asset.id, quantities[asset.id] ?? 0)); setQuantities({}); }} disabled={queuedAssets.length === 0} className="shrink-0 rounded-md bg-indigo-600 px-3 py-2 text-[9px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Add to scene</button>
+    </div>
   </div>;
 }
