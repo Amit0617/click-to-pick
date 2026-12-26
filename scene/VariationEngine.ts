@@ -209,24 +209,18 @@ export function generateJitteredGridPoints(options: PlacementOptions, seed: numb
   if (!Number.isFinite(jitterFraction) || jitterFraction < 0 || jitterFraction > 0.49) throw new Error("Jitter fraction must be between 0 and 0.49");
   if (options.count === 0) return [];
   const spacing = Math.max(options.spacing ?? options.minimumSeparation, options.minimumSeparation, 0.001);
-  const candidates = buildGridCandidates({ ...options, spacing });
+  const basePoints = generateGridPoints({ ...options, spacing });
   const safeJitterFraction = Math.min(jitterFraction, Math.max(0, (1 - options.minimumSeparation / spacing) / 2));
   const random = createSeededRandom(seed);
   const accepted: Point2D[] = [];
-  // Shuffle candidate order deterministically so clipped edges do not bias one side.
-  for (let i = candidates.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
-  }
-  for (const candidate of candidates) {
-    const jittered = {
-      x: candidate.x + (random() - 0.5) * spacing * 2 * safeJitterFraction,
-      y: candidate.y + (random() - 0.5) * spacing * 2 * safeJitterFraction,
+  for (const base of basePoints) {
+    const candidate = {
+      x: base.x + (random() - 0.5) * spacing * 2 * safeJitterFraction,
+      y: base.y + (random() - 0.5) * spacing * 2 * safeJitterFraction,
     };
-    if (isAvailable(jittered, accepted, options)) accepted.push(jittered);
-    if (accepted.length === options.count) return accepted;
+    accepted.push(isAvailable(candidate, accepted, options) ? candidate : base);
   }
-  throw new Error(`Jittered grid can fit only ${accepted.length} of ${options.count} items with the current region and exclusions`);
+  return accepted;
 }
 
 /** Area-uniform annulus sampling with exclusion zones and pairwise clearance. */
