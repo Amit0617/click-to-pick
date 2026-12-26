@@ -185,7 +185,7 @@ export function generateRandomPoints(options: PlacementOptions, seed: number): P
 
 function buildGridCandidates(options: PlacementOptions): Point2D[] {
   const region = options.region;
-  const spacing = Math.max(options.spacing ?? options.minimumSeparation, options.minimumSeparation, 0.001);
+  const spacing = Math.max(options.spacing ?? options.minimumSeparation, 0.001);
   const halfWidth = region.shape === "circle" ? region.radius : region.shape === "square" ? region.size / 2 : region.width / 2;
   const halfDepth = region.shape === "circle" ? region.radius : region.shape === "square" ? region.size / 2 : region.depth / 2;
   const columns = Math.ceil(halfWidth / spacing) + 1;
@@ -286,16 +286,14 @@ export function generateSeparatedPoints(
         x: region.center[0] + radius * Math.cos(angle),
         y: region.center[1] + radius * Math.sin(angle),
       };
-      const excluded = (options.exclusions ?? []).some(zone =>
-        Math.hypot(point.x - zone.center[0], point.y - zone.center[1]) < zone.radius,
-      );
+      const excluded = (options.exclusions ?? []).some(zone => isInsideExclusion(point, zone));
       const crowded = points.some(other =>
         Math.hypot(point.x - other.x, point.y - other.y) < minimumSeparation,
       );
       if (!excluded && !crowded) { accepted = point; break; }
     }
     if (!accepted) {
-      throw new Error(`Unable to place point ${index}: constraints exhausted ${maxAttempts} attempts (seed ${seed})`);
+      throw new Error(`Placement capacity exceeded: placed ${index} of ${count} objects before exhausting ${maxAttempts} attempts for object ${index + 1}. Reduce the item count or minimum separation, enlarge the spread region, or relax keep-out zones.`);
     }
     points.push(accepted);
   }
