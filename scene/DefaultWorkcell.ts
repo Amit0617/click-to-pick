@@ -31,6 +31,9 @@ export interface AnnulusSpawnRegion extends AnnulusRegion {}
 export interface SceneVariationProfile {
   id: string;
   objectCount: number;
+  strategy?: "random-annulus" | "grid";
+  shape?: "box" | "sphere" | "cylinder";
+  itemSize?: number;
   spawnRegion: AnnulusSpawnRegion;
   keepOutZones: CircleKeepOutZone[];
   minimumSeparation: number;
@@ -50,6 +53,9 @@ export interface CubePlacement {
 export const DEFAULT_STACKING_VARIATION: SceneVariationProfile = {
   id: "stacking-cubes-v1",
   objectCount: 20,
+  strategy: "random-annulus",
+  shape: "box",
+  itemSize: 0.04,
   spawnRegion: { center: [0, 0], minRadius: 0.35, maxRadius: 0.8 },
   keepOutZones: [{ id: "stack-base-clearance", center: [0.6, 0], radius: 0.35 }],
   minimumSeparation: Math.sqrt(0.004),
