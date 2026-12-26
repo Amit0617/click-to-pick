@@ -591,19 +591,22 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             {selectedSceneEntity.asset === "stacking-cube-population" && (() => {
               const profile = (selectedSceneEntity.parameters?.distribution ?? selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile;
               const region = profile.spreadRegion ?? { shape: "circle" as const, center: profile.spawnRegion.center, radius: profile.spawnRegion.maxRadius, innerRadius: profile.spawnRegion.minRadius };
-              const keepOut = profile.keepOutZones[0] ?? { id: "keep-out-1", center: [region.center[0] + 0.6, region.center[1]] as [number, number], radius: 0.35, shape: "circle" as const };
+              const keepOut = profile.keepOutZones[0] ?? null;
+              const defaultKeepOut = { id: "keep-out-1", center: [region.center[0] + 0.6, region.center[1]] as [number, number], radius: 0.35, shape: "circle" as const };
               const patch = (values: Partial<SceneVariationProfile>) => updateSelectedParameter("distribution", { ...profile, ...values });
-              const patchKeepOut = (values: Partial<typeof keepOut>) => {
-                const zones = profile.keepOutZones.length ? profile.keepOutZones.map((zone, index) => index === 0 ? { ...keepOut, ...values } : zone) : [{ ...keepOut, ...values }];
+              const patchKeepOut = (values: Partial<SceneVariationProfile["keepOutZones"][number]>) => {
+                const zones = keepOut
+                  ? profile.keepOutZones.map((zone, index) => index === 0 ? { ...zone, ...values } : zone)
+                  : [{ ...defaultKeepOut, ...values }];
                 patch({ keepOutZones: zones });
               };
               const field = (label: string, value: number, change: (value: number) => void, step = 0.01) => <label className={"text-[9px] " + subtle}>{label}<input type="number" step={step} value={value} onChange={event => change(Number(event.target.value) || 0)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>;
               const selectField = (label: string, value: string, change: (value: string) => void, options: Array<[string,string]>) => <label className={"text-[9px] " + subtle}>{label}<select value={value} onChange={event => change(event.target.value)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}>{options.map(([key,title]) => <option key={key} value={key}>{title}</option>)}</select></label>;
               const section = (title: string, description: string, children: ReactNode) => <section className={"border-t pt-3 space-y-2.5 " + line}><div><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>{title}</div><div className={"text-[9px] mt-1 leading-relaxed " + subtle}>{description}</div></div>{children}</section>;
               return <div className="space-y-3">
-                {section("Population", "How many objects to generate and the repeatable random seed.", <div className="grid grid-cols-2 gap-2">
+                {section("Population", profile.strategy === "grid" ? "How many objects to generate." : "How many objects to generate and the seed used by randomized placement.", <div className="grid grid-cols-2 gap-2">
                   {field("Item count", profile.objectCount, value => patch({ objectCount: Math.max(0, Math.min(200, Math.floor(value))) }), 1)}
-                  {field("Seed", profile.seed, value => patch({ seed: Math.trunc(value) }), 1)}
+                  {(profile.strategy ?? "random") !== "grid" && field("Seed", profile.seed, value => patch({ seed: Math.trunc(value) }), 1)}
                 </div>)}
                 {section("Item geometry", "Physical dimensions of each generated object.", <div className="grid grid-cols-2 gap-2">
                   {selectField("Shape", profile.shape ?? "box", value => patch({ shape: value as SceneVariationProfile["shape"] }), [["box","Box"],["sphere","Sphere"],["cylinder","Cylinder"]])}
@@ -625,15 +628,20 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {field("Center X · m", region.center[0], value => patch({ spreadRegion: { ...region, center: [value, region.center[1]] as [number,number] } }))}
                   {field("Center Y · m", region.center[1], value => patch({ spreadRegion: { ...region, center: [region.center[0], value] as [number,number] } }))}
                 </div>)}
-                {section("Keep-out zone", "A forbidden area positioned relative to the spread-region centre.", <div className="grid grid-cols-2 gap-2">
-                  {selectField("Zone shape", keepOut.shape ?? "circle", value => patchKeepOut({ shape: value as "circle" | "square" | "rectangle" }), [["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
-                  {keepOut.shape === "square"
-                    ? field("Side · m", keepOut.size ?? keepOut.radius * 2, value => patchKeepOut({ size: Math.max(0, value), radius: Math.max(0, value / 2) }))
-                    : keepOut.shape === "rectangle"
-                      ? <>{field("Width · m", keepOut.width ?? keepOut.radius * 2, value => patchKeepOut({ width: Math.max(0, value) }))}{field("Depth · m", keepOut.depth ?? keepOut.radius * 2, value => patchKeepOut({ depth: Math.max(0, value) }))}</>
-                      : field("Radius · m", keepOut.radius, value => patchKeepOut({ radius: Math.max(0, value) }))}
-                  {field("Offset X · m", keepOut.center[0] - region.center[0], value => patchKeepOut({ center: [region.center[0] + value, keepOut.center[1]] as [number,number] }))}
-                  {field("Offset Y · m", keepOut.center[1] - region.center[1], value => patchKeepOut({ center: [keepOut.center[0], region.center[1] + value] as [number,number] }))}
+                {section("Keep-out zone", "Exclude an optional area positioned relative to the spread-region centre.", <div className="grid grid-cols-2 gap-2">
+                  {selectField("Zone", keepOut ? keepOut.shape ?? "circle" : "none", value => {
+                    if (value === "none") patch({ keepOutZones: [] });
+                    else patchKeepOut({ shape: value as "circle" | "square" | "rectangle" });
+                  }, [["none","None"],["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
+                  {keepOut && <>
+                    {keepOut.shape === "square"
+                      ? field("Side · m", keepOut.size ?? keepOut.radius * 2, value => patchKeepOut({ size: Math.max(0.001, value), radius: Math.max(0.0005, value / 2) }))
+                      : keepOut.shape === "rectangle"
+                        ? <>{field("Width · m", keepOut.width ?? keepOut.radius * 2, value => patchKeepOut({ width: Math.max(0.001, value) }))}{field("Depth · m", keepOut.depth ?? keepOut.radius * 2, value => patchKeepOut({ depth: Math.max(0.001, value) }))}</>
+                        : field("Radius · m", keepOut.radius, value => patchKeepOut({ radius: Math.max(0, value) }))}
+                    {field("Offset X · m", keepOut.center[0] - region.center[0], value => patchKeepOut({ center: [region.center[0] + value, keepOut.center[1]] as [number,number] }))}
+                    {field("Offset Y · m", keepOut.center[1] - region.center[1], value => patchKeepOut({ center: [keepOut.center[0], region.center[1] + value] as [number,number] }))}
+                  </>}
                 </div>)}
                 {section("Spacing rules", "Minimum separation is a hard minimum distance between object centres. Grid spacing is the desired pitch between neighbouring lattice positions.", <div className="grid grid-cols-2 gap-2">
                   {field("Minimum separation · m", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
