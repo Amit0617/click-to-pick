@@ -52,7 +52,33 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [inspectorVisible, setInspectorVisible] = useState(true);
   const dockThemeName = p.themeName;
   const dockTheme = DOCK_THEMES[dockThemeName];
-  const [panelWidth, setPanelWidth] = useState(360);
+  const [panelWidth, setPanelWidth] = useState(() => {
+    try {
+      const saved = Number(window.localStorage.getItem("robotics-studio.panel-width"));
+      return Number.isFinite(saved) && saved >= 260 && saved <= 720 ? saved : 360;
+    } catch { return 360; }
+  });
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const [workspaceWidth, setWorkspaceWidth] = useState(1280);
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const isCompactLayout = workspaceWidth < 760;
+  const effectivePanelWidth = isCompactLayout
+    ? Math.min(panelWidth, Math.max(220, workspaceWidth - 48))
+    : Math.min(panelWidth, Math.max(260, workspaceWidth - 48 - 320));
+  useEffect(() => {
+    const element = workspaceRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(entries => {
+      const width = entries[0]?.contentRect.width;
+      if (width) setWorkspaceWidth(width);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    try { window.localStorage.setItem("robotics-studio.panel-width", String(panelWidth)); }
+    catch { /* storage unavailable */ }
+  }, [panelWidth]);
   const [selectedBody, setSelectedBody] = useState<number | null>(null);
   const [draftPosition, setDraftPosition] = useState({ x: 0, y: 0, z: 0 });
   const [variationDraft, setVariationDraft] = useState<SceneVariationProfile>(p.sceneVariationProfile);
@@ -180,11 +206,19 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const subtle = "robotics-muted";
   const input = "robotics-control";
   const line = "robotics-border";
+  const resizePanelBy = (delta: number) => {
+    const maxWidth = Math.max(260, workspaceWidth - 48 - 320);
+    setPanelWidth(current => Math.max(260, Math.min(Math.min(720, maxWidth), current + delta)));
+  };
   const startPanelResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (isCompactLayout) return;
     event.preventDefault();
     const startX = event.clientX;
-    const startWidth = panelWidth;
-    const move = (next: PointerEvent) => setPanelWidth(Math.max(260, Math.min(720, startWidth + next.clientX - startX)));
+    const startWidth = effectivePanelWidth;
+    const maxWidth = Math.max(260, workspaceWidth - 48 - 320);
+    const move = (next: PointerEvent) => {
+      setPanelWidth(Math.max(260, Math.min(Math.min(720, maxWidth), startWidth + next.clientX - startX)));
+    };
     const stop = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", stop);
@@ -193,6 +227,18 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop);
     window.addEventListener("pointercancel", stop);
+  };
+  const handlePanelResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      resizePanelBy(event.key === "ArrowLeft" ? -16 : 16);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setPanelWidth(260);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setPanelWidth(Math.min(720, Math.max(260, workspaceWidth - 48 - 320)));
+    }
   };
   const applyTransform = () => { if (selectedObject) p.onMoveSceneObject(selectedObject.bodyId, draftPosition); };
   const selectedParameterFields: { key: string; label: string; step: number }[] =
@@ -347,7 +393,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
     const a = document.createElement("a"); a.href = url; a.download = `${sceneDefinition.id}.scene.json`; a.click(); URL.revokeObjectURL(url);
   };
-  return <div className="absolute inset-0 z-30 pointer-events-none select-none">
+  return <div ref={workspaceRef} className="absolute inset-0 z-30 pointer-events-none select-none">
     <header className={"pointer-events-auto absolute top-0 left-0 right-0 h-12 border-b flex items-center justify-between px-4 shadow-sm " + shell}>
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-7 h-7 rounded-md bg-indigo-600 text-white flex items-center justify-center"><Bot size={16}/></div>
@@ -376,13 +422,14 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
     </header>
     <nav className={"pointer-events-auto absolute top-12 bottom-0 left-0 w-12 border-r flex flex-col items-center py-2 gap-1 " + shell}>
-      {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => { setTab(n.id); if (n.id === "workflow") openDocument("workflow"); else if (n.id === "scene") openDocument("scene"); }} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
+      {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => { setTab(n.id); setMobilePanelOpen(true); if (n.id === "workflow") openDocument("workflow"); else if (n.id === "scene") openDocument("scene"); }} aria-label={n.label} aria-pressed={tab === n.id} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
       <div className="flex-1"/><button onClick={() => openDocument("console")} title={consoleVisible ? "Console visible" : "Open console"} aria-pressed={consoleVisible} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (consoleVisible ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Terminal size={17}/></button>
     </nav>
-    <aside style={{ width: panelWidth, maxWidth: "calc(100vw - 3rem)" }} className={"pointer-events-auto absolute top-12 bottom-0 left-12 border-r flex flex-col shadow-xl " + panel}>
+    {isCompactLayout && mobilePanelOpen && <button aria-label="Close explorer" onClick={() => setMobilePanelOpen(false)} className="pointer-events-auto absolute inset-0 top-12 z-40 bg-black/35 backdrop-blur-[1px]"/>}
+    <aside aria-label="Workspace explorer" aria-hidden={isCompactLayout && !mobilePanelOpen} style={{ width: effectivePanelWidth, ...(isCompactLayout ? { maxWidth: "calc(100% - 3rem)" } : {}) }} className={"pointer-events-auto absolute top-12 bottom-0 left-12 z-50 flex flex-col border-r shadow-xl transition-[transform,width] duration-200 " + panel + (isCompactLayout && !mobilePanelOpen ? " -translate-x-[calc(100%+1px)]" : "")}>
       <div className={"h-11 shrink-0 px-3 border-b flex items-center justify-between " + line}>
         <div className="flex items-center gap-2"><span className="text-[10px] font-bold tracking-widest uppercase">{tab === "scene" ? "Scene explorer" : NAV.find(n => n.id === tab)?.label}</span><span className={"text-[9px] " + subtle}>/{tab}</span></div>
-        
+        {isCompactLayout && <button aria-label="Close explorer" onClick={() => setMobilePanelOpen(false)} className={"rounded p-1 " + subtle}><X size={14}/></button>}
       </div>
       <div className="min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-2.5 text-xs">
         {tab === "scene" && <>
@@ -563,10 +610,12 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
       <div className={"h-7 shrink-0 px-3 border-t flex items-center justify-between text-[9px] " + subtle + " " + line}><span>Scene session · Panda</span><span>MuJoCo WASM</span></div>
     </aside>
-    <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" onPointerDown={startPanelResize} className="pointer-events-auto absolute top-12 z-40 w-2 cursor-col-resize touch-none group" style={{ left: 48 + panelWidth, bottom: 0 }}>
-      <div className="absolute inset-y-0 left-[3px] w-px bg-transparent group-hover:bg-indigo-500 group-active:bg-indigo-500 transition-colors"/>
-    </div>
-    <div className="pointer-events-auto absolute top-12 right-0 bottom-0" style={{ left: 48 + panelWidth }}>
+    {!isCompactLayout && <>
+      <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" aria-valuemin={260} aria-valuemax={Math.min(720, Math.max(260, workspaceWidth - 48 - 320))} aria-valuenow={effectivePanelWidth} aria-valuetext={`${effectivePanelWidth} pixels`} tabIndex={0} onKeyDown={handlePanelResizeKeyDown} onPointerDown={startPanelResize} className="pointer-events-auto absolute top-12 z-40 w-2 cursor-col-resize touch-none group outline-none focus-visible:bg-indigo-500/15" style={{ left: 48 + effectivePanelWidth - 4, bottom: 0 }}>
+        <div className="absolute inset-y-0 left-[3px] w-px bg-transparent group-hover:bg-indigo-500 group-active:bg-indigo-500 group-focus-visible:bg-indigo-500 transition-colors"/>
+      </div>
+    </>}
+    <div className="pointer-events-auto absolute top-12 right-0 bottom-0" style={{ left: 48 + (isCompactLayout ? 0 : effectivePanelWidth) }}>
       <IDEWorkbench
         context={{
           dark, theme: dockTheme, sceneContainerRef: p.sceneContainerRef, objectCount: p.objects.length,
