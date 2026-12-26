@@ -254,11 +254,13 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     if (!selectedSceneEntity) return;
     setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id === selectedSceneEntity.id ? { ...entity, parameters: { ...(entity.parameters ?? {}), [key]: value } } : entity) }));
   };
-  const addSceneAsset = (assetId: string) => {
+  const addSceneAsset = (assetId: string, quantity = 1) => {
     activateScenePanel();
-    const id = assetId + "-" + Date.now().toString(36);
+    const count = Math.max(1, Math.min(99, Math.floor(quantity)));
+    const stamp = Date.now().toString(36);
+    const ids = Array.from({ length: count }, (_, index) => `${assetId}-${stamp}-${index + 1}`);
     if (assetId === "stacking-cube-population") {
-      setExpandedPopulationIds(current => new Set(current).add(id));
+      setExpandedPopulationIds(current => new Set([...current, ...ids]));
     }
     const defaults: Record<string, Record<string, unknown>> = {
       "stacking-cube-population": { distribution: structuredClone(variationDraft) },
@@ -271,8 +273,20 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       "work-surface": { width: 0.8, depth: 0.6, height: 0.04, legHeight: 0.7, color: "#6b7280", alpha: 1, friction: 1.2 },
     };
     const centerZ: Record<string, number> = { "stacking-cube-population": (variationDraft.itemSize ?? 0.04) / 2, "primitive-box": 0.05, "primitive-cylinder": 0.05, "primitive-sphere": 0.05, "drop-plate": 0.006, "container-bin": 0, "work-surface": 0 };
-    setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: assetId, enabled: true, pose: { position: [0, 0, centerZ[assetId] ?? 0] as [number, number, number] }, parameters: defaults[assetId] ?? {} }] }));
-    setSelectedSceneEntityId(id); setSelectedBody(null); p.onSelectSceneObject(null);
+    const entities = ids.map(id => ({
+      id,
+      asset: assetId,
+      enabled: true,
+      pose: { position: [0, 0, centerZ[assetId] ?? 0] as [number, number, number] },
+      parameters: assetId === "stacking-cube-population"
+        ? { distribution: structuredClone(variationDraft) }
+        : structuredClone(defaults[assetId] ?? {}),
+    }));
+    setSceneDraft(current => ({ ...current, entities: [...current.entities, ...entities] }));
+    const lastId = ids[ids.length - 1];
+    setSelectedSceneEntityId(lastId);
+    setSelectedBody(null);
+    p.onSelectSceneObject(null);
   };
 
   const saveSceneVersion = () => {
@@ -491,10 +505,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 onAdd={addSceneAsset}
                 selectedId={selectedSceneEntity?.asset}
               />
-              <div className={"mt-2 border-t pt-2 flex items-center justify-between text-[9px] " + line}>
-                <span className={subtle}>Need a randomized spread?</span>
-                <button onClick={() => { activateScenePanel(); const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { distribution: structuredClone(variationDraft) } }] })); setExpandedPopulationIds(current => new Set(current).add(id)); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add population</button>
-              </div>
+
             </div>}
           </section>
 
