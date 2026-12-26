@@ -612,7 +612,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       <div className={"h-7 shrink-0 px-3 border-t flex items-center justify-between text-[9px] " + subtle + " " + line}><span>Scene session · Panda</span><span>MuJoCo WASM</span></div>
     </aside>
     {!isCompactLayout && panelVisible && <>
-      <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" aria-valuemin={260} aria-valuemax={Math.min(720, Math.max(260, workspaceWidth - 48 - 320))} aria-valuenow={effectivePanelWidth} aria-valuetext={`${effectivePanelWidth} pixels`} tabIndex={0} onKeyDown={handlePanelResizeKeyDown} onPointerDown={startPanelResize} className="pointer-events-auto absolute top-12 z-40 w-2 cursor-col-resize touch-none group outline-none focus-visible:bg-indigo-500/15" style={{ left: 48 + effectivePanelWidth - 4, bottom: 0 }}>
+      <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" aria-valuemin={260} aria-valuemax={Math.min(720, Math.max(260, workspaceWidth - 48 - 320))} aria-valuenow={effectivePanelWidth} aria-valuetext={`${effectivePanelWidth} pixels`} tabIndex={0} onKeyDown={handlePanelResizeKeyDown} onPointerDown={startPanelResize} className="pointer-events-auto absolute top-12 z-[60] w-2 cursor-col-resize touch-none group outline-none focus-visible:bg-indigo-500/15" style={{ left: 48 + effectivePanelWidth - 4, bottom: 0 }}>
         <div className="absolute inset-y-0 left-[3px] w-px bg-transparent group-hover:bg-indigo-500 group-active:bg-indigo-500 group-focus-visible:bg-indigo-500 transition-colors"/>
       </div>
     </>}
