@@ -4,6 +4,9 @@ import { generateSeparatedPoints } from "./VariationEngine";
 
 interface StackingVariationProfile {
   objectCount: number;
+  strategy?: "random-annulus" | "grid";
+  shape?: "box" | "sphere" | "cylinder";
+  itemSize?: number;
   spawnRegion: { center: readonly [number, number]; minRadius: number; maxRadius: number };
   keepOutZones: { id: string; center: readonly [number, number]; radius: number }[];
   minimumSeparation: number;
@@ -65,21 +68,32 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
   const population: SceneAsset = {
     id: "stacking-cube-population",
     kind: "population",
-    label: "Cube population",
-    description: "A reproducible population of free-joint manipulation cubes.",
+    label: "Object population",
+    description: "A reproducible population of configurable objects using a selectable distribution strategy.",
     build(parameters, context) {
       const profile = parameters.profile as StackingVariationProfile;
       if (!profile || !profile.spawnRegion || !Array.isArray(profile.keepOutZones)) {
         throw new Error("Cube population requires a valid variation profile");
       }
       if (!Number.isFinite(profile.objectHeight)) throw new Error("Cube population objectHeight must be finite");
-      const placements = generateSeparatedPoints({
-        count: profile.objectCount,
-        region: profile.spawnRegion,
-        exclusions: profile.keepOutZones,
-        minimumSeparation: profile.minimumSeparation,
-        maxAttemptsPerPoint: profile.maxAttemptsPerObject,
-      }, context.seed);
+      const seed = Number.isInteger(profile.seed) ? profile.seed : context.seed;
+      const placements = profile.strategy === "grid"
+        ? (() => {
+            const columns = Math.max(1, Math.ceil(Math.sqrt(profile.objectCount)));
+            const rows = Math.max(1, Math.ceil(profile.objectCount / columns));
+            const spacing = Math.max(profile.minimumSeparation, profile.itemSize ?? 0.04);
+            return Array.from({ length: profile.objectCount }, (_, index) => ({
+              x: profile.spawnRegion.center[0] + (index % columns - (columns - 1) / 2) * spacing,
+              y: profile.spawnRegion.center[1] + (Math.floor(index / columns) - (rows - 1) / 2) * spacing,
+            }));
+          })()
+        : generateSeparatedPoints({
+            count: profile.objectCount,
+            region: profile.spawnRegion,
+            exclusions: profile.keepOutZones,
+            minimumSeparation: profile.minimumSeparation,
+            maxAttemptsPerPoint: profile.maxAttemptsPerObject,
+          }, seed);
       // Free-joint bodies must be direct children of worldbody in MuJoCo.
       // Apply the population anchor translation to each member instead of
       // wrapping the generated bodies in a parent body.
@@ -91,7 +105,14 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         const x = placement.x + origin[0];
         const y = placement.y + origin[1];
         const z = profile.objectHeight + origin[2];
-        return `<body name="cube_${populationName}_${index}" pos="${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}"><freejoint/><geom type="box" size="0.02 0.02 0.02" rgba="${color}" mass="0.05" friction="1.5 0.3 0.1" solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2" condim="4"/></body>`;
+        const half = Math.max(0.0025, (profile.itemSize ?? 0.04) / 2);
+        const shape = profile.shape ?? "box";
+        const geom = shape === "sphere"
+          ? `<geom type="sphere" size="${half}" rgba="${color}" mass="0.05" friction="1.5 0.3 0.1" condim="4"/>`
+          : shape === "cylinder"
+            ? `<geom type="cylinder" size="${half} ${half}" rgba="${color}" mass="0.05" friction="1.5 0.3 0.1" condim="4"/>`
+            : `<geom type="box" size="${half} ${half} ${half}" rgba="${color}" mass="0.05" friction="1.5 0.3 0.1" solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2" condim="4"/>`;
+        return `<body name="cube_${populationName}_${index}" pos="${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}"><freejoint/>${geom}</body>`;
       }).join("");
       return { worldbodyXml, handlesPose: true };
     },
