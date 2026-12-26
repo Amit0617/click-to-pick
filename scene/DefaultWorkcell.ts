@@ -40,7 +40,6 @@ export interface SceneVariationProfile {
   spawnRegion: AnnulusSpawnRegion;
   keepOutZones: CircleKeepOutZone[];
   minimumSeparation: number;
-  objectHeight: number;
   maxAttemptsPerObject: number;
   seed: number;
 }
@@ -65,7 +64,6 @@ export const DEFAULT_STACKING_VARIATION: SceneVariationProfile = {
   spawnRegion: { center: [0, 0], minRadius: 0.35, maxRadius: 0.8 },
   keepOutZones: [{ id: "stack-base-clearance", center: [0.6, 0], radius: 0.35 }],
   minimumSeparation: Math.sqrt(0.004),
-  objectHeight: 0.02,
   maxAttemptsPerObject: 500,
   seed: 1,
 };
@@ -73,7 +71,6 @@ export const DEFAULT_STACKING_VARIATION: SceneVariationProfile = {
 export { createSeededRandom };
 
 export function generateCubePlacements(profile: SceneVariationProfile, seed = profile.seed): CubePlacement[] {
-  if (!Number.isFinite(profile.objectHeight)) throw new Error("Scene variation objectHeight must be finite");
   const points = generateSeparatedPoints({
     count: profile.objectCount,
     region: profile.spawnRegion,
@@ -86,7 +83,7 @@ export function generateCubePlacements(profile: SceneVariationProfile, seed = pr
     name: `cube${index}`,
     x: point.x,
     y: point.y,
-    z: profile.objectHeight,
+    z: 0,
   }));
 }
 
