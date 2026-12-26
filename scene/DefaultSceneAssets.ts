@@ -12,7 +12,7 @@ interface PopulationProfile {
   jitterFraction?: number;
   seed?: number;
   spawnRegion: { center: readonly [number, number]; minRadius: number; maxRadius: number };
-  keepOutZones: { id: string; center: readonly [number, number]; radius: number }[];
+  keepOutZones: { id: string; center: readonly [number, number]; radius: number; shape?: "circle" | "square" | "rectangle"; size?: number; width?: number; depth?: number }[];
   minimumSeparation: number;
   objectHeight: number;
   maxAttemptsPerObject: number;
