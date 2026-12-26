@@ -2,7 +2,7 @@ import { SceneAssetRegistry } from "./AssetRegistry";
 import type { SceneAsset, SceneBuildContext } from "./SceneModel";
 import { generateGridPoints, generateSeparatedPoints } from "./VariationEngine";
 
-interface StackingVariationProfile {
+interface PopulationProfile {
   objectCount: number;
   strategy?: "random-annulus" | "grid";
   shape?: "box" | "sphere" | "cylinder";
@@ -72,7 +72,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
     label: "Object population",
     description: "A reproducible population of configurable objects using a selectable distribution strategy.",
     build(parameters, context) {
-      const profile = parameters.profile as StackingVariationProfile;
+      const profile = (parameters.distribution ?? parameters.profile) as PopulationProfile;
       if (!profile || !profile.spawnRegion || !Array.isArray(profile.keepOutZones)) {
         throw new Error("Cube population requires a valid variation profile");
       }
