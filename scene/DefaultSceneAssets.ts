@@ -1,6 +1,6 @@
 import { SceneAssetRegistry } from "./AssetRegistry";
 import type { SceneAsset, SceneBuildContext } from "./SceneModel";
-import { generateSeparatedPoints } from "./VariationEngine";
+import { generateGridPoints, generateSeparatedPoints } from "./VariationEngine";
 
 interface StackingVariationProfile {
   objectCount: number;
@@ -78,23 +78,16 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       }
       if (!Number.isFinite(profile.objectHeight)) throw new Error("Cube population objectHeight must be finite");
       const seed = Number.isInteger(profile.seed) ? profile.seed : context.seed;
+      const placementOptions = {
+        count: profile.objectCount,
+        region: profile.spawnRegion,
+        exclusions: profile.keepOutZones,
+        minimumSeparation: Math.max(profile.minimumSeparation, profile.itemSize ?? 0.04),
+        maxAttemptsPerPoint: profile.maxAttemptsPerObject,
+      };
       const placements = profile.strategy === "grid"
-        ? (() => {
-            const columns = Math.max(1, Math.ceil(Math.sqrt(profile.objectCount)));
-            const rows = Math.max(1, Math.ceil(profile.objectCount / columns));
-            const spacing = Math.max(profile.minimumSeparation, profile.itemSize ?? 0.04);
-            return Array.from({ length: profile.objectCount }, (_, index) => ({
-              x: profile.spawnRegion.center[0] + (index % columns - (columns - 1) / 2) * spacing,
-              y: profile.spawnRegion.center[1] + (Math.floor(index / columns) - (rows - 1) / 2) * spacing,
-            }));
-          })()
-        : generateSeparatedPoints({
-            count: profile.objectCount,
-            region: profile.spawnRegion,
-            exclusions: profile.keepOutZones,
-            minimumSeparation: profile.minimumSeparation,
-            maxAttemptsPerPoint: profile.maxAttemptsPerObject,
-          }, seed);
+        ? generateGridPoints(placementOptions)
+        : generateSeparatedPoints(placementOptions, seed);
       // Free-joint bodies must be direct children of worldbody in MuJoCo.
       // Apply the population anchor translation to each member instead of
       // wrapping the generated bodies in a parent body.
