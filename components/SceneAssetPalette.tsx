@@ -163,7 +163,7 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
   }, [assetKey]);
 
   return <div className="space-y-3">
-    <div ref={rootRef} className="relative grid grid-cols-2 gap-2">
+    <div ref={rootRef} className="relative grid grid-cols-[repeat(auto-fill,minmax(min(100%,164px),1fr))] gap-2">
       <canvas ref={canvasRef} className="absolute inset-0 z-0 h-full w-full pointer-events-none"/>
       {assets.map(asset => {
         const active = activeAssetId === asset.id;
@@ -176,9 +176,9 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
               <div className="text-[8px] mt-1 text-[var(--app-muted)]">{asset.count} in scene</div>
             </div>
           </button>
-          <div className="px-2 pb-2 pt-1 flex items-center justify-between border-t border-[var(--app-border)]/70">
+          <div className="px-2 pb-2 pt-1 flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--app-border)]/70">
             <span className="text-[8px] text-[var(--app-muted)]">Quantity</span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button type="button" aria-label={`Decrease ${asset.label} quantity`} disabled={(quantities[asset.id] ?? 0) === 0} onClick={() => setAssetQuantity(asset.id, (quantities[asset.id] ?? 0) - 1)} className="h-6 w-6 rounded border border-[var(--app-border)] flex items-center justify-center text-[var(--app-muted)] hover:text-[var(--app-text)] disabled:opacity-30">−</button>
               <input type="number" min={0} max={99} step={1} aria-label={`${asset.label} quantity to add`} value={quantities[asset.id] ?? 0} onChange={event => setAssetQuantity(asset.id, Number(event.target.value))} onClick={event => event.stopPropagation()} className="h-6 w-10 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none rounded border border-[var(--app-border)] bg-[var(--app-panel)] px-1 text-center text-[10px] font-semibold tabular-nums text-[var(--app-text)] outline-none focus:border-indigo-500"/>
               <button type="button" aria-label={`Increase ${asset.label} quantity`} disabled={(quantities[asset.id] ?? 0) >= 99} onClick={() => setAssetQuantity(asset.id, (quantities[asset.id] ?? 0) + 1)} className="h-6 w-6 rounded border border-[var(--app-border)] flex items-center justify-center text-[var(--app-text)] hover:border-indigo-500 disabled:opacity-30">+</button>
