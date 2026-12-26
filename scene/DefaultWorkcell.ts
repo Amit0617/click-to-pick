@@ -14,7 +14,7 @@ export interface SceneComponentDefinition {
 export type SceneComponentToggles = Record<string, boolean>;
 
 export const SCENE_COMPONENTS: SceneComponentDefinition[] = [
-  { id: "stacking-cube-population", label: "Cube population", description: "Generate movable cubes from the active variation profile.", defaultEnabled: true },
+  { id: "stacking-cube-population", label: "Object population", description: "Generate movable objects using the configured distribution strategy.", defaultEnabled: true },
   { id: "stacking-destination", label: "Stacking destination", description: "Add the destination platform and its keep-out clearance.", defaultEnabled: true },
   { id: "single-pick-object", label: "Single object and tray", description: "Add the single-cube pick-and-place example and tray.", defaultEnabled: true },
 ];
