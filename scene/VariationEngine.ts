@@ -207,26 +207,23 @@ function buildGridCandidates(options: PlacementOptions): Point2D[] {
 export function generateGridPoints(options: PlacementOptions): Point2D[] {
   validatePlacementOptions(options);
   if (options.count === 0) return [];
-  const candidates = buildGridCandidates(options);
-  if (candidates.length < options.count) {
-    throw new Error(
-      `Placement capacity exceeded: the selected region and keep-out zones provide ${candidates.length} valid grid positions, but ${options.count} objects were requested. Reduce the item count or grid spacing, or enlarge the spread region / relax keep-out zones.`,
-    );
-  }
-  // Farthest-point sampling chooses a well-spread subset of the lattice instead
-  // of clustering a small requested count around the region's center.
+  const remaining = buildGridCandidates(options);
   const accepted: Point2D[] = [];
-  let remaining = candidates.slice();
+  // Farthest-point sampling chooses a well-spread subset while enforcing
+  // minimumSeparation as a hard clearance, independently of grid pitch.
   while (accepted.length < options.count) {
-    let bestIndex = 0;
+    let bestIndex = -1;
     let bestDistance = -1;
     for (let index = 0; index < remaining.length; index++) {
       const candidate = remaining[index];
+      if (accepted.some(point => Math.hypot(candidate.x - point.x, candidate.y - point.y) < options.minimumSeparation)) continue;
       const nearest = accepted.length === 0
         ? Math.hypot(candidate.x - options.region.center[0], candidate.y - options.region.center[1])
         : Math.min(...accepted.map(point => Math.hypot(candidate.x - point.x, candidate.y - point.y)));
-      const score = accepted.length === 0 ? nearest : nearest;
-      if (score > bestDistance) { bestDistance = score; bestIndex = index; }
+      if (nearest > bestDistance) { bestDistance = nearest; bestIndex = index; }
+    }
+    if (bestIndex < 0) {
+      throw new Error(`Placement capacity exceeded: grid spacing ${options.spacing ?? options.minimumSeparation} m and minimum separation ${options.minimumSeparation} m allow only ${accepted.length} of ${options.count} requested objects in this region. Reduce item count or minimum separation, increase grid spacing, or enlarge the region / relax keep-out zones.`);
     }
     accepted.push(remaining[bestIndex]);
     remaining.splice(bestIndex, 1);
@@ -239,7 +236,7 @@ export function generateJitteredGridPoints(options: PlacementOptions, seed: numb
   validatePlacementOptions(options);
   if (!Number.isFinite(jitterFraction) || jitterFraction < 0 || jitterFraction > 0.49) throw new Error("Jitter fraction must be between 0 and 0.49");
   if (options.count === 0) return [];
-  const spacing = Math.max(options.spacing ?? options.minimumSeparation, options.minimumSeparation, 0.001);
+  const spacing = Math.max(options.spacing ?? options.minimumSeparation, 0.001);
   const basePoints = generateGridPoints({ ...options, spacing });
   const safeJitterFraction = Math.min(jitterFraction, Math.max(0, (1 - options.minimumSeparation / spacing) / 2));
   const random = createSeededRandom(seed);
