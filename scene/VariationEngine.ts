@@ -37,7 +37,12 @@ export interface CircleExclusion {
   id: string;
   center: readonly [number, number];
   radius: number;
+  shape?: "circle" | "square" | "rectangle";
+  size?: number;
+  width?: number;
+  depth?: number;
 }
+type ExclusionRegion = CircleExclusion;
 
 export interface SeparatedPointOptions {
   count: number;
@@ -99,9 +104,20 @@ function isInsideRegion(point: Point2D, region: SpreadRegion): boolean {
   return Math.abs(dx) <= region.width / 2 && Math.abs(dy) <= region.depth / 2;
 }
 
+function isInsideExclusion(point: Point2D, zone: ExclusionRegion): boolean {
+  const dx = Math.abs(point.x - zone.center[0]), dy = Math.abs(point.y - zone.center[1]);
+  if (zone.shape === "square") {
+    const half = (zone.size ?? zone.radius * 2) / 2;
+    return dx < half && dy < half;
+  }
+  if (zone.shape === "rectangle") {
+    return dx < (zone.width ?? zone.radius * 2) / 2 && dy < (zone.depth ?? zone.radius * 2) / 2;
+  }
+  return Math.hypot(dx, dy) < zone.radius;
+}
 function isAvailable(point: Point2D, accepted: readonly Point2D[], options: PlacementOptions): boolean {
   if (!isInsideRegion(point, options.region)) return false;
-  if ((options.exclusions ?? []).some(zone => Math.hypot(point.x - zone.center[0], point.y - zone.center[1]) < zone.radius)) return false;
+  if ((options.exclusions ?? []).some(zone => isInsideExclusion(point, zone))) return false;
   return accepted.every(other => Math.hypot(point.x - other.x, point.y - other.y) >= options.minimumSeparation);
 }
 
@@ -121,8 +137,15 @@ function validatePlacementOptions(options: PlacementOptions): void {
     throw new Error("Rectangle region width and depth must be greater than zero");
   }
   for (const zone of options.exclusions ?? []) {
-    if (!zone.center.every(Number.isFinite) || !Number.isFinite(zone.radius) || zone.radius < 0) {
-      throw new Error(`Exclusion zone "${zone.id}" must have a finite center and non-negative radius`);
+    if (!zone.center.every(Number.isFinite)) throw new Error(`Exclusion zone "${zone.id}" must have a finite center`);
+    if ((zone.shape ?? "circle") === "circle" && (!Number.isFinite(zone.radius) || zone.radius < 0)) {
+      throw new Error(`Circular exclusion "${zone.id}" must have a non-negative radius`);
+    }
+    if (zone.shape === "square" && (!Number.isFinite(zone.size ?? zone.radius * 2) || (zone.size ?? zone.radius * 2) <= 0)) {
+      throw new Error(`Square exclusion "${zone.id}" must have a positive side length`);
+    }
+    if (zone.shape === "rectangle" && (!Number.isFinite(zone.width ?? zone.radius * 2) || !Number.isFinite(zone.depth ?? zone.radius * 2) || (zone.width ?? zone.radius * 2) <= 0 || (zone.depth ?? zone.radius * 2) <= 0)) {
+      throw new Error(`Rectangular exclusion "${zone.id}" must have positive width and depth`);
     }
   }
 }
@@ -171,7 +194,7 @@ function buildGridCandidates(options: PlacementOptions): Point2D[] {
   for (let row = -rows; row <= rows; row++) {
     for (let column = -columns; column <= columns; column++) {
       const point = { x: region.center[0] + column * spacing, y: region.center[1] + row * spacing };
-      if (isInsideRegion(point, region) && !(options.exclusions ?? []).some(zone => Math.hypot(point.x - zone.center[0], point.y - zone.center[1]) < zone.radius)) {
+      if (isInsideRegion(point, region) && !(options.exclusions ?? []).some(zone => isInsideExclusion(point, zone))) {
         candidates.push(point);
       }
     }
