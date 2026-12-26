@@ -75,6 +75,33 @@ export function sampleDistribution<T>(distribution: Distribution<T>, random: () 
   return distribution.min + random() * (distribution.max - distribution.min);
 }
 
+/** Deterministic centered grid placement with radial bounds, exclusions and clearance. */
+export function generateGridPoints(options: SeparatedPointOptions): Point2D[] {
+  const { count, region, minimumSeparation } = options;
+  if (!Number.isInteger(count) || count < 0) throw new Error("Point count must be a non-negative integer");
+  if (!Number.isFinite(minimumSeparation) || minimumSeparation < 0) throw new Error("Minimum separation must be non-negative");
+  if (region.maxRadius <= 0 || region.minRadius < 0 || region.maxRadius <= region.minRadius) {
+    throw new Error("Grid region requires maxRadius > minRadius >= 0");
+  }
+  if (count === 0) return [];
+  const spacing = Math.max(minimumSeparation, 0.001);
+  const side = Math.max(1, Math.ceil(Math.sqrt(count) * 2));
+  const candidates: Point2D[] = [];
+  for (let row = -side; row <= side; row++) {
+    for (let column = -side; column <= side; column++) {
+      const x = region.center[0] + column * spacing;
+      const y = region.center[1] + row * spacing;
+      const radius = Math.hypot(x - region.center[0], y - region.center[1]);
+      if (radius < region.minRadius || radius > region.maxRadius) continue;
+      if ((options.exclusions ?? []).some(zone => Math.hypot(x - zone.center[0], y - zone.center[1]) < zone.radius)) continue;
+      candidates.push({ x, y });
+    }
+  }
+  candidates.sort((a, b) => Math.hypot(a.x - region.center[0], a.y - region.center[1]) - Math.hypot(b.x - region.center[0], b.y - region.center[1]));
+  if (candidates.length < count) throw new Error(`Grid distribution can fit only ${candidates.length} items with the current region and exclusions`);
+  return candidates.slice(0, count);
+}
+
 /** Area-uniform annulus sampling with exclusion zones and pairwise clearance. */
 export function generateSeparatedPoints(
   options: SeparatedPointOptions,
