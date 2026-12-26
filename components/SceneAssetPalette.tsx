@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
 export interface ScenePaletteAsset {
@@ -11,7 +11,7 @@ export interface ScenePaletteAsset {
 
 interface SceneAssetPaletteProps {
   assets: ScenePaletteAsset[];
-  onAdd: (assetId: string) => void;
+  onAdd: (assetId: string, quantity: number) => void;
   selectedId?: string;
 }
 
@@ -84,6 +84,14 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
   const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const assetKey = assets.map(asset => asset.id).join("|");
+  const [activeAssetId, setActiveAssetId] = useState(selectedId ?? assets[0]?.id ?? "");
+  const [quantity, setQuantity] = useState(1);
+  const activeAsset = assets.find(asset => asset.id === activeAssetId) ?? assets[0];
+
+  useEffect(() => {
+    if (selectedId && assets.some(asset => asset.id === selectedId)) setActiveAssetId(selectedId);
+    else if (!assets.some(asset => asset.id === activeAssetId)) setActiveAssetId(assets[0]?.id ?? "");
+  }, [selectedId, assetKey]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -98,7 +106,6 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setClearColor(0x000000, 0);
-
 
     const scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight(0xffffff, 0x738197, 2.0));
@@ -125,8 +132,7 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
         renderer.clear(true, true, true);
         camera.aspect = rect.width / Math.max(1, rect.height);
         camera.updateProjectionMatrix();
-        const assetId = preview.dataset.assetPreview ?? "";
-        const model = makePreview(assetId);
+        const model = makePreview(preview.dataset.assetPreview ?? "");
         scene.add(model);
         renderer.render(scene, camera);
         scene.remove(model);
@@ -151,14 +157,37 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
     };
   }, [assetKey]);
 
-  return <div ref={rootRef} className="relative grid grid-cols-2 gap-2">
-    <canvas ref={canvasRef} className="absolute inset-0 z-0 h-full w-full pointer-events-none"/>
-    {assets.map(asset => <button key={asset.id} onClick={() => onAdd(asset.id)} title={asset.description} className={"relative z-[1] min-w-0 overflow-hidden rounded-lg border text-left transition-colors " + (selectedId === asset.id ? "border-indigo-500 bg-indigo-500/10" : "border-[var(--app-border)] hover:border-indigo-500/60 hover:bg-[var(--app-hover)]")}>
-      <div data-asset-preview={asset.id} className="h-[86px] w-full relative"/>
-      <div className="relative z-[1] px-2 pb-2">
-        <div className="flex items-center gap-1"><span className="text-[10px] font-medium truncate flex-1">{asset.label}</span><span className="text-[10px] text-indigo-500">+</span></div>
-        <div className="text-[8px] mt-0.5 text-[var(--app-muted)]">{asset.count ? asset.count + " in scene" : asset.kind}</div>
+  return <div className="space-y-3">
+    <div ref={rootRef} className="relative grid grid-cols-2 gap-2">
+      <canvas ref={canvasRef} className="absolute inset-0 z-0 h-full w-full pointer-events-none"/>
+      {assets.map(asset => {
+        const active = activeAssetId === asset.id;
+        return <div key={asset.id} className={"relative z-[1] min-w-0 overflow-hidden rounded-md border transition-colors " + (active ? "border-indigo-500/80 bg-indigo-500/[0.07]" : "border-[var(--app-border)] hover:border-[var(--app-muted)]")}>
+          <button type="button" onClick={() => setActiveAssetId(asset.id)} aria-pressed={active} title={asset.description} className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
+            <div data-asset-preview={asset.id} className="h-[82px] w-full relative"/>
+            <div className="px-2 pb-1">
+              <div className="text-[10px] font-medium truncate">{asset.label}</div>
+              <div className="text-[8px] mt-0.5 text-[var(--app-muted)] uppercase tracking-wide">{asset.kind}</div>
+              <div className="text-[8px] mt-1 text-[var(--app-muted)]">{asset.count} in scene</div>
+            </div>
+          </button>
+          <div className="px-2 pb-2 pt-1 flex items-center justify-between border-t border-[var(--app-border)]/70">
+            <span className="text-[8px] text-[var(--app-muted)]">Quantity</span>
+            <div className="flex items-center gap-2">
+              <button type="button" aria-label={`Decrease ${asset.label} quantity`} disabled={!active || quantity === 0} onClick={() => setQuantity(value => Math.max(0, value - 1))} className="h-5 w-5 rounded border border-[var(--app-border)] flex items-center justify-center text-[var(--app-muted)] hover:text-[var(--app-text)] disabled:opacity-30">−</button>
+              <span aria-live="polite" className="w-4 text-center text-[10px] font-semibold tabular-nums">{active ? quantity : "—"}</span>
+              <button type="button" aria-label={`Increase ${asset.label} quantity`} disabled={!active || quantity >= 99} onClick={() => setQuantity(value => Math.min(99, value + 1))} className="h-5 w-5 rounded border border-[var(--app-border)] flex items-center justify-center text-[var(--app-text)] hover:border-indigo-500 disabled:opacity-30">+</button>
+            </div>
+          </div>
+        </div>;
+      })}
+    </div>
+    {activeAsset && <div className="flex items-center justify-between gap-3 border-t border-[var(--app-border)] pt-3">
+      <div className="min-w-0">
+        <div className="text-[10px] font-medium truncate">{activeAsset.label}</div>
+        <div className="text-[8px] text-[var(--app-muted)]">{quantity} {quantity === 1 ? "instance" : "instances"} to add</div>
       </div>
-    </button>)}
+      <button type="button" onClick={() => { if (quantity > 0) { onAdd(activeAsset.id, quantity); setQuantity(0); } }} disabled={quantity === 0} className="shrink-0 rounded-md bg-indigo-600 px-3 py-2 text-[9px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Add to scene</button>
+    </div>}
   </div>;
 }
