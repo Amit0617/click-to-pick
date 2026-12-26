@@ -603,7 +603,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {field("Item size · m", profile.itemSize ?? 0.04, value => patch({ itemSize: Math.max(0.005, value) }), 0.005)}
                   {field("Item height · m", profile.objectHeight, value => patch({ objectHeight: Math.max(0, value) }), 0.005)}
                   {["grid", "jittered-grid"].includes(profile.strategy ?? "") && field("Grid spacing · m", profile.gridSpacing ?? 0.08, value => patch({ gridSpacing: Math.max(profile.minimumSeparation, value) }), 0.005)}
-                  {profile.strategy === "jittered-grid" && field("Jitter fraction", profile.jitterFraction ?? 0.25, value => patch({ jitterFraction: Math.max(0, Math.min(0.49, value)) }), 0.05)}
+                  {profile.strategy === "jittered-grid" && field("Jitter fraction", profile.jitterFraction ?? 0.1, value => patch({ jitterFraction: Math.max(0, Math.min(0.49, value)) }), 0.05)}
                   {region.shape === "circle"
                     ? <>{field("Radius · m", region.radius, value => patch({ spreadRegion: { ...region, radius: Math.max((region.innerRadius ?? 0) + 0.001, value) } }))}{field("Inner radius · m", region.innerRadius ?? 0, value => patch({ spreadRegion: { ...region, innerRadius: Math.max(0, Math.min(region.radius - 0.001, value)) } }))}</>
                     : <>{field("Width · m", region.width, value => patch({ spreadRegion: { ...region, width: Math.max(0.01, value) } }))}{field("Depth · m", region.depth, value => patch({ spreadRegion: { ...region, depth: Math.max(0.01, value) } }))}</>}
