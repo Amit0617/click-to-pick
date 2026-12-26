@@ -75,31 +75,121 @@ export function sampleDistribution<T>(distribution: Distribution<T>, random: () 
   return distribution.min + random() * (distribution.max - distribution.min);
 }
 
-/** Deterministic centered grid placement with radial bounds, exclusions and clearance. */
-export function generateGridPoints(options: SeparatedPointOptions): Point2D[] {
-  const { count, region, minimumSeparation } = options;
-  if (!Number.isInteger(count) || count < 0) throw new Error("Point count must be a non-negative integer");
-  if (!Number.isFinite(minimumSeparation) || minimumSeparation < 0) throw new Error("Minimum separation must be non-negative");
-  if (region.maxRadius <= 0 || region.minRadius < 0 || region.maxRadius <= region.minRadius) {
-    throw new Error("Grid region requires maxRadius > minRadius >= 0");
+export type SpreadRegion =
+  | { shape: "circle"; center: readonly [number, number]; radius: number; innerRadius?: number }
+  | { shape: "rectangle"; center: readonly [number, number]; width: number; depth: number };
+
+export interface PlacementOptions {
+  count: number;
+  region: SpreadRegion;
+  exclusions?: readonly CircleExclusion[];
+  minimumSeparation: number;
+  spacing?: number;
+  maxAttemptsPerPoint?: number;
+}
+
+function isInsideRegion(point: Point2D, region: SpreadRegion): boolean {
+  const dx = point.x - region.center[0], dy = point.y - region.center[1];
+  if (region.shape === "circle") {
+    const radius = Math.hypot(dx, dy);
+    return radius <= region.radius && radius >= (region.innerRadius ?? 0);
   }
-  if (count === 0) return [];
-  const spacing = Math.max(minimumSeparation, 0.001);
-  const side = Math.max(1, Math.ceil(Math.sqrt(count) * 2));
+  return Math.abs(dx) <= region.width / 2 && Math.abs(dy) <= region.depth / 2;
+}
+
+function isAvailable(point: Point2D, accepted: readonly Point2D[], options: PlacementOptions): boolean {
+  if (!isInsideRegion(point, options.region)) return false;
+  if ((options.exclusions ?? []).some(zone => Math.hypot(point.x - zone.center[0], point.y - zone.center[1]) < zone.radius)) return false;
+  return accepted.every(other => Math.hypot(point.x - other.x, point.y - other.y) >= options.minimumSeparation);
+}
+
+function validatePlacementOptions(options: PlacementOptions): void {
+  if (!Number.isInteger(options.count) || options.count < 0) throw new Error("Point count must be a non-negative integer");
+  if (!Number.isFinite(options.minimumSeparation) || options.minimumSeparation < 0) throw new Error("Minimum separation must be non-negative");
+  const { region } = options;
+  if (!region.center.every(Number.isFinite)) throw new Error("Spread region center must be finite");
+  if (region.shape === "circle") {
+    if (!Number.isFinite(region.radius) || region.radius <= 0 ||
+        !Number.isFinite(region.innerRadius ?? 0) || (region.innerRadius ?? 0) < 0 ||
+        (region.innerRadius ?? 0) >= region.radius) throw new Error("Circle region requires radius > inner radius >= 0");
+  } else if (!Number.isFinite(region.width) || !Number.isFinite(region.depth) || region.width <= 0 || region.depth <= 0) {
+    throw new Error("Rectangle region width and depth must be greater than zero");
+  }
+  for (const zone of options.exclusions ?? []) {
+    if (!zone.center.every(Number.isFinite) || !Number.isFinite(zone.radius) || zone.radius < 0) {
+      throw new Error(`Exclusion zone "${zone.id}" must have a finite center and non-negative radius`);
+    }
+  }
+}
+
+/** Area-uniform random placement inside a circle/annulus or rectangular region. */
+export function generateRandomPoints(options: PlacementOptions, seed: number): Point2D[] {
+  validatePlacementOptions(options);
+  if (options.count === 0) return [];
+  const random = createSeededRandom(seed);
+  const accepted: Point2D[] = [];
+  const maxAttempts = options.maxAttemptsPerPoint ?? 500;
+  for (let index = 0; index < options.count; index++) {
+    let point: Point2D | undefined;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const region = options.region;
+      const candidate = region.shape === "circle"
+        ? (() => {
+            const inner = region.innerRadius ?? 0;
+            const radius = Math.sqrt(random() * (region.radius ** 2 - inner ** 2) + inner ** 2);
+            const angle = random() * Math.PI * 2;
+            return { x: region.center[0] + radius * Math.cos(angle), y: region.center[1] + radius * Math.sin(angle) };
+          })()
+        : { x: region.center[0] + (random() - 0.5) * region.width, y: region.center[1] + (random() - 0.5) * region.depth };
+      if (isAvailable(candidate, accepted, options)) { point = candidate; break; }
+    }
+    if (!point) throw new Error(`Unable to place point ${index}: constraints exhausted ${maxAttempts} attempts (seed ${seed})`);
+    accepted.push(point);
+  }
+  return accepted;
+}
+
+/** Centered lattice clipped to the selected spread region and exclusion zones. */
+export function generateGridPoints(options: PlacementOptions): Point2D[] {
+  validatePlacementOptions(options);
+  if (options.count === 0) return [];
+  const region = options.region;
+  const spacing = Math.max(options.spacing ?? options.minimumSeparation, 0.001);
+  const halfWidth = region.shape === "circle" ? region.radius : region.width / 2;
+  const halfDepth = region.shape === "circle" ? region.radius : region.depth / 2;
+  const columns = Math.ceil(halfWidth / spacing) + 1;
+  const rows = Math.ceil(halfDepth / spacing) + 1;
   const candidates: Point2D[] = [];
-  for (let row = -side; row <= side; row++) {
-    for (let column = -side; column <= side; column++) {
-      const x = region.center[0] + column * spacing;
-      const y = region.center[1] + row * spacing;
-      const radius = Math.hypot(x - region.center[0], y - region.center[1]);
-      if (radius < region.minRadius || radius > region.maxRadius) continue;
-      if ((options.exclusions ?? []).some(zone => Math.hypot(x - zone.center[0], y - zone.center[1]) < zone.radius)) continue;
-      candidates.push({ x, y });
+  for (let row = -rows; row <= rows; row++) {
+    for (let column = -columns; column <= columns; column++) {
+      const point = { x: region.center[0] + column * spacing, y: region.center[1] + row * spacing };
+      if (isInsideRegion(point, region) && !(options.exclusions ?? []).some(zone => Math.hypot(point.x - zone.center[0], point.y - zone.center[1]) < zone.radius)) {
+        candidates.push(point);
+      }
     }
   }
   candidates.sort((a, b) => Math.hypot(a.x - region.center[0], a.y - region.center[1]) - Math.hypot(b.x - region.center[0], b.y - region.center[1]));
-  if (candidates.length < count) throw new Error(`Grid distribution can fit only ${candidates.length} items with the current region and exclusions`);
-  return candidates.slice(0, count);
+  const accepted = candidates.slice(0, options.count);
+  if (accepted.length < options.count) throw new Error(`Grid distribution can fit only ${accepted.length} items with the current region and exclusions`);
+  return accepted;
+}
+
+/** Grid layout with bounded deterministic jitter; clearance is still enforced. */
+export function generateJitteredGridPoints(options: PlacementOptions, seed: number): Point2D[] {
+  validatePlacementOptions(options);
+  const spacing = Math.max(options.spacing ?? options.minimumSeparation, 0.001);
+  const candidates = generateGridPoints({ ...options, count: Math.max(options.count * 4, options.count), spacing });
+  const random = createSeededRandom(seed);
+  const accepted: Point2D[] = [];
+  for (const candidate of candidates) {
+    const jittered = {
+      x: candidate.x + (random() - 0.5) * spacing * 0.45,
+      y: candidate.y + (random() - 0.5) * spacing * 0.45,
+    };
+    if (isAvailable(jittered, accepted, options)) accepted.push(jittered);
+    if (accepted.length === options.count) return accepted;
+  }
+  throw new Error(`Jittered grid can fit only ${accepted.length} of ${options.count} items with the current region and exclusions`);
 }
 
 /** Area-uniform annulus sampling with exclusion zones and pairwise clearance. */
