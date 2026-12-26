@@ -261,7 +261,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       setExpandedPopulationIds(current => new Set(current).add(id));
     }
     const defaults: Record<string, Record<string, unknown>> = {
-      "stacking-cube-population": { profile: structuredClone(variationDraft) },
+      "stacking-cube-population": { distribution: structuredClone(variationDraft) },
       "stacking-destination": { sizeX: 0.2, sizeY: 0.2, sizeZ: 0.01, color: "#4d4d4d", alpha: 1 },
       "primitive-box": { sizeX: 0.1, sizeY: 0.1, sizeZ: 0.1, color: "#8c9eb8", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
       "primitive-cylinder": { radius: 0.05, height: 0.1, color: "#9e947c", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
