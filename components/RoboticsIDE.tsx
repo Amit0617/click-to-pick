@@ -60,7 +60,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   });
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const [workspaceWidth, setWorkspaceWidth] = useState(1280);
-  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const [panelVisible, setPanelVisible] = useState(true);
   const isCompactLayout = workspaceWidth < 760;
   const effectivePanelWidth = isCompactLayout
     ? Math.min(panelWidth, Math.max(220, workspaceWidth - 48))
@@ -422,14 +422,15 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
     </header>
     <nav className={"pointer-events-auto absolute top-12 bottom-0 left-0 w-12 border-r flex flex-col items-center py-2 gap-1 " + shell}>
-      {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => { setTab(n.id); setMobilePanelOpen(true); if (n.id === "workflow") openDocument("workflow"); else if (n.id === "scene") openDocument("scene"); }} aria-label={n.label} aria-pressed={tab === n.id} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
+      {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => { setTab(n.id); setPanelVisible(current => n.id === tab ? !current : true); if (n.id === "workflow") openDocument("workflow"); else if (n.id === "scene") openDocument("scene"); }} aria-label={n.label} aria-pressed={tab === n.id} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
       <div className="flex-1"/><button onClick={() => openDocument("console")} title={consoleVisible ? "Console visible" : "Open console"} aria-pressed={consoleVisible} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (consoleVisible ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Terminal size={17}/></button>
     </nav>
-    {isCompactLayout && mobilePanelOpen && <button aria-label="Close explorer" onClick={() => setMobilePanelOpen(false)} className="pointer-events-auto absolute left-12 right-0 top-12 bottom-0 z-40 bg-black/35 backdrop-blur-[1px]"/>}
-    <aside aria-label="Workspace explorer" aria-hidden={isCompactLayout && !mobilePanelOpen} inert={isCompactLayout && !mobilePanelOpen} style={{ width: effectivePanelWidth, ...(isCompactLayout ? { maxWidth: "calc(100% - 3rem)" } : {}) }} className={"pointer-events-auto absolute top-12 bottom-0 left-12 z-50 flex flex-col border-r shadow-xl transition-[transform,width] duration-200 " + panel + (isCompactLayout && !mobilePanelOpen ? " -translate-x-[calc(100%+1px)]" : "")}>
+    {!panelVisible && <button aria-label="Open explorer" title="Open explorer" onClick={() => setPanelVisible(true)} className={"pointer-events-auto absolute left-12 top-[60px] z-40 rounded-r-md border border-l-0 p-2 shadow-sm " + panel}><PanelLeftOpen size={14}/></button>}
+    {isCompactLayout && panelVisible && <button aria-label="Close explorer" onClick={() => setPanelVisible(false)} className="pointer-events-auto absolute left-12 right-0 top-12 bottom-0 z-40 bg-black/35 backdrop-blur-[1px]"/>}
+    <aside aria-label="Workspace explorer" aria-hidden={!panelVisible} inert={!panelVisible} style={{ width: effectivePanelWidth, ...(isCompactLayout ? { maxWidth: "calc(100% - 3rem)" } : {}) }} className={"pointer-events-auto absolute top-12 bottom-0 left-12 z-50 flex flex-col border-r shadow-xl transition-[transform,width] duration-200 " + panel + (!panelVisible ? " -translate-x-[calc(100%+1px)]" : "")}>
       <div className={"h-11 shrink-0 px-3 border-b flex items-center justify-between " + line}>
         <div className="flex items-center gap-2"><span className="text-[10px] font-bold tracking-widest uppercase">{tab === "scene" ? "Scene explorer" : NAV.find(n => n.id === tab)?.label}</span><span className={"text-[9px] " + subtle}>/{tab}</span></div>
-        {isCompactLayout && <button aria-label="Close explorer" onClick={() => setMobilePanelOpen(false)} className={"rounded p-1 " + subtle}><X size={14}/></button>}
+        <button aria-label="Collapse explorer" title="Collapse explorer" onClick={() => setPanelVisible(false)} className={"rounded p-1 " + subtle}><PanelLeftClose size={14}/></button>
       </div>
       <div className="min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-2.5 text-xs">
         {tab === "scene" && <>
@@ -610,12 +611,12 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       </div>
       <div className={"h-7 shrink-0 px-3 border-t flex items-center justify-between text-[9px] " + subtle + " " + line}><span>Scene session · Panda</span><span>MuJoCo WASM</span></div>
     </aside>
-    {!isCompactLayout && <>
+    {!isCompactLayout && panelVisible && <>
       <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" aria-valuemin={260} aria-valuemax={Math.min(720, Math.max(260, workspaceWidth - 48 - 320))} aria-valuenow={effectivePanelWidth} aria-valuetext={`${effectivePanelWidth} pixels`} tabIndex={0} onKeyDown={handlePanelResizeKeyDown} onPointerDown={startPanelResize} className="pointer-events-auto absolute top-12 z-40 w-2 cursor-col-resize touch-none group outline-none focus-visible:bg-indigo-500/15" style={{ left: 48 + effectivePanelWidth - 4, bottom: 0 }}>
         <div className="absolute inset-y-0 left-[3px] w-px bg-transparent group-hover:bg-indigo-500 group-active:bg-indigo-500 group-focus-visible:bg-indigo-500 transition-colors"/>
       </div>
     </>}
-    <div className="pointer-events-auto absolute top-12 right-0 bottom-0" style={{ left: 48 + (isCompactLayout ? 0 : effectivePanelWidth) }}>
+    <div className="pointer-events-auto absolute top-12 right-0 bottom-0" style={{ left: 48 + (!isCompactLayout && panelVisible ? effectivePanelWidth : 0) }}>
       <IDEWorkbench
         context={{
           dark, theme: dockTheme, sceneContainerRef: p.sceneContainerRef, objectCount: p.objects.length,
