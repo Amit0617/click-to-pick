@@ -35,6 +35,8 @@ export interface SceneVariationProfile {
   spreadRegion?: SpreadRegion;
   shape?: "box" | "sphere" | "cylinder";
   itemSize?: number;
+  gridSpacing?: number;
+  jitterFraction?: number;
   spawnRegion: AnnulusSpawnRegion;
   keepOutZones: CircleKeepOutZone[];
   minimumSeparation: number;
@@ -58,6 +60,8 @@ export const DEFAULT_STACKING_VARIATION: SceneVariationProfile = {
   spreadRegion: { shape: "circle", center: [0, 0], radius: 0.8, innerRadius: 0.35 },
   shape: "box",
   itemSize: 0.04,
+  gridSpacing: 0.08,
+  jitterFraction: 0.25,
   spawnRegion: { center: [0, 0], minRadius: 0.35, maxRadius: 0.8 },
   keepOutZones: [{ id: "stack-base-clearance", center: [0.6, 0], radius: 0.35 }],
   minimumSeparation: Math.sqrt(0.004),
