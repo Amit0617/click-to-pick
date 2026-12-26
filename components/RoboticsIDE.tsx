@@ -611,7 +611,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 {section("Item geometry", "Physical dimensions of each generated object.", <div className="grid grid-cols-2 gap-2">
                   {selectField("Shape", profile.shape ?? "box", value => patch({ shape: value as SceneVariationProfile["shape"] }), [["box","Box"],["sphere","Sphere"],["cylinder","Cylinder"]])}
                   {field("Size · m", profile.itemSize ?? 0.04, value => patch({ itemSize: Math.max(0.005, value) }), 0.005)}
-                  {field("Height · m", profile.objectHeight, value => patch({ objectHeight: Math.max(0, value) }), 0.005)}
                 </div>)}
                 {section("Placement pattern", "The arrangement algorithm, independent of the region's boundary.", <div className="grid grid-cols-2 gap-2">
                   {selectField("Pattern", profile.strategy ?? "random", value => patch({ strategy: value as SceneVariationProfile["strategy"] }), [["random","Random"],["grid","Uniform grid"],["jittered-grid","Jittered grid"]])}
