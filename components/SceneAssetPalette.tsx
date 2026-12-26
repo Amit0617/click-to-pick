@@ -31,8 +31,14 @@ function makePreview(id: string): THREE.Group {
 
   if (id === "stacking-cube-population") {
     for (let i = 0; i < 7; i++) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), material([0x4e9bb8, 0x6ca77b, 0xc18d62][i % 3]));
-      mesh.position.set(((i * 37) % 5 - 2) * 0.28, ((i * 19) % 3 - 1) * 0.3, 0.12);
+      const mat = material([0x4e9bb8, 0x6ca77b, 0xc18d62][i % 3]);
+      const geometry = i % 3 === 1
+        ? new THREE.SphereGeometry(0.13, 20, 14)
+        : i % 3 === 2
+          ? new THREE.CylinderGeometry(0.12, 0.12, 0.24, 24)
+          : new THREE.BoxGeometry(0.22, 0.22, 0.22);
+      const mesh = new THREE.Mesh(geometry, mat);
+      mesh.position.set(((i * 37) % 5 - 2) * 0.28, ((i * 19) % 3 - 1) * 0.3, 0.14);
       mesh.rotation.z = i * 0.22;
       mesh.castShadow = true;
       group.add(mesh);
