@@ -1,5 +1,5 @@
 import { Bot, FlaskConical, Layers3, RotateCcw, Play, Terminal, Workflow, Box, ChevronRight, FileCode2, Download, Upload, X } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
@@ -228,7 +228,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     window.addEventListener("pointerup", stop);
     window.addEventListener("pointercancel", stop);
   };
-  const handlePanelResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+  const handlePanelResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       resizePanelBy(event.key === "ArrowLeft" ? -16 : 16);
@@ -425,8 +425,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => { setTab(n.id); setMobilePanelOpen(true); if (n.id === "workflow") openDocument("workflow"); else if (n.id === "scene") openDocument("scene"); }} aria-label={n.label} aria-pressed={tab === n.id} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
       <div className="flex-1"/><button onClick={() => openDocument("console")} title={consoleVisible ? "Console visible" : "Open console"} aria-pressed={consoleVisible} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (consoleVisible ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Terminal size={17}/></button>
     </nav>
-    {isCompactLayout && mobilePanelOpen && <button aria-label="Close explorer" onClick={() => setMobilePanelOpen(false)} className="pointer-events-auto absolute inset-0 top-12 z-40 bg-black/35 backdrop-blur-[1px]"/>}
-    <aside aria-label="Workspace explorer" aria-hidden={isCompactLayout && !mobilePanelOpen} style={{ width: effectivePanelWidth, ...(isCompactLayout ? { maxWidth: "calc(100% - 3rem)" } : {}) }} className={"pointer-events-auto absolute top-12 bottom-0 left-12 z-50 flex flex-col border-r shadow-xl transition-[transform,width] duration-200 " + panel + (isCompactLayout && !mobilePanelOpen ? " -translate-x-[calc(100%+1px)]" : "")}>
+    {isCompactLayout && mobilePanelOpen && <button aria-label="Close explorer" onClick={() => setMobilePanelOpen(false)} className="pointer-events-auto absolute left-12 right-0 top-12 bottom-0 z-40 bg-black/35 backdrop-blur-[1px]"/>}
+    <aside aria-label="Workspace explorer" aria-hidden={isCompactLayout && !mobilePanelOpen} inert={isCompactLayout && !mobilePanelOpen} style={{ width: effectivePanelWidth, ...(isCompactLayout ? { maxWidth: "calc(100% - 3rem)" } : {}) }} className={"pointer-events-auto absolute top-12 bottom-0 left-12 z-50 flex flex-col border-r shadow-xl transition-[transform,width] duration-200 " + panel + (isCompactLayout && !mobilePanelOpen ? " -translate-x-[calc(100%+1px)]" : "")}>
       <div className={"h-11 shrink-0 px-3 border-b flex items-center justify-between " + line}>
         <div className="flex items-center gap-2"><span className="text-[10px] font-bold tracking-widest uppercase">{tab === "scene" ? "Scene explorer" : NAV.find(n => n.id === tab)?.label}</span><span className={"text-[9px] " + subtle}>/{tab}</span></div>
         {isCompactLayout && <button aria-label="Close explorer" onClick={() => setMobilePanelOpen(false)} className={"rounded p-1 " + subtle}><X size={14}/></button>}
