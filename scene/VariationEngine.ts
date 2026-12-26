@@ -106,6 +106,7 @@ function isAvailable(point: Point2D, accepted: readonly Point2D[], options: Plac
 function validatePlacementOptions(options: PlacementOptions): void {
   if (!Number.isInteger(options.count) || options.count < 0) throw new Error("Point count must be a non-negative integer");
   if (!Number.isFinite(options.minimumSeparation) || options.minimumSeparation < 0) throw new Error("Minimum separation must be non-negative");
+  if (options.spacing !== undefined && (!Number.isFinite(options.spacing) || options.spacing <= 0)) throw new Error("Grid spacing must be greater than zero");
   const { region } = options;
   if (!region.center.every(Number.isFinite)) throw new Error("Spread region center must be finite");
   if (region.shape === "circle") {
@@ -151,7 +152,7 @@ export function generateRandomPoints(options: PlacementOptions, seed: number): P
 
 function buildGridCandidates(options: PlacementOptions): Point2D[] {
   const region = options.region;
-  const spacing = Math.max(options.spacing ?? options.minimumSeparation, 0.001);
+  const spacing = Math.max(options.spacing ?? options.minimumSeparation, options.minimumSeparation, 0.001);
   const halfWidth = region.shape === "circle" ? region.radius : region.width / 2;
   const halfDepth = region.shape === "circle" ? region.radius : region.depth / 2;
   const columns = Math.ceil(halfWidth / spacing) + 1;
@@ -201,7 +202,7 @@ export function generateJitteredGridPoints(options: PlacementOptions, seed: numb
   validatePlacementOptions(options);
   if (!Number.isFinite(jitterFraction) || jitterFraction < 0 || jitterFraction > 0.49) throw new Error("Jitter fraction must be between 0 and 0.49");
   if (options.count === 0) return [];
-  const spacing = Math.max(options.spacing ?? options.minimumSeparation, 0.001);
+  const spacing = Math.max(options.spacing ?? options.minimumSeparation, options.minimumSeparation, 0.001);
   const candidates = buildGridCandidates({ ...options, spacing });
   const safeJitterFraction = Math.min(jitterFraction, Math.max(0, (1 - options.minimumSeparation / spacing) / 2));
   const random = createSeededRandom(seed);
