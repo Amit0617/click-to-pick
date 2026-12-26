@@ -14,7 +14,6 @@ interface PopulationProfile {
   spawnRegion: { center: readonly [number, number]; minRadius: number; maxRadius: number };
   keepOutZones: { id: string; center: readonly [number, number]; radius: number; shape?: "circle" | "square" | "rectangle"; size?: number; width?: number; depth?: number }[];
   minimumSeparation: number;
-  objectHeight: number;
   maxAttemptsPerObject: number;
 }
 
@@ -79,7 +78,6 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       if (!profile || !profile.spawnRegion || !Array.isArray(profile.keepOutZones)) {
         throw new Error("Object population requires a valid distribution profile");
       }
-      if (!Number.isFinite(profile.objectHeight)) throw new Error("Object population objectHeight must be finite");
       const seed = Number.isInteger(profile.seed) ? profile.seed : context.seed;
       const legacyRegion: SpreadRegion = {
         shape: "circle",
@@ -111,7 +109,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         const color = CUBE_COLORS[index % CUBE_COLORS.length];
         const x = placement.x + origin[0];
         const y = placement.y + origin[1];
-        const z = profile.objectHeight + origin[2];
+        const z = origin[2];
         const half = Math.max(0.0025, (profile.itemSize ?? 0.04) / 2);
         const shape = profile.shape ?? "box";
         const geom = shape === "sphere"
