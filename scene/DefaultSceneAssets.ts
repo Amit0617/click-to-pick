@@ -7,6 +7,7 @@ interface StackingVariationProfile {
   strategy?: "random-annulus" | "grid";
   shape?: "box" | "sphere" | "cylinder";
   itemSize?: number;
+  seed?: number;
   spawnRegion: { center: readonly [number, number]; minRadius: number; maxRadius: number };
   keepOutZones: { id: string; center: readonly [number, number]; radius: number }[];
   minimumSeparation: number;
