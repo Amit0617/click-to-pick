@@ -588,22 +588,22 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min="0" step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? 0)} onChange={event => updateSelectedParameter(field.key, Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
             </section>}
             {selectedSceneEntity.asset === "stacking-cube-population" && (() => {
-              const profile = (selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile & { strategy?: string; shape?: string; itemSize?: number };
-              const patch = (values: Partial<SceneVariationProfile> & { strategy?: string; shape?: string; itemSize?: number }) => updateSelectedParameter("profile", { ...profile, ...values });
+              const profile = (selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile;
+              const patch = (values: Partial<SceneVariationProfile>) => updateSelectedParameter("profile", { ...profile, ...values });
               const field = (label: string, value: number, change: (value: number) => void, step = 0.01) => <label className={"text-[9px] " + subtle}>{label}<input type="number" step={step} value={value} onChange={event => change(Number(event.target.value) || 0)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>;
               return <section className={"border-t pt-3 space-y-3 " + line}>
                 <div><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Population & distribution</div><div className={"text-[9px] mt-1 " + subtle}>Settings are scoped to this population.</div></div>
                 <div className="grid grid-cols-2 gap-2">
                   {field("Item count", profile.objectCount, value => patch({ objectCount: Math.max(0, Math.min(200, Math.floor(value))) }), 1)}
                   {field("Seed", profile.seed, value => patch({ seed: Math.trunc(value) }), 1)}
-                  <label className={"text-[9px] " + subtle}>Distribution strategy<select value={profile.strategy ?? "random-annulus"} onChange={event => patch({ strategy: event.target.value })} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}><option value="random-annulus">Random · annulus</option><option value="grid">Uniform grid</option></select></label>
-                  <label className={"text-[9px] " + subtle}>Item shape<select value={profile.shape ?? "box"} onChange={event => patch({ shape: event.target.value })} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}><option value="box">Box</option><option value="sphere">Sphere</option><option value="cylinder">Cylinder</option></select></label>
+                  <label className={"text-[9px] " + subtle}>Distribution strategy<select value={profile.strategy ?? "random-annulus"} onChange={event => patch({ strategy: event.target.value as SceneVariationProfile["strategy"] })} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}><option value="random-annulus">Random · annulus</option><option value="grid">Uniform grid</option></select></label>
+                  <label className={"text-[9px] " + subtle}>Item shape<select value={profile.shape ?? "box"} onChange={event => patch({ shape: event.target.value as SceneVariationProfile["shape"] })} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}><option value="box">Box</option><option value="sphere">Sphere</option><option value="cylinder">Cylinder</option></select></label>
                   {field("Item size · m", profile.itemSize ?? 0.04, value => patch({ itemSize: Math.max(0.005, value) }), 0.005)}
                   {field("Item height · m", profile.objectHeight, value => patch({ objectHeight: Math.max(0, value) }), 0.005)}
                   {field("Spread radius · min", profile.spawnRegion.minRadius, value => patch({ spawnRegion: { ...profile.spawnRegion, minRadius: Math.max(0, value) } }))}
                   {field("Spread radius · max", profile.spawnRegion.maxRadius, value => patch({ spawnRegion: { ...profile.spawnRegion, maxRadius: Math.max(profile.spawnRegion.minRadius + 0.001, value) } }))}
-                  {field("Center X", profile.spawnRegion.center[0], value => patch({ spawnRegion: { ...profile.spawnRegion, center: [value, profile.spawnRegion.center[1]] } }))}
-                  {field("Center Y", profile.spawnRegion.center[1], value => patch({ spawnRegion: { ...profile.spawnRegion, center: [profile.spawnRegion.center[0], value] } }))}
+                  {field("Center X", profile.spawnRegion.center[0], value => patch({ spawnRegion: { ...profile.spawnRegion, center: [value, profile.spawnRegion.center[1]] as [number, number] } }))}
+                  {field("Center Y", profile.spawnRegion.center[1], value => patch({ spawnRegion: { ...profile.spawnRegion, center: [profile.spawnRegion.center[0], value] as [number, number] } }))}
                   {field("Minimum separation", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
                   {field("Keep-out radius", profile.keepOutZones[0]?.radius ?? 0, value => patch({ keepOutZones: profile.keepOutZones.map((zone, index) => index === 0 ? { ...zone, radius: Math.max(0, value) } : zone) }))}
                 </div>
