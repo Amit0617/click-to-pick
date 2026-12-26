@@ -384,7 +384,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <button onClick={() => { setSceneDraft(current => ({ ...current, id: "untitled-scene", entities: [], variation: [] })); setSceneVersionName("untitled-scene"); setSelectedSceneVersionId(null); setExpandedPopulationIds(new Set()); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}>New scene</button>
               <button onClick={() => openDocument("mjcf")} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}><FileCode2 size={11} className="inline mr-1.5"/>Open MJCF</button>
             </div>
-            <button onClick={async () => { setSelectedSceneVersionId(null); setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, sceneDraft); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning || (sceneDraft.entities.some(entity => entity.asset === "stacking-cube-population") && variationDraft.spawnRegion.maxRadius <= variationDraft.spawnRegion.minRadius)} className="w-full rounded-md bg-indigo-600 text-white px-3 py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying scene…" : "Apply scene"}</button>
+            <button onClick={async () => { setSelectedSceneVersionId(null); setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, sceneDraft); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning} className="w-full rounded-md bg-indigo-600 text-white px-3 py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying scene…" : "Apply scene"}</button>
           </div>
           <section className="robotics-surface rounded-lg border overflow-hidden">
             <div className="px-3 py-2.5 space-y-2">
@@ -497,7 +497,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               />
               <div className={"mt-2 border-t pt-2 flex items-center justify-between text-[9px] " + line}>
                 <span className={subtle}>Need a randomized spread?</span>
-                <button onClick={() => { activateScenePanel(); const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { profile: structuredClone(variationDraft) }] })); setExpandedPopulationIds(current => new Set(current).add(id)); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add cube scatter</button>
+                <button onClick={() => { activateScenePanel(); const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { profile: structuredClone(variationDraft) } }] })); setExpandedPopulationIds(current => new Set(current).add(id)); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add population</button>
               </div>
             </div>}
           </section>
