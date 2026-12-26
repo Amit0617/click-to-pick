@@ -501,24 +501,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               </div>
             </div>}
           </section>
-          {sceneDefinition.entities.some(entity => entity.asset === "stacking-cube-population") && <section className="robotics-surface rounded-lg border p-3 space-y-3">
-            <div className="flex items-center justify-between">
-              <div><div className="font-semibold">Cube population variation</div><div className={"text-[9px] mt-0.5 " + subtle}>Compatibility controls for the default workcell</div></div>
-              <span className={"text-[9px] " + subtle}>Preset</span>
-            </div>
-            <div className={"border-t pt-3 grid grid-cols-2 gap-2 " + line}>
-              <label className={"text-[9px] " + subtle}>Cube count<input type="number" min="0" max="100" step="1" value={variationDraft.objectCount} onChange={event => setVariationDraft(current => ({ ...current, objectCount: Math.max(0, Math.min(100, Math.floor(Number(event.target.value) || 0))) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-              <label className={"text-[9px] " + subtle}>Seed<input type="number" step="1" value={variationDraft.seed} onChange={event => setVariationDraft(current => ({ ...current, seed: Math.trunc(Number(event.target.value) || 0) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-              <label className={"text-[9px] " + subtle}>Spawn radius · min<input type="number" min="0" step="0.01" value={variationDraft.spawnRegion.minRadius} onChange={event => setVariationDraft(current => ({ ...current, spawnRegion: { ...current.spawnRegion, minRadius: Math.max(0, Number(event.target.value) || 0) } }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-              <label className={"text-[9px] " + subtle}>Spawn radius · max<input type="number" min="0.01" step="0.01" value={variationDraft.spawnRegion.maxRadius} onChange={event => setVariationDraft(current => ({ ...current, spawnRegion: { ...current.spawnRegion, maxRadius: Math.max(0.01, Number(event.target.value) || 0.01) } }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-              <label className={"text-[9px] " + subtle}>Spawn center · X<input type="number" step="0.01" value={variationDraft.spawnRegion.center[0]} onChange={event => setVariationDraft(current => ({ ...current, spawnRegion: { ...current.spawnRegion, center: [Number(event.target.value) || 0, current.spawnRegion.center[1]] as [number, number] } }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-              <label className={"text-[9px] " + subtle}>Spawn center · Y<input type="number" step="0.01" value={variationDraft.spawnRegion.center[1]} onChange={event => setVariationDraft(current => ({ ...current, spawnRegion: { ...current.spawnRegion, center: [current.spawnRegion.center[0], Number(event.target.value) || 0] as [number, number] } }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-              <label className={"text-[9px] " + subtle}>Min. separation<input type="number" min="0" step="0.005" value={variationDraft.minimumSeparation} onChange={event => setVariationDraft(current => ({ ...current, minimumSeparation: Math.max(0, Number(event.target.value) || 0) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-              <label className={"text-[9px] " + subtle}>Base clearance<input type="number" min="0" step="0.01" value={variationDraft.keepOutZones[0]?.radius ?? 0} onChange={event => setVariationDraft(current => ({ ...current, keepOutZones: current.keepOutZones.map((zone, index) => index === 0 ? { ...zone, radius: Math.max(0, Number(event.target.value) || 0) } : zone) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-              <label className={"text-[9px] " + subtle}>Object height<input type="number" min="0" step="0.005" value={variationDraft.objectHeight} onChange={event => setVariationDraft(current => ({ ...current, objectHeight: Math.max(0, Number(event.target.value) || 0) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-            </div>
-            <p className={"text-[9px] leading-relaxed " + subtle}>A fixed seed reproduces the same layout. Change it to generate another layout; reset reuses the active profile with the next seed.</p>
-          </section>}
+
           </>}
 
 
@@ -604,6 +587,29 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Geometry</div>
               <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min="0" step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? 0)} onChange={event => updateSelectedParameter(field.key, Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
             </section>}
+            {selectedSceneEntity.asset === "stacking-cube-population" && (() => {
+              const profile = (selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile & { strategy?: string; shape?: string; itemSize?: number };
+              const patch = (values: Partial<SceneVariationProfile> & { strategy?: string; shape?: string; itemSize?: number }) => updateSelectedParameter("profile", { ...profile, ...values });
+              const field = (label: string, value: number, change: (value: number) => void, step = 0.01) => <label className={"text-[9px] " + subtle}>{label}<input type="number" step={step} value={value} onChange={event => change(Number(event.target.value) || 0)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>;
+              return <section className={"border-t pt-3 space-y-3 " + line}>
+                <div><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Population & distribution</div><div className={"text-[9px] mt-1 " + subtle}>Settings are scoped to this population.</div></div>
+                <div className="grid grid-cols-2 gap-2">
+                  {field("Item count", profile.objectCount, value => patch({ objectCount: Math.max(0, Math.min(200, Math.floor(value))) }), 1)}
+                  {field("Seed", profile.seed, value => patch({ seed: Math.trunc(value) }), 1)}
+                  <label className={"text-[9px] " + subtle}>Distribution strategy<select value={profile.strategy ?? "random-annulus"} onChange={event => patch({ strategy: event.target.value })} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}><option value="random-annulus">Random · annulus</option><option value="grid">Uniform grid</option></select></label>
+                  <label className={"text-[9px] " + subtle}>Item shape<select value={profile.shape ?? "box"} onChange={event => patch({ shape: event.target.value })} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}><option value="box">Box</option><option value="sphere">Sphere</option><option value="cylinder">Cylinder</option></select></label>
+                  {field("Item size · m", profile.itemSize ?? 0.04, value => patch({ itemSize: Math.max(0.005, value) }), 0.005)}
+                  {field("Item height · m", profile.objectHeight, value => patch({ objectHeight: Math.max(0, value) }), 0.005)}
+                  {field("Spread radius · min", profile.spawnRegion.minRadius, value => patch({ spawnRegion: { ...profile.spawnRegion, minRadius: Math.max(0, value) } }))}
+                  {field("Spread radius · max", profile.spawnRegion.maxRadius, value => patch({ spawnRegion: { ...profile.spawnRegion, maxRadius: Math.max(profile.spawnRegion.minRadius + 0.001, value) } }))}
+                  {field("Center X", profile.spawnRegion.center[0], value => patch({ spawnRegion: { ...profile.spawnRegion, center: [value, profile.spawnRegion.center[1]] } }))}
+                  {field("Center Y", profile.spawnRegion.center[1], value => patch({ spawnRegion: { ...profile.spawnRegion, center: [profile.spawnRegion.center[0], value] } }))}
+                  {field("Minimum separation", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
+                  {field("Keep-out radius", profile.keepOutZones[0]?.radius ?? 0, value => patch({ keepOutZones: profile.keepOutZones.map((zone, index) => index === 0 ? { ...zone, radius: Math.max(0, value) } : zone) }))}
+                </div>
+                <p className={"text-[9px] leading-relaxed " + subtle}>Distribution strategies operate on placements; item geometry is configured independently.</p>
+              </section>;
+            })()}
             <section className={"border-t pt-3 space-y-2 " + line}>
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Appearance · RGBA</div>
               <div className="flex items-center gap-2"><input aria-label="Entity color" type="color" value={String(selectedSceneEntity.parameters?.color ?? "#71849d")} onChange={event => updateSelectedParameter("color", event.target.value)} className="h-8 w-10 rounded border-0 bg-transparent"/><div className="flex-1"><div className="text-[9px]">Base color</div><div className={"text-[8px] font-mono " + subtle}>{String(selectedSceneEntity.parameters?.color ?? "#71849d").toUpperCase()}</div></div><label className={"text-[9px] " + subtle}>Alpha<input type="number" min="0" max="1" step="0.05" value={Number(selectedSceneEntity.parameters?.alpha ?? 1)} onChange={event => updateSelectedParameter("alpha", Math.max(0, Math.min(1, Number(event.target.value) || 0)))} className={"mt-1 w-14 rounded border px-1.5 py-1.5 text-[10px] " + input}/></label></div>
