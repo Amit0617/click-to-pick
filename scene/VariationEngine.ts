@@ -185,6 +185,7 @@ export function generateJitteredGridPoints(options: PlacementOptions, seed: numb
   if (options.count === 0) return [];
   const spacing = Math.max(options.spacing ?? options.minimumSeparation, 0.001);
   const candidates = buildGridCandidates({ ...options, spacing });
+  const safeJitterFraction = Math.min(jitterFraction, Math.max(0, (1 - options.minimumSeparation / spacing) / 2));
   const random = createSeededRandom(seed);
   const accepted: Point2D[] = [];
   // Shuffle candidate order deterministically so clipped edges do not bias one side.
@@ -194,8 +195,8 @@ export function generateJitteredGridPoints(options: PlacementOptions, seed: numb
   }
   for (const candidate of candidates) {
     const jittered = {
-      x: candidate.x + (random() - 0.5) * spacing * 2 * jitterFraction,
-      y: candidate.y + (random() - 0.5) * spacing * 2 * jitterFraction,
+      x: candidate.x + (random() - 0.5) * spacing * 2 * safeJitterFraction,
+      y: candidate.y + (random() - 0.5) * spacing * 2 * safeJitterFraction,
     };
     if (isAvailable(jittered, accepted, options)) accepted.push(jittered);
     if (accepted.length === options.count) return accepted;
