@@ -432,7 +432,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
                 const active = !isSceneVersionPreview && selectedSceneEntityId === entity.id;
                 const isPopulation = entity.asset === "stacking-cube-population";
-                const populationProfile = entity.parameters?.profile as { objectCount?: number } | undefined;
+                const populationProfile = (entity.parameters?.distribution ?? entity.parameters?.profile) as { objectCount?: number } | undefined;
                 const children = isPopulation && !isSceneVersionPreview ? getPopulationChildren(entity.id) : [];
                 const previewChildCount = isPopulation ? Math.max(0, Math.floor(populationProfile?.objectCount ?? selectedSceneVersion?.variation.objectCount ?? 0)) : 0;
                 const expanded = expandedPopulationIds.has(entity.id);
@@ -487,7 +487,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   ...asset,
                   count: asset.id === "stacking-cube-population"
                     ? sceneDefinition.entities.filter(entity => entity.asset === asset.id && entity.enabled !== false).reduce((total, entity) => {
-                        const profile = entity.parameters?.profile as { objectCount?: unknown } | undefined;
+                        const profile = (entity.parameters?.distribution ?? entity.parameters?.profile) as { objectCount?: unknown } | undefined;
                         return total + (typeof profile?.objectCount === "number" ? profile.objectCount : 0);
                       }, 0)
                     : sceneDefinition.entities.filter(entity => entity.asset === asset.id).length,
@@ -497,7 +497,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               />
               <div className={"mt-2 border-t pt-2 flex items-center justify-between text-[9px] " + line}>
                 <span className={subtle}>Need a randomized spread?</span>
-                <button onClick={() => { activateScenePanel(); const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { profile: structuredClone(variationDraft) } }] })); setExpandedPopulationIds(current => new Set(current).add(id)); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add population</button>
+                <button onClick={() => { activateScenePanel(); const id = "stacking-cube-population-" + Date.now().toString(36); setSceneDraft(current => ({ ...current, entities: [...current.entities, { id, asset: "stacking-cube-population", enabled: true, parameters: { distribution: structuredClone(variationDraft) } }] })); setExpandedPopulationIds(current => new Set(current).add(id)); setSelectedSceneEntityId(id); }} className="text-indigo-500 hover:underline">Add population</button>
               </div>
             </div>}
           </section>
@@ -588,8 +588,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min="0" step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? 0)} onChange={event => updateSelectedParameter(field.key, Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
             </section>}
             {selectedSceneEntity.asset === "stacking-cube-population" && (() => {
-              const profile = (selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile;
-              const patch = (values: Partial<SceneVariationProfile>) => updateSelectedParameter("profile", { ...profile, ...values });
+              const profile = (selectedSceneEntity.parameters?.distribution ?? selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile;
+              const patch = (values: Partial<SceneVariationProfile>) => updateSelectedParameter("distribution", { ...profile, ...values });
               const field = (label: string, value: number, change: (value: number) => void, step = 0.01) => <label className={"text-[9px] " + subtle}>{label}<input type="number" step={step} value={value} onChange={event => change(Number(event.target.value) || 0)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>;
               return <section className={"border-t pt-3 space-y-3 " + line}>
                 <div><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Population & distribution</div><div className={"text-[9px] mt-1 " + subtle}>Settings are scoped to this population.</div></div>
