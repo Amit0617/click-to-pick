@@ -150,7 +150,11 @@ export function generateRandomPoints(options: PlacementOptions, seed: number): P
           : { x: region.center[0] + (random() - 0.5) * region.width, y: region.center[1] + (random() - 0.5) * region.depth };
       if (isAvailable(candidate, accepted, options)) { point = candidate; break; }
     }
-    if (!point) throw new Error(`Unable to place point ${index}: constraints exhausted ${maxAttempts} attempts (seed ${seed})`);
+    if (!point) {
+      throw new Error(
+        `Placement capacity exceeded: placed ${index} of ${options.count} objects before exhausting ${maxAttempts} attempts for object ${index + 1} (seed ${seed}). Reduce the item count or minimum separation, or enlarge the spread region / relax keep-out zones.`,
+      );
+    }
     accepted.push(point);
   }
   return accepted;
@@ -181,7 +185,11 @@ export function generateGridPoints(options: PlacementOptions): Point2D[] {
   validatePlacementOptions(options);
   if (options.count === 0) return [];
   const candidates = buildGridCandidates(options);
-  if (candidates.length < options.count) throw new Error(`Grid distribution can fit only ${candidates.length} items with the current region and exclusions`);
+  if (candidates.length < options.count) {
+    throw new Error(
+      `Placement capacity exceeded: the selected region and keep-out zones provide ${candidates.length} valid grid positions, but ${options.count} objects were requested. Reduce the item count or grid spacing, or enlarge the spread region / relax keep-out zones.`,
+    );
+  }
   // Farthest-point sampling chooses a well-spread subset of the lattice instead
   // of clustering a small requested count around the region's center.
   const accepted: Point2D[] = [];
