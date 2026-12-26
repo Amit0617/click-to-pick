@@ -77,6 +77,7 @@ export function sampleDistribution<T>(distribution: Distribution<T>, random: () 
 
 export type SpreadRegion =
   | { shape: "circle"; center: readonly [number, number]; radius: number; innerRadius?: number }
+  | { shape: "square"; center: readonly [number, number]; size: number }
   | { shape: "rectangle"; center: readonly [number, number]; width: number; depth: number };
 
 export interface PlacementOptions {
@@ -94,6 +95,7 @@ function isInsideRegion(point: Point2D, region: SpreadRegion): boolean {
     const radius = Math.hypot(dx, dy);
     return radius <= region.radius && radius >= (region.innerRadius ?? 0);
   }
+  if (region.shape === "square") return Math.abs(dx) <= region.size / 2 && Math.abs(dy) <= region.size / 2;
   return Math.abs(dx) <= region.width / 2 && Math.abs(dy) <= region.depth / 2;
 }
 
@@ -113,6 +115,8 @@ function validatePlacementOptions(options: PlacementOptions): void {
     if (!Number.isFinite(region.radius) || region.radius <= 0 ||
         !Number.isFinite(region.innerRadius ?? 0) || (region.innerRadius ?? 0) < 0 ||
         (region.innerRadius ?? 0) >= region.radius) throw new Error("Circle region requires radius > inner radius >= 0");
+  } else if (region.shape === "square") {
+    if (!Number.isFinite(region.size) || region.size <= 0) throw new Error("Square region size must be greater than zero");
   } else if (!Number.isFinite(region.width) || !Number.isFinite(region.depth) || region.width <= 0 || region.depth <= 0) {
     throw new Error("Rectangle region width and depth must be greater than zero");
   }
@@ -141,7 +145,9 @@ export function generateRandomPoints(options: PlacementOptions, seed: number): P
             const angle = random() * Math.PI * 2;
             return { x: region.center[0] + radius * Math.cos(angle), y: region.center[1] + radius * Math.sin(angle) };
           })()
-        : { x: region.center[0] + (random() - 0.5) * region.width, y: region.center[1] + (random() - 0.5) * region.depth };
+        : region.shape === "square"
+          ? { x: region.center[0] + (random() - 0.5) * region.size, y: region.center[1] + (random() - 0.5) * region.size }
+          : { x: region.center[0] + (random() - 0.5) * region.width, y: region.center[1] + (random() - 0.5) * region.depth };
       if (isAvailable(candidate, accepted, options)) { point = candidate; break; }
     }
     if (!point) throw new Error(`Unable to place point ${index}: constraints exhausted ${maxAttempts} attempts (seed ${seed})`);
@@ -153,8 +159,8 @@ export function generateRandomPoints(options: PlacementOptions, seed: number): P
 function buildGridCandidates(options: PlacementOptions): Point2D[] {
   const region = options.region;
   const spacing = Math.max(options.spacing ?? options.minimumSeparation, options.minimumSeparation, 0.001);
-  const halfWidth = region.shape === "circle" ? region.radius : region.width / 2;
-  const halfDepth = region.shape === "circle" ? region.radius : region.depth / 2;
+  const halfWidth = region.shape === "circle" ? region.radius : region.shape === "square" ? region.size / 2 : region.width / 2;
+  const halfDepth = region.shape === "circle" ? region.radius : region.shape === "square" ? region.size / 2 : region.depth / 2;
   const columns = Math.ceil(halfWidth / spacing) + 1;
   const rows = Math.ceil(halfDepth / spacing) + 1;
   const candidates: Point2D[] = [];
