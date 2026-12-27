@@ -287,6 +287,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             ? { ...item, pose: { ...item.pose, position: [next.x, next.y, next.z] as [number, number, number] } }
             : item),
         })),
+        selectedSceneEntity.asset !== "stacking-cube-population",
       );
     } else if (selectedBody !== null) {
       p.onSelectSceneObject(selectedBody);
@@ -735,7 +736,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                     ? <>{field("Outer radius · m", region.radius, value => patch({ spreadRegion: { ...region, radius: Math.max((region.innerRadius ?? 0) + 0.001, value) } }))}{field("Inner radius · m", region.innerRadius ?? 0, value => patch({ spreadRegion: { ...region, innerRadius: Math.max(0, Math.min(region.radius - 0.001, value)) } }))}</>
                     : region.shape === "square"
                       ? field("Side · m", region.size, value => patch({ spreadRegion: { ...region, size: Math.max(0.01, value) } }))
-                      : <>{field("Width · m", region.width, value => patch({ spreadRegion: { ...region, width: Math.max(0.01, value) } }))}{field("Depth · m", region.depth, value => patch({ spreadRegion: { ...region, depth: Math.max(0.01, value) } }))}</>}
+                      : <>{field("Width · m", region.width, value => patch({ spreadRegion: { ...region, width: Math.max(0.01, value) } }))}{field("Length · m", region.depth, value => patch({ spreadRegion: { ...region, depth: Math.max(0.01, value) } }))}</>}
                   {field("Center X · m", region.center[0], value => patch({ spreadRegion: { ...region, center: [value, region.center[1]] as [number,number] } }))}
                   {field("Center Y · m", region.center[1], value => patch({ spreadRegion: { ...region, center: [region.center[0], value] as [number,number] } }))}
                 </div>)}
@@ -748,7 +749,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                     {keepOut.shape === "square"
                       ? field("Side · m", keepOut.size ?? keepOut.radius * 2, value => patchKeepOut({ size: Math.max(0.001, value), radius: Math.max(0.0005, value / 2) }))
                       : keepOut.shape === "rectangle"
-                        ? <>{field("Width · m", keepOut.width ?? keepOut.radius * 2, value => patchKeepOut({ width: Math.max(0.001, value) }))}{field("Depth · m", keepOut.depth ?? keepOut.radius * 2, value => patchKeepOut({ depth: Math.max(0.001, value) }))}</>
+                        ? <>{field("Width · m", keepOut.width ?? keepOut.radius * 2, value => patchKeepOut({ width: Math.max(0.001, value) }))}{field("Length · m", keepOut.depth ?? keepOut.radius * 2, value => patchKeepOut({ depth: Math.max(0.001, value) }))}</>
                         : field("Radius · m", keepOut.radius, value => patchKeepOut({ radius: Math.max(0, value) }))}
                     {field("Offset X · m", keepOut.center[0] - region.center[0], value => patchKeepOut({ center: [region.center[0] + value, keepOut.center[1]] as [number,number] }))}
                     {field("Offset Y · m", keepOut.center[1] - region.center[1], value => patchKeepOut({ center: [keepOut.center[0], region.center[1] + value] as [number,number] }))}
