@@ -275,7 +275,15 @@ export class RenderSystem {
         control.setMode(mode);
         control.setSpace("world");
         control.addEventListener("dragging-changed", (event: { value: boolean }) => { this.controls.enabled = !event.value; });
+        const originalCenter = new THREE.Vector2(center[0], center[1]);
         control.addEventListener("objectChange", () => {
+            const object = control.object;
+            if (!object) return;
+            const sx = Math.max(0.05, object.scale.x), sy = Math.max(0.05, object.scale.y);
+            group.position.set(object.position.x - originalCenter.x * sx, object.position.y - originalCenter.y * sy, 0);
+            group.scale.set(sx, sy, 1);
+        });
+        control.addEventListener("mouseUp", () => {
             if (!control.object || !onChange) return;
             const object = control.object;
             onChange({
