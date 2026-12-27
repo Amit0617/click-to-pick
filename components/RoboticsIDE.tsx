@@ -715,6 +715,18 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               const selectField = (label: string, value: string, change: (value: string) => void, options: Array<[string,string]>) => <label className={"text-[9px] " + subtle}>{label}<select value={value} onChange={event => change(event.target.value)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}>{options.map(([key,title]) => <option key={key} value={key}>{title}</option>)}</select></label>;
               const section = (title: string, description: string, children: ReactNode) => <section className={"border-t pt-3 space-y-2.5 " + line}><div><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>{title}</div><div className={"text-[9px] mt-1 leading-relaxed " + subtle}>{description}</div></div>{children}</section>;
               return <div className="space-y-3">
+                <section className={"border-t pt-3 space-y-2 " + line}>
+                  <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>3D placement gizmo</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setPopulationGizmoTarget("region")} className={"rounded border px-2 py-2 text-[10px] font-medium " + (populationGizmoTarget === "region" ? "border-sky-500 bg-sky-500/10 text-sky-500" : input)}>Spread region</button>
+                    <button type="button" disabled={!keepOut} onClick={() => setPopulationGizmoTarget("keep-out")} className={"rounded border px-2 py-2 text-[10px] font-medium disabled:opacity-40 " + (populationGizmoTarget === "keep-out" ? "border-orange-500 bg-orange-500/10 text-orange-500" : input)}>Keep-out zone</button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setPopulationGizmoMode("translate")} className={"rounded border px-2 py-1.5 text-[10px] " + (populationGizmoMode === "translate" ? "border-indigo-500 bg-indigo-500/10" : input)}>Move</button>
+                    <button type="button" onClick={() => setPopulationGizmoMode("scale")} className={"rounded border px-2 py-1.5 text-[10px] " + (populationGizmoMode === "scale" ? "border-indigo-500 bg-indigo-500/10" : input)}>Resize</button>
+                  </div>
+                  <div className={"text-[9px] leading-relaxed " + subtle}>Select a boundary, then drag its gizmo in the 3D view. Resize scales the selected boundary; numeric fields remain available for precise edits.</div>
+                </section>
                 {section("Population", profile.strategy === "grid" ? "How many objects to generate." : "How many objects to generate and the seed used by randomized placement.", <div className="grid grid-cols-2 gap-2">
                   {field("Item count", profile.objectCount, value => patch({ objectCount: Math.max(0, Math.min(200, Math.floor(value))) }), 1)}
                   {(profile.strategy ?? "random") !== "grid" && field("Seed", profile.seed, value => patch({ seed: Math.trunc(value) }), 1)}
