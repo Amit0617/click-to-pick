@@ -295,12 +295,32 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   }, [selectedSceneEntity?.id, selectedSceneEntity?.parameters, selectedBody, inspectorVisible]);
   useEffect(() => {
     const isPopulation = selectedSceneEntity?.asset === "stacking-cube-population" && inspectorVisible && tab === "scene";
-    if (!isPopulation) { p.onUpdatePopulationPreview(null); return; }
-    const profile = variationDraft;
-    const region = profile.spreadRegion ?? { shape: "circle" as const, center: profile.spawnRegion.center, radius: profile.spawnRegion.maxRadius, innerRadius: profile.spawnRegion.minRadius };
-    p.onUpdatePopulationPreview(region, profile.keepOutZones);
+    if (!isPopulation || !selectedSceneEntity) {
+      p.onUpdatePopulationPreview(null);
+      return;
+    }
+    // The population inspector edits the entity's own distribution draft, not
+    // the global default profile. Read that same source so the guide follows
+    // every numeric and shape edit immediately.
+    const profile = (selectedSceneEntity.parameters?.distribution ??
+      selectedSceneEntity.parameters?.profile ??
+      variationDraft) as SceneVariationProfile;
+    const region = profile.spreadRegion ?? {
+      shape: "circle" as const,
+      center: profile.spawnRegion.center,
+      radius: profile.spawnRegion.maxRadius,
+      innerRadius: profile.spawnRegion.minRadius,
+    };
+    p.onUpdatePopulationPreview(region, profile.keepOutZones ?? []);
     return () => p.onUpdatePopulationPreview(null);
-  }, [selectedSceneEntity?.id, inspectorVisible, tab, variationDraft]);
+  }, [
+    selectedSceneEntity?.id,
+    selectedSceneEntity?.parameters?.distribution,
+    selectedSceneEntity?.parameters?.profile,
+    inspectorVisible,
+    tab,
+    variationDraft,
+  ]);
   useEffect(() => {
     if (!selectedSceneEntity || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
