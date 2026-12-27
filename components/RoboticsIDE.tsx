@@ -339,7 +339,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     };
     p.onUpdatePopulationPreview(region, profile.keepOutZones ?? [], populationGizmoTarget, populationGizmoMode, updateFromGizmo);
     return () => p.onUpdatePopulationPreview(null);
-  }, [selectedSceneEntity?.id, inspectorVisible, tab, populationGizmoTarget, populationGizmoMode]);
+  }, [selectedSceneEntity?.id, selectedSceneEntity?.parameters?.distribution, selectedSceneEntity?.parameters?.profile, inspectorVisible, tab, populationGizmoTarget, populationGizmoMode]);
   useEffect(() => {
     if (!selectedSceneEntity || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
