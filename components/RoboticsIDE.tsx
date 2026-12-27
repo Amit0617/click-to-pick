@@ -6,6 +6,7 @@ import type { TrialResult } from "../testing/TrialRunner";
 import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
 import type { SceneComponentToggles, SceneVariationProfile } from "../scene/DefaultWorkcell";
 import type { SceneDefinition } from "../scene/SceneModel";
+import type { SpreadRegion, CircleExclusion } from "../scene/VariationEngine";
 import { listDefaultSceneAssets } from "../scene/DefaultSceneAssets";
 import { SceneAssetPalette } from "./SceneAssetPalette";
 
@@ -29,7 +30,8 @@ interface RoboticsIDEProps {
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; onSelectSceneObject: (bodyId: number | null) => void;
   onSelectSceneEntity: (position: { x: number; y: number; z: number }, size: { x: number; y: number; z: number }, onChange: (position: { x: number; y: number; z: number }) => void) => void;
-  onUpdateSceneEntityTransform: (position: { x: number; y: number; z: number }) => void; objects: WorkspaceObject[];
+  onUpdateSceneEntityTransform: (position: { x: number; y: number; z: number }) => void;
+  onUpdatePopulationPreview: (region: SpreadRegion | null, exclusions?: readonly CircleExclusion[]) => void; objects: WorkspaceObject[];
   sceneXml: string; composedSceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
   sceneVariationProfile: SceneVariationProfile; sceneComponents: SceneComponentToggles; sceneDefinition: SceneDefinition;
   onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles, definition: SceneDefinition, authoredXml?: string) => Promise<boolean>;
@@ -291,6 +293,14 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       p.onSelectSceneObject(null);
     }
   }, [selectedSceneEntity?.id, selectedSceneEntity?.parameters, selectedBody, inspectorVisible]);
+  useEffect(() => {
+    const isPopulation = selectedSceneEntity?.asset === "stacking-cube-population" && inspectorVisible && tab === "scene";
+    if (!isPopulation) { p.onUpdatePopulationPreview(null); return; }
+    const profile = variationDraft;
+    const region = profile.spreadRegion ?? { shape: "circle" as const, center: profile.spawnRegion.center, radius: profile.spawnRegion.maxRadius, innerRadius: profile.spawnRegion.minRadius };
+    p.onUpdatePopulationPreview(region, profile.keepOutZones);
+    return () => p.onUpdatePopulationPreview(null);
+  }, [selectedSceneEntity?.id, inspectorVisible, tab, variationDraft]);
   useEffect(() => {
     if (!selectedSceneEntity || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
