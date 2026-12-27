@@ -312,10 +312,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       innerRadius: profile.spawnRegion.minRadius,
     };
     const updateFromGizmo = (value: { center: [number, number]; scale: [number, number] }) => {
-      const nextRegion = { ...region };
+      const nextRegion = { ...region, center: value.center };
       const zones = [...(profile.keepOutZones ?? [])];
       if (populationGizmoTarget === "region") {
-        nextRegion.center = value.center;
         if (populationGizmoMode === "scale") {
           if (nextRegion.shape === "circle") nextRegion.radius *= Math.max(value.scale[0], value.scale[1]);
           else if (nextRegion.shape === "square") nextRegion.size *= Math.max(value.scale[0], value.scale[1]);
