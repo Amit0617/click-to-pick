@@ -662,6 +662,38 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   : [{ ...defaultKeepOut, ...values }];
                 patch({ keepOutZones: zones });
               };
+              const regionWidth = region.shape === "circle" ? region.radius * 2 : region.shape === "square" ? region.size : region.width;
+              const regionDepth = region.shape === "circle" ? region.radius * 2 : region.shape === "square" ? region.size : region.depth;
+              const keepWidth = keepOut ? (keepOut.shape === "circle" ? keepOut.radius * 2 : keepOut.shape === "square" ? (keepOut.size ?? keepOut.radius * 2) : (keepOut.width ?? keepOut.radius * 2)) : 0;
+              const keepDepth = keepOut ? (keepOut.shape === "circle" ? keepOut.radius * 2 : keepOut.shape === "square" ? (keepOut.size ?? keepOut.radius * 2) : (keepOut.depth ?? keepOut.radius * 2)) : 0;
+              const extentX = Math.max(regionWidth / 2, keepOut ? Math.abs(keepOut.center[0] - region.center[0]) + keepWidth / 2 : 0, 0.05);
+              const extentY = Math.max(regionDepth / 2, keepOut ? Math.abs(keepOut.center[1] - region.center[1]) + keepDepth / 2 : 0, 0.05);
+              const previewScale = Math.min(104 / extentX, 62 / extentY);
+              const px = (x: number) => 120 + (x - region.center[0]) * previewScale;
+              const py = (y: number) => 76 - (y - region.center[1]) * previewScale;
+              const regionPreview = <div className={"rounded-md border p-2 " + line}>
+                <div className="flex items-center justify-between mb-1.5"><span className={"text-[9px] font-medium " + subtle}>Top view · XY plane</span><span className={"text-[8px] tabular-nums " + subtle}>{region.shape === "circle" ? `Ø ${(region.radius * 2).toFixed(2)} m` : `${regionWidth.toFixed(2)} × ${regionDepth.toFixed(2)} m`}</span></div>
+                <svg viewBox="0 0 240 152" role="img" aria-label={`Top view of ${region.shape} spread region${keepOut ? " and keep-out zone" : ""}`} className="w-full h-[132px]">
+                  <defs><pattern id="population-grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M 12 0 L 0 0 0 12" fill="none" stroke="currentColor" strokeOpacity="0.08" strokeWidth="0.6"/></pattern></defs>
+                  <rect x="0" y="0" width="240" height="152" rx="5" fill="url(#population-grid)"/>
+                  <line x1="8" y1={py(region.center[1])} x2="232" y2={py(region.center[1])} stroke="currentColor" strokeOpacity="0.18" strokeDasharray="3 4"/>
+                  <line x1={px(region.center[0])} y1="8" x2={px(region.center[0])} y2="144" stroke="currentColor" strokeOpacity="0.18" strokeDasharray="3 4"/>
+                  {region.shape === "circle"
+                    ? <><circle cx={px(region.center[0])} cy={py(region.center[1])} r={Math.max(1, region.radius * previewScale)} fill="#38bdf8" fillOpacity="0.12" stroke="#38bdf8" strokeWidth="1.5"/>{(region.innerRadius ?? 0) > 0 && <circle cx={px(region.center[0])} cy={py(region.center[1])} r={(region.innerRadius ?? 0) * previewScale} fill="none" stroke="#38bdf8" strokeOpacity="0.75" strokeDasharray="3 3" strokeWidth="1.2"/>}</>
+                    : <rect x={px(region.center[0]) - regionWidth * previewScale / 2} y={py(region.center[1]) - regionDepth * previewScale / 2} width={regionWidth * previewScale} height={regionDepth * previewScale} rx={region.shape === "square" ? 2 : 1} fill="#38bdf8" fillOpacity="0.12" stroke="#38bdf8" strokeWidth="1.5"/>}
+                  {keepOut && (keepOut.shape === "circle"
+                    ? <circle cx={px(keepOut.center[0])} cy={py(keepOut.center[1])} r={keepOut.radius * previewScale} fill="#f97316" fillOpacity="0.24" stroke="#f97316" strokeWidth="1.5" strokeDasharray="4 2"/>
+                    : <rect x={px(keepOut.center[0]) - keepWidth * previewScale / 2} y={py(keepOut.center[1]) - keepDepth * previewScale / 2} width={keepWidth * previewScale} height={keepDepth * previewScale} rx={keepOut.shape === "square" ? 2 : 1} fill="#f97316" fillOpacity="0.24" stroke="#f97316" strokeWidth="1.5" strokeDasharray="4 2"/> )}
+                  <circle cx={px(region.center[0])} cy={py(region.center[1])} r="2.5" fill="#38bdf8"/>
+                  {keepOut && <><path d={`M ${px(keepOut.center[0])-3} ${py(keepOut.center[1])} h 6 M ${px(keepOut.center[0])} ${py(keepOut.center[1])-3} v 6`} stroke="#f97316" strokeWidth="1.5" strokeLinecap="round"/><text x={Math.min(224, px(keepOut.center[0])+5)} y={Math.max(12, py(keepOut.center[1])-5)} fill="#f97316" fontSize="8">Excluded</text></>}
+                  <text x="8" y="144" fill="currentColor" opacity="0.45" fontSize="8">X →</text><text x="8" y="12" fill="currentColor" opacity="0.45" fontSize="8">Y ↑</text>
+                </svg>
+                <div className={"flex flex-wrap items-center gap-x-3 gap-y-1 text-[8px] " + subtle}>
+                  <span className="inline-flex items-center gap-1"><i className="w-2 h-2 rounded-sm bg-sky-400"/>Allowed region</span>
+                  {keepOut && <span className="inline-flex items-center gap-1"><i className="w-2 h-2 rounded-sm bg-orange-500"/>Keep-out</span>}
+                  {(region.innerRadius ?? 0) > 0 && <span>Inner radius excluded</span>}
+                </div>
+              </div>;
               const field = (label: string, value: number, change: (value: number) => void, step = 0.01) => <label className={"text-[9px] " + subtle}>{label}<input type="number" step={step} value={value} onChange={event => change(Number(event.target.value) || 0)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>;
               const selectField = (label: string, value: string, change: (value: string) => void, options: Array<[string,string]>) => <label className={"text-[9px] " + subtle}>{label}<select value={value} onChange={event => change(event.target.value)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}>{options.map(([key,title]) => <option key={key} value={key}>{title}</option>)}</select></label>;
               const section = (title: string, description: string, children: ReactNode) => <section className={"border-t pt-3 space-y-2.5 " + line}><div><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>{title}</div><div className={"text-[9px] mt-1 leading-relaxed " + subtle}>{description}</div></div>{children}</section>;
@@ -679,7 +711,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {["grid","jittered-grid"].includes(profile.strategy ?? "") && field("Grid spacing · m", profile.gridSpacing ?? 0.08, value => patch({ gridSpacing: Math.max(0.001, value) }), 0.005)}
                   {profile.strategy === "jittered-grid" && field("Jitter fraction", profile.jitterFraction ?? 0.1, value => patch({ jitterFraction: Math.max(0, Math.min(0.49, value)) }), 0.05)}
                 </div>)}
-                {section("Spread region", "The outer area where object centres are allowed to appear.", <div className="grid grid-cols-2 gap-2">
+                {section("Spread region", "The outer area where object centres are allowed to appear.", <div className="space-y-2.5">{regionPreview}<div className="grid grid-cols-2 gap-2">
                   {selectField("Region shape", region.shape, value => patch({ spreadRegion: value === "circle" ? { shape: "circle", center: region.center, radius: 0.8, innerRadius: 0 } : value === "square" ? { shape: "square", center: region.center, size: 1 } : { shape: "rectangle", center: region.center, width: 1, depth: 0.8 } }), [["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
                   {region.shape === "circle"
                     ? <>{field("Outer radius · m", region.radius, value => patch({ spreadRegion: { ...region, radius: Math.max((region.innerRadius ?? 0) + 0.001, value) } }))}{field("Inner radius · m", region.innerRadius ?? 0, value => patch({ spreadRegion: { ...region, innerRadius: Math.max(0, Math.min(region.radius - 0.001, value)) } }))}</>
@@ -688,8 +720,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                       : <>{field("Width · m", region.width, value => patch({ spreadRegion: { ...region, width: Math.max(0.01, value) } }))}{field("Depth · m", region.depth, value => patch({ spreadRegion: { ...region, depth: Math.max(0.01, value) } }))}</>}
                   {field("Center X · m", region.center[0], value => patch({ spreadRegion: { ...region, center: [value, region.center[1]] as [number,number] } }))}
                   {field("Center Y · m", region.center[1], value => patch({ spreadRegion: { ...region, center: [region.center[0], value] as [number,number] } }))}
-                </div>)}
-                {section("Keep-out zone", "Exclude an optional area positioned relative to the spread-region centre.", <div className="grid grid-cols-2 gap-2">
+                </div></div>)}
+                {section("Keep-out zone", "Exclude an optional area positioned relative to the spread-region centre.", <div className="space-y-2.5">{keepOut && regionPreview}<div className="grid grid-cols-2 gap-2">
                   {selectField("Zone", keepOut ? keepOut.shape ?? "circle" : "none", value => {
                     if (value === "none") patch({ keepOutZones: [] });
                     else patchKeepOut({ shape: value as "circle" | "square" | "rectangle" });
@@ -703,7 +735,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                     {field("Offset X · m", keepOut.center[0] - region.center[0], value => patchKeepOut({ center: [region.center[0] + value, keepOut.center[1]] as [number,number] }))}
                     {field("Offset Y · m", keepOut.center[1] - region.center[1], value => patchKeepOut({ center: [keepOut.center[0], region.center[1] + value] as [number,number] }))}
                   </>}
-                </div>)}
+                </div></div>)}
                 {section("Spacing rules", "Minimum separation is a hard minimum distance between object centres. Grid spacing is the desired pitch between neighbouring lattice positions.", <div className="grid grid-cols-2 gap-2">
                   {field("Minimum separation · m", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
                 </div>)}
