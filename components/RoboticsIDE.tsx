@@ -720,7 +720,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                       : <>{field("Width · m", region.width, value => patch({ spreadRegion: { ...region, width: Math.max(0.01, value) } }))}{field("Depth · m", region.depth, value => patch({ spreadRegion: { ...region, depth: Math.max(0.01, value) } }))}</>}
                   {field("Center X · m", region.center[0], value => patch({ spreadRegion: { ...region, center: [value, region.center[1]] as [number,number] } }))}
                   {field("Center Y · m", region.center[1], value => patch({ spreadRegion: { ...region, center: [region.center[0], value] as [number,number] } }))}
-                </div></div>)}
+                </div>)}
                 {section("Keep-out zone", "Exclude an optional area positioned relative to the spread-region centre.", <div className="grid grid-cols-2 gap-2">
                   {selectField("Zone", keepOut ? keepOut.shape ?? "circle" : "none", value => {
                     if (value === "none") patch({ keepOutZones: [] });
@@ -735,7 +735,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                     {field("Offset X · m", keepOut.center[0] - region.center[0], value => patchKeepOut({ center: [region.center[0] + value, keepOut.center[1]] as [number,number] }))}
                     {field("Offset Y · m", keepOut.center[1] - region.center[1], value => patchKeepOut({ center: [keepOut.center[0], region.center[1] + value] as [number,number] }))}
                   </>}
-                </div></div>)}
+                </div>)}
                 {section("Placement preview", "Live top-down view of the allowed spread area and excluded zone.", regionPreview)}
                 {section("Spacing rules", "Minimum separation is a hard minimum distance between object centres. Grid spacing is the desired pitch between neighbouring lattice positions.", <div className="grid grid-cols-2 gap-2">
                   {field("Minimum separation · m", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
