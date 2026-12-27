@@ -9,6 +9,7 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import { DragStateManager } from './DragStateManager';
 import { GeomBuilder } from './rendering/GeomBuilder';
 import { MujocoData, MujocoModel, MujocoModule } from './types';
+import type { SpreadRegion, CircleExclusion } from './scene/VariationEngine';
 
 /**
  * RenderSystem
@@ -48,6 +49,7 @@ export class RenderSystem {
     private resizeObserver: ResizeObserver;
     private objectTransform: TransformControls | null = null;
     private sceneEntityProxy: THREE.Mesh | null = null;
+    private populationPreview: THREE.Group | null = null;
 
     constructor(container: HTMLElement, mujoco: MujocoModule) {
         this.container = container;
@@ -207,6 +209,35 @@ export class RenderSystem {
         this.renderer.render(this.scene, this.camera); 
     }
 
+    /** Editor-only placement guides; these never enter the MuJoCo model. */
+    setPopulationPlacementPreview(region: SpreadRegion | null, exclusions: readonly CircleExclusion[] = []) {
+        if (this.populationPreview) {
+            this.scene.remove(this.populationPreview);
+            this.populationPreview.traverse(object => {
+                const mesh = object as THREE.Mesh;
+                if (mesh.geometry) mesh.geometry.dispose();
+                if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(material => material.dispose());
+            });
+            this.populationPreview = null;
+        }
+        if (!region) { this.renderer.render(this.scene, this.camera); return; }
+        const group = new THREE.Group();
+        const addShape = (shape: 'circle' | 'square' | 'rectangle', center: readonly [number, number], width: number, depth: number, color: number, opacity: number) => {
+            const geometry = shape === 'circle' ? new THREE.CircleGeometry(width / 2, 64) : new THREE.PlaneGeometry(width, depth);
+            const fill = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false }));
+            fill.position.set(center[0], center[1], 0.006); group.add(fill);
+            const points: THREE.Vector3[] = [];
+            if (shape === 'circle') { for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2; points.push(new THREE.Vector3(center[0] + Math.cos(a) * width / 2, center[1] + Math.sin(a) * width / 2, 0.01)); } }
+            else { const x = width / 2, y = depth / 2; points.push(new THREE.Vector3(center[0]-x,center[1]-y,0.01),new THREE.Vector3(center[0]+x,center[1]-y,0.01),new THREE.Vector3(center[0]+x,center[1]+y,0.01),new THREE.Vector3(center[0]-x,center[1]+y,0.01),new THREE.Vector3(center[0]-x,center[1]-y,0.01)); }
+            group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color, depthTest: false })));
+        };
+        const rw = region.shape === 'circle' ? region.radius * 2 : region.shape === 'square' ? region.size : region.width;
+        const rd = region.shape === 'circle' ? rw : region.shape === 'square' ? region.size : region.depth;
+        addShape(region.shape, region.center, rw, rd, 0x38bdf8, 0.10);
+        if (region.shape === 'circle' && (region.innerRadius ?? 0) > 0) { const ring = new THREE.Mesh(new THREE.RingGeometry(region.innerRadius!, region.innerRadius! + 0.002, 64), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false })); ring.position.set(region.center[0], region.center[1], 0.011); group.add(ring); }
+        exclusions.forEach(zone => { const shape = zone.shape ?? 'circle'; const w = shape === 'circle' ? zone.radius * 2 : shape === 'square' ? (zone.size ?? zone.radius * 2) : (zone.width ?? zone.radius * 2); const d = shape === 'rectangle' ? (zone.depth ?? zone.radius * 2) : w; addShape(shape, zone.center, w, d, 0xf97316, 0.20); });
+        this.scene.add(group); this.populationPreview = group; this.renderer.render(this.scene, this.camera);
+    }
     /** Attach a draft-only translate gizmo to an authored scene entity proxy. */
     selectSceneEntityForTransform(
         position: { x: number; y: number; z: number },
