@@ -326,18 +326,21 @@ export class RenderSystem {
         position: { x: number; y: number; z: number },
         size: { x: number; y: number; z: number },
         onChange: (position: THREE.Vector3) => void,
+        showBounds = true,
     ) {
         this.detachObjectTransform();
+        // Population entities use the transform gizmo as a point handle; their
+        // spread/keep-out guides already communicate the relevant geometry.
         const geometry = new THREE.BoxGeometry(
-            Math.max(0.01, size.x),
-            Math.max(0.01, size.y),
-            Math.max(0.01, size.z),
+            showBounds ? Math.max(0.01, size.x) : 0.001,
+            showBounds ? Math.max(0.01, size.y) : 0.001,
+            showBounds ? Math.max(0.01, size.z) : 0.001,
         );
         const material = new THREE.MeshBasicMaterial({
             color: 0x818cf8,
             transparent: true,
-            opacity: 0.58,
-            wireframe: true,
+            opacity: showBounds ? 0.58 : 0,
+            wireframe: showBounds,
             depthTest: false,
             depthWrite: false,
         });
