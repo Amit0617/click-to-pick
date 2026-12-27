@@ -231,6 +231,7 @@ export class RenderSystem {
             this.renderer.render(this.scene, this.camera);
             return;
         }
+        this.detachObjectTransform();
         const group = new THREE.Group();
         const addShape = (shape: "circle" | "square" | "rectangle", center: readonly [number, number], width: number, depth: number, color: number, opacity: number) => {
             const geometry = shape === "circle" ? new THREE.CircleGeometry(width / 2, 64) : new THREE.PlaneGeometry(width, depth);
