@@ -14,13 +14,13 @@ export interface SceneComponentDefinition {
 export type SceneComponentToggles = Record<string, boolean>;
 
 export const SCENE_COMPONENTS: SceneComponentDefinition[] = [
-  { id: "stacking-cube-population", label: "Object population", description: "Generate movable objects using the configured distribution strategy.", defaultEnabled: true },
+  { id: "object-population", label: "Object population", description: "Generate movable objects using the configured distribution strategy.", defaultEnabled: true },
   { id: "stacking-destination", label: "Stacking destination", description: "Add the destination platform and its keep-out clearance.", defaultEnabled: true },
   { id: "single-pick-object", label: "Single object and tray", description: "Add the single-cube pick-and-place example and tray.", defaultEnabled: true },
 ];
 
 export const DEFAULT_SCENE_COMPONENTS: SceneComponentToggles = {
-  "stacking-cube-population": true,
+  "object-population": true,
   "stacking-destination": true,
   "single-pick-object": true,
 };
@@ -96,9 +96,9 @@ export function createDefaultWorkcellDefinition(
   const entities: SceneDefinition["entities"] = isStacking
     ? [
         {
-          id: "stacking-cube-population",
-          asset: "stacking-cube-population",
-          enabled: componentToggles["stacking-cube-population"] !== false,
+          id: "object-population",
+          asset: "object-population",
+          enabled: componentToggles["object-population"] !== false,
           pose: { position: [0, 0, (variationProfile.itemSize ?? 0.04) / 2] },
           parameters: {
             distribution: componentToggles["stacking-destination"] === false

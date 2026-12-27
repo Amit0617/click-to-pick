@@ -69,7 +69,7 @@ function physicalAttributes(parameters: Record<string, unknown>, fallback: strin
 export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
   const registry = new SceneAssetRegistry();
   const population: SceneAsset = {
-    id: "stacking-cube-population",
+    id: "object-population",
     kind: "population",
     label: "Object population",
     description: "A reproducible population of configurable objects using a selectable distribution strategy.",

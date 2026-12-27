@@ -29,9 +29,9 @@ interface RoboticsIDEProps {
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; onSelectSceneObject: (bodyId: number | null) => void;
-  onSelectSceneEntity: (position: { x: number; y: number; z: number }, size: { x: number; y: number; z: number }, onChange: (position: { x: number; y: number; z: number }) => void) => void;
+  onSelectSceneEntity: (position: { x: number; y: number; z: number }, size: { x: number; y: number; z: number }, onChange: (position: { x: number; y: number; z: number }) => void, showBounds?: boolean) => void;
   onUpdateSceneEntityTransform: (position: { x: number; y: number; z: number }) => void;
-  onUpdatePopulationPreview: (region: SpreadRegion | null, exclusions?: readonly CircleExclusion[], target?: "region" | "keep-out", mode?: "translate" | "scale", onChange?: (value: { center: [number, number]; scale: [number, number] }) => void) => void; objects: WorkspaceObject[];
+  onUpdatePopulationPreview: (region: SpreadRegion | null, exclusions?: readonly CircleExclusion[], target?: "region" | "keep-out", mode?: "translate" | "scale", onChange?: (value: { center: [number, number]; scale: [number, number] }) => void, height?: number) => void; objects: WorkspaceObject[];
   sceneXml: string; composedSceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
   sceneVariationProfile: SceneVariationProfile; sceneComponents: SceneComponentToggles; sceneDefinition: SceneDefinition;
   onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles, definition: SceneDefinition, authoredXml?: string) => Promise<boolean>;
@@ -90,7 +90,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [populationGizmoTarget, setPopulationGizmoTarget] = useState<"region" | "keep-out">("region");
   const [sceneDraft, setSceneDraft] = useState<SceneDefinition>(p.sceneDefinition);
   const [expandedPopulationIds, setExpandedPopulationIds] = useState<Set<string>>(
-    () => new Set(p.sceneDefinition.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id)),
+    () => new Set(p.sceneDefinition.entities.filter(entity => entity.asset === "object-population").map(entity => entity.id)),
   );
   const [assetCatalogExpanded, setAssetCatalogExpanded] = useState(true);
   const [assetFilter, setAssetFilter] = useState<"all" | "geometry" | "fixture" | "population">("all");
@@ -101,12 +101,12 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const prefix = `cube_${entityId.replace(/[^a-zA-Z0-9_]/g, "_")}_`;
     return p.objects.filter(object =>
       object.name.startsWith(prefix) ||
-      (entityId === "stacking-cube-population" && /^cube\d+$/.test(object.name)),
+      (entityId === "object-population" && /^cube\d+$/.test(object.name)),
     );
   };
   const groupedRuntimeBodyIds = new Set(
     sceneDefinition.entities
-      .filter(entity => entity.asset === "stacking-cube-population")
+      .filter(entity => entity.asset === "object-population")
       .flatMap(entity => getPopulationChildren(entity.id).map(object => object.bodyId)),
   );
   const looseRuntimeObjects = p.objects.filter(object => !groupedRuntimeBodyIds.has(object.bodyId));
@@ -268,11 +268,18 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     if (entity.asset === "drop-plate") return { x: Number(parameters.width ?? 0.3), y: Number(parameters.depth ?? 0.24), z: Number(parameters.thickness ?? 0.012) };
     if (entity.asset === "container-bin" || entity.asset === "work-surface") return { x: Number(parameters.width ?? 0.8), y: Number(parameters.depth ?? 0.6), z: Number(entity.asset === "work-surface" ? Number(parameters.height ?? 0.04) + Number(parameters.legHeight ?? 0.7) : parameters.height ?? 0.16) };
     if (entity.asset === "stacking-destination") return { x: Number(parameters.sizeX ?? 0.2), y: Number(parameters.sizeY ?? 0.2), z: Number(parameters.sizeZ ?? 0.01) };
-    if (entity.asset === "stacking-cube-population") return { x: 0.5, y: 0.5, z: 0.08 };
     return { x: 0.2, y: 0.2, z: 0.05 };
   };
+  const nonPopulationParams = selectedSceneEntity?.asset === "object-population"
+    ? null
+    : selectedSceneEntity?.parameters;
   useEffect(() => {
     if (!inspectorVisible) {
+      p.onSelectSceneObject(null);
+      return;
+    }
+    if (selectedSceneEntity?.asset === "object-population") {
+      // Population entities use only the spread-region / keep-out gizmo.
       p.onSelectSceneObject(null);
       return;
     }
@@ -287,16 +294,16 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             ? { ...item, pose: { ...item.pose, position: [next.x, next.y, next.z] as [number, number, number] } }
             : item),
         })),
-        selectedSceneEntity.asset !== "stacking-cube-population",
+        true,
       );
     } else if (selectedBody !== null) {
       p.onSelectSceneObject(selectedBody);
     } else {
       p.onSelectSceneObject(null);
     }
-  }, [selectedSceneEntity?.id, selectedSceneEntity?.parameters, selectedBody, inspectorVisible]);
+  }, [selectedSceneEntity?.id, selectedSceneEntity?.asset, nonPopulationParams, selectedBody, inspectorVisible]);
   useEffect(() => {
-    const isPopulation = selectedSceneEntity?.asset === "stacking-cube-population" && inspectorVisible && tab === "scene";
+    const isPopulation = selectedSceneEntity?.asset === "object-population" && inspectorVisible && tab === "scene";
     if (!isPopulation || !selectedSceneEntity) {
       p.onUpdatePopulationPreview(null);
       return;
@@ -313,15 +320,25 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       radius: profile.spawnRegion.maxRadius,
       innerRadius: profile.spawnRegion.minRadius,
     };
+    const origin = selectedSceneEntity.pose?.position ?? [0, 0, 0];
+    const displayRegion: SpreadRegion = {
+      ...region,
+      center: [region.center[0] + origin[0], region.center[1] + origin[1]],
+    };
+    const displayZones = (profile.keepOutZones ?? []).map(zone => ({
+      ...zone,
+      center: [zone.center[0] + origin[0], zone.center[1] + origin[1]] as [number, number],
+    }));
     const updateFromGizmo = (value: { center: [number, number]; scale: [number, number] }) => {
+      const localCenter: [number, number] = [value.center[0] - origin[0], value.center[1] - origin[1]];
       // Keep-out coordinates are absolute in the scene draft. Moving one must
       // not mutate the spread region's centre.
       const nextRegion = populationGizmoTarget === "region"
-        ? { ...region, center: value.center }
+        ? { ...region, center: localCenter }
         : region;
       const zones = [...(profile.keepOutZones ?? [])];
       if (populationGizmoTarget === "keep-out" && zones[0]) {
-        zones[0] = { ...zones[0], center: value.center };
+        zones[0] = { ...zones[0], center: localCenter };
       }
       const nextProfile = { ...profile, spreadRegion: nextRegion, keepOutZones: zones };
       setSceneDraft(current => ({
@@ -331,14 +348,14 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           : entity),
       }));
     };
-    p.onUpdatePopulationPreview(region, profile.keepOutZones ?? [], populationGizmoTarget, "translate", updateFromGizmo);
+    p.onUpdatePopulationPreview(displayRegion, displayZones, populationGizmoTarget, "translate", updateFromGizmo, origin[2]);
     return () => p.onUpdatePopulationPreview(null);
-  }, [selectedSceneEntity?.id, selectedSceneEntity?.parameters?.distribution, selectedSceneEntity?.parameters?.profile, inspectorVisible, tab, populationGizmoTarget]);
+  }, [selectedSceneEntity?.id, selectedSceneEntity?.asset, selectedSceneEntity?.parameters?.distribution, selectedSceneEntity?.parameters?.profile, selectedSceneEntity?.pose?.position?.[0], selectedSceneEntity?.pose?.position?.[1], selectedSceneEntity?.pose?.position?.[2], inspectorVisible, tab, populationGizmoTarget]);
   useEffect(() => {
-    if (!selectedSceneEntity || !inspectorVisible) return;
+    if (!selectedSceneEntity || selectedSceneEntity.asset === "object-population" || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
     p.onUpdateSceneEntityTransform({ x: position[0], y: position[1], z: position[2] });
-  }, [selectedSceneEntity?.pose?.position?.[0], selectedSceneEntity?.pose?.position?.[1], selectedSceneEntity?.pose?.position?.[2], inspectorVisible]);
+  }, [selectedSceneEntity?.asset, selectedSceneEntity?.pose?.position?.[0], selectedSceneEntity?.pose?.position?.[1], selectedSceneEntity?.pose?.position?.[2], inspectorVisible]);
   const updateSelectedParameter = (key: string, value: unknown) => {
     if (!selectedSceneEntity) return;
     setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id === selectedSceneEntity.id ? { ...entity, parameters: { ...(entity.parameters ?? {}), [key]: value } } : entity) }));
@@ -348,11 +365,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const count = Math.max(1, Math.min(99, Math.floor(quantity)));
     const stamp = Date.now().toString(36);
     const ids = Array.from({ length: count }, (_, index) => `${assetId}-${stamp}-${index + 1}`);
-    if (assetId === "stacking-cube-population") {
+    if (assetId === "object-population") {
       setExpandedPopulationIds(current => new Set([...current, ...ids]));
     }
     const defaults: Record<string, Record<string, unknown>> = {
-      "stacking-cube-population": { distribution: structuredClone(variationDraft) },
+      "object-population": { distribution: structuredClone(variationDraft) },
       "stacking-destination": { sizeX: 0.2, sizeY: 0.2, sizeZ: 0.01, color: "#4d4d4d", alpha: 1 },
       "primitive-box": { sizeX: 0.1, sizeY: 0.1, sizeZ: 0.1, color: "#8c9eb8", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
       "primitive-cylinder": { radius: 0.05, height: 0.1, color: "#9e947c", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
@@ -361,13 +378,13 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       "container-bin": { width: 0.36, depth: 0.28, height: 0.16, wallThickness: 0.008, itemCount: 0, itemShape: "box", itemSize: 0.035, itemSpacing: 0.004, color: "#52677f", alpha: 1, friction: 1.2, itemMass: 0.04, itemFriction: 1.5, itemColor: "#299dcf", itemAlpha: 1 },
       "work-surface": { width: 0.8, depth: 0.6, height: 0.04, legHeight: 0.7, color: "#6b7280", alpha: 1, friction: 1.2 },
     };
-    const centerZ: Record<string, number> = { "stacking-cube-population": (variationDraft.itemSize ?? 0.04) / 2, "primitive-box": 0.05, "primitive-cylinder": 0.05, "primitive-sphere": 0.05, "drop-plate": 0.006, "container-bin": 0, "work-surface": 0 };
+    const centerZ: Record<string, number> = { "object-population": (variationDraft.itemSize ?? 0.04) / 2, "primitive-box": 0.05, "primitive-cylinder": 0.05, "primitive-sphere": 0.05, "drop-plate": 0.006, "container-bin": 0, "work-surface": 0 };
     const entities = ids.map(id => ({
       id,
       asset: assetId,
       enabled: true,
       pose: { position: [0, 0, centerZ[assetId] ?? 0] as [number, number, number] },
-      parameters: assetId === "stacking-cube-population"
+      parameters: assetId === "object-population"
         ? { distribution: structuredClone(variationDraft) }
         : structuredClone(defaults[assetId] ?? {}),
     }));
@@ -402,7 +419,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     setSelectedSceneVersionId(version.id);
     setSceneVersionNotice(`Restoring “${version.name}”…`);
     setSceneDraft(version.scene);
-    setExpandedPopulationIds(new Set(version.scene.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id)));
+    setExpandedPopulationIds(new Set(version.scene.entities.filter(entity => entity.asset === "object-population").map(entity => entity.id)));
     setVariationDraft(version.variation);
     setComponentDraft(version.components);
     setSelectedSceneEntityId(null);
@@ -507,12 +524,12 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             </div>
             <div className={"border-t " + line}>
               {savedSceneVersions.length ? <div className="max-h-36 overflow-y-auto custom-scrollbar divide-y divide-[var(--app-border)]">
-                <button onClick={() => { setSelectedSceneVersionId(null); setExpandedPopulationIds(new Set(sceneDefinition.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id))); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={!isSceneVersionPreview} className={"w-full px-3 py-2 text-left " + (!isSceneVersionPreview ? "bg-indigo-500/10" : "hover:bg-[var(--app-hover)]")}>
+                <button onClick={() => { setSelectedSceneVersionId(null); setExpandedPopulationIds(new Set(sceneDefinition.entities.filter(entity => entity.asset === "object-population").map(entity => entity.id))); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={!isSceneVersionPreview} className={"w-full px-3 py-2 text-left " + (!isSceneVersionPreview ? "bg-indigo-500/10" : "hover:bg-[var(--app-hover)]")}>
                   <span className={"block text-[10px] font-medium " + (!isSceneVersionPreview ? "text-indigo-500" : "")}>Current scene</span>
                   <span className={"block text-[9px] mt-0.5 " + subtle}>{sceneDefinition.id} · active draft</span>
                 </button>
                 {savedSceneVersions.map(version => <div key={version.id} className={"flex items-center gap-1 px-2 py-1.5 " + (selectedSceneVersionId === version.id ? "bg-indigo-500/10" : "")}>
-                  <button onClick={() => { setSelectedSceneVersionId(version.id); setExpandedPopulationIds(new Set(version.scene.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id))); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={selectedSceneVersionId === version.id} className="min-w-0 flex-1 text-left px-1 py-1">
+                  <button onClick={() => { setSelectedSceneVersionId(version.id); setExpandedPopulationIds(new Set(version.scene.entities.filter(entity => entity.asset === "object-population").map(entity => entity.id))); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={selectedSceneVersionId === version.id} className="min-w-0 flex-1 text-left px-1 py-1">
                     <span className={"block truncate text-[10px] font-medium " + (selectedSceneVersionId === version.id ? "text-indigo-500" : "")}>{version.name}</span>
                     <span className={"block text-[9px] mt-0.5 " + subtle}>{new Date(version.createdAt).toLocaleString()}</span>
                   </button>
@@ -538,7 +555,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               {hierarchyScene.entities.map(entity => {
                 const asset = DEFAULT_ASSET_CATALOG.find(item => item.id === entity.asset);
                 const active = !isSceneVersionPreview && selectedSceneEntityId === entity.id;
-                const isPopulation = entity.asset === "stacking-cube-population";
+                const isPopulation = entity.asset === "object-population";
                 const populationProfile = (entity.parameters?.distribution ?? entity.parameters?.profile) as { objectCount?: number } | undefined;
                 const children = isPopulation && !isSceneVersionPreview ? getPopulationChildren(entity.id) : [];
                 const previewChildCount = isPopulation ? Math.max(0, Math.floor(populationProfile?.objectCount ?? selectedSceneVersion?.variation.objectCount ?? 0)) : 0;
@@ -546,7 +563,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 return <div key={entity.id}>
                   <div className={"pl-7 pr-1 py-1 rounded flex items-center gap-1 " + (active ? "bg-indigo-500/15" : "hover:bg-[var(--app-hover)]")}>
                     <button
-                      aria-label={isPopulation ? (expanded ? "Collapse cube population" : "Expand cube population") : undefined}
+                      aria-label={isPopulation ? (expanded ? "Collapse object population" : "Expand object population") : undefined}
                       aria-expanded={isPopulation ? expanded : undefined}
                       disabled={!isPopulation}
                       onClick={() => setExpandedPopulationIds(current => {
@@ -563,7 +580,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   </div>
                   {isPopulation && expanded && <div className="ml-10 border-l border-[var(--app-border)] pl-2">
                     {isSceneVersionPreview
-                      ? Array.from({ length: previewChildCount }, (_, index) => <div key={index} className={"px-2 py-1.5 flex items-center gap-2 text-[10px] " + subtle}><Box size={11}/><span>Cube {index + 1}</span></div>)
+                      ? Array.from({ length: previewChildCount }, (_, index) => <div key={index} className={"px-2 py-1.5 flex items-center gap-2 text-[10px] " + subtle}><Box size={11}/><span>Item {index + 1}</span></div>)
                       : children.map(object => <button key={object.bodyId} onClick={() => { activateScenePanel(); setSelectedBody(object.bodyId); setSelectedSceneEntityId(null); p.onSelectSceneObject(object.bodyId); }} className={"w-full text-left px-2 py-1.5 rounded flex items-center gap-2 text-[10px] " + (selectedBody === object.bodyId ? "bg-indigo-500/15 text-indigo-500" : "hover:bg-[var(--app-hover)] " + subtle)}>
                           <Box size={11}/><span className="truncate flex-1">{object.name}</span><span className="text-[9px] opacity-60">#{object.bodyId}</span>
                         </button>)}
@@ -587,7 +604,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <SceneAssetPalette
                 assets={DEFAULT_ASSET_CATALOG.filter(asset => asset.id !== "single-pick-object" && asset.id !== "stacking-destination" && (assetFilter === "all" || asset.kind === assetFilter)).map(asset => ({
                   ...asset,
-                  count: asset.id === "stacking-cube-population"
+                  count: asset.id === "object-population"
                     ? sceneDefinition.entities.filter(entity => entity.asset === asset.id && entity.enabled !== false).reduce((total, entity) => {
                         const profile = (entity.parameters?.distribution ?? entity.parameters?.profile) as { objectCount?: unknown } | undefined;
                         return total + (typeof profile?.objectCount === "number" ? profile.objectCount : 0);
@@ -685,15 +702,15 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs">
           {selectedSceneEntity ? <>
             <div><div className="font-semibold text-[12px] truncate">{selectedSceneEntity.id}</div><div className={"text-[9px] mt-1 " + subtle}>{selectedSceneAsset?.label ?? selectedSceneEntity.asset} · {selectedSceneAsset?.kind ?? "entity"}</div></div>
-            <section className="space-y-2">
+            {selectedSceneEntity.asset !== "object-population" && <section className="space-y-2">
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Transform · metres</div>
               <div className="grid grid-cols-3 gap-2">{(["x","y","z"] as const).map((axis, index) => <label key={axis} className={"text-[9px] uppercase " + subtle}>{axis}<input type="number" step="0.01" value={selectedSceneEntity.pose?.position?.[index] ?? 0} onChange={event => { const value = Number(event.target.value) || 0; setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id !== selectedSceneEntity.id ? entity : { ...entity, pose: { ...entity.pose, position: (["x","y","z"] as const).map((_, i) => i === index ? value : entity.pose?.position?.[i] ?? 0) as [number, number, number] } }) })); }} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
-            </section>
+            </section>}
             {selectedParameterFields.length > 0 && <section className={"border-t pt-3 space-y-2 " + line}>
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Geometry</div>
               <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min="0" step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? 0)} onChange={event => updateSelectedParameter(field.key, Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
             </section>}
-            {selectedSceneEntity.asset === "stacking-cube-population" && (() => {
+            {selectedSceneEntity.asset === "object-population" && (() => {
               const profile = (selectedSceneEntity.parameters?.distribution ?? selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile;
               const region = profile.spreadRegion ?? { shape: "circle" as const, center: profile.spawnRegion.center, radius: profile.spawnRegion.maxRadius, innerRadius: profile.spawnRegion.minRadius };
               const keepOut = profile.keepOutZones[0] ?? null;
@@ -739,6 +756,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                       : <>{field("Width · m", region.width, value => patch({ spreadRegion: { ...region, width: Math.max(0.01, value) } }))}{field("Length · m", region.depth, value => patch({ spreadRegion: { ...region, depth: Math.max(0.01, value) } }))}</>}
                   {field("Center X · m", region.center[0], value => patch({ spreadRegion: { ...region, center: [value, region.center[1]] as [number,number] } }))}
                   {field("Center Y · m", region.center[1], value => patch({ spreadRegion: { ...region, center: [region.center[0], value] as [number,number] } }))}
+                  {field("Spawn height Z · m", selectedSceneEntity.pose?.position?.[2] ?? 0, value => setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id !== selectedSceneEntity.id ? entity : { ...entity, pose: { ...entity.pose, position: [entity.pose?.position?.[0] ?? 0, entity.pose?.position?.[1] ?? 0, value] as [number, number, number] } }) })))}
                 </div>)}
                 {section("Keep-out zone", "Exclude an optional area positioned relative to the spread-region centre.", <div className="grid grid-cols-2 gap-2">
                   {selectField("Zone", keepOut ? keepOut.shape ?? "circle" : "none", value => {

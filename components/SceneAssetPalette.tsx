@@ -29,7 +29,7 @@ function makePreview(id: string): THREE.Group {
     group.add(mesh);
   };
 
-  if (id === "stacking-cube-population") {
+  if (id === "object-population") {
     for (let i = 0; i < 7; i++) {
       const mat = material([0x4e9bb8, 0x6ca77b, 0xc18d62][i % 3]);
       const geometry = i % 3 === 1

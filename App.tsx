@@ -934,10 +934,11 @@ export function App() {
     position: { x: number; y: number; z: number },
     size: { x: number; y: number; z: number },
     onChange: (position: { x: number; y: number; z: number }) => void,
+    showBounds = true,
   ) => {
     simRef.current?.renderSys.selectSceneEntityForTransform(position, size, next => {
       onChange({ x: next.x, y: next.y, z: next.z });
-    });
+    }, showBounds);
   };
 
   const handleUpdateSceneEntityTransform = (position: { x: number; y: number; z: number }) => {
@@ -950,8 +951,9 @@ export function App() {
     target: "region" | "keep-out" = "region",
     mode: "translate" | "scale" = "translate",
     onChange?: (value: { center: [number, number]; scale: [number, number] }) => void,
+    height = 0,
   ) => {
-    simRef.current?.renderSys.setPopulationPlacementPreview(region, exclusions, target, mode, onChange);
+    simRef.current?.renderSys.setPopulationPlacementPreview(region, exclusions, target, mode, onChange, height);
   };
 
   const handleMoveSceneObject = (bodyId: number, position: { x: number; y: number; z: number }) => {
