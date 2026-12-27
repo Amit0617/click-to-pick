@@ -685,7 +685,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     <div className="pointer-events-auto relative flex-1 min-w-0">
       <IDEWorkbench
         context={{
-          dark, theme: dockTheme, sceneContainerRef: p.sceneContainerRef, objectCount: p.objects.length,
+          dark, theme: dockTheme, sceneContainerRef: p.sceneContainerRef,
           sceneXml: p.sceneXml, composedSceneXml: p.composedSceneXml, onReloadScene: p.onReloadScene, sceneNotice: p.sceneNotice,
           workflowRunning: p.workflowRunning, workflowDraft: p.workflowDraft,
           workflowNotice: p.workflowNotice, onWorkflowDraftChange: p.onWorkflowDraftChange,

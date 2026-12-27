@@ -13,7 +13,6 @@ export interface IDEWorkbenchProps {
   dark: boolean;
   theme: (typeof DOCK_THEMES)[DockThemeName];
   sceneContainerRef: (element: HTMLDivElement | null) => void;
-  objectCount: number;
   sceneXml: string;
   composedSceneXml: string;
   onReloadScene: (xml: string) => Promise<void>;
@@ -40,14 +39,6 @@ function SceneViewportPanel() {
   const p = useWorkbench();
   return <div className="relative h-full w-full overflow-hidden">
     <div ref={p.sceneContainerRef} className="robotics-viewport-bg absolute inset-0"/>
-    <div className="pointer-events-none absolute top-3 right-4 flex gap-2">
-      <span className="robotics-viewport-chip rounded border px-2 py-1 text-[9px] backdrop-blur">3D VIEWPORT</span>
-      <span className="robotics-viewport-chip rounded border px-2 py-1 text-[9px] backdrop-blur">Orbit · Pan · Zoom</span>
-    </div>
-    <div className="pointer-events-none absolute bottom-3 left-4 flex gap-2">
-      <span className="robotics-viewport-chip rounded border px-2 py-1 text-[9px] backdrop-blur">WORLD · METRES</span>
-      <span className="robotics-viewport-chip rounded border px-2 py-1 text-[9px] backdrop-blur">{p.objectCount} OBJECTS</span>
-    </div>
   </div>;
 }
 
