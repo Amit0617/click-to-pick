@@ -31,7 +31,7 @@ interface RoboticsIDEProps {
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; onSelectSceneObject: (bodyId: number | null) => void;
   onSelectSceneEntity: (position: { x: number; y: number; z: number }, size: { x: number; y: number; z: number }, onChange: (position: { x: number; y: number; z: number }) => void) => void;
   onUpdateSceneEntityTransform: (position: { x: number; y: number; z: number }) => void;
-  onUpdatePopulationPreview: (region: SpreadRegion | null, exclusions?: readonly CircleExclusion[]) => void; objects: WorkspaceObject[];
+  onUpdatePopulationPreview: (region: SpreadRegion | null, exclusions?: readonly CircleExclusion[], target?: "region" | "keep-out", mode?: "translate" | "scale", onChange?: (value: { center: [number, number]; scale: [number, number] }) => void) => void; objects: WorkspaceObject[];
   sceneXml: string; composedSceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
   sceneVariationProfile: SceneVariationProfile; sceneComponents: SceneComponentToggles; sceneDefinition: SceneDefinition;
   onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles, definition: SceneDefinition, authoredXml?: string) => Promise<boolean>;
@@ -86,7 +86,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [variationDraft, setVariationDraft] = useState<SceneVariationProfile>(p.sceneVariationProfile);
   const [componentDraft, setComponentDraft] = useState<SceneComponentToggles>({ ...p.sceneComponents });
   const [applyingComposition, setApplyingComposition] = useState(false);
-  const [selectedSceneEntityId, setSelectedSceneEntityId] = useState<string | null>(null);
+  const [selectedSceneEntityId, setSelectedSceneEntityId] = useState<string | null>(null);\n  const [populationGizmoTarget, setPopulationGizmoTarget] = useState<"region" | "keep-out">("region");\n  const [populationGizmoMode, setPopulationGizmoMode] = useState<"translate" | "scale">("translate");
   const [sceneDraft, setSceneDraft] = useState<SceneDefinition>(p.sceneDefinition);
   const [expandedPopulationIds, setExpandedPopulationIds] = useState<Set<string>>(
     () => new Set(p.sceneDefinition.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id)),
@@ -311,16 +311,35 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       radius: profile.spawnRegion.maxRadius,
       innerRadius: profile.spawnRegion.minRadius,
     };
-    p.onUpdatePopulationPreview(region, profile.keepOutZones ?? []);
+    const updateFromGizmo = (value: { center: [number, number]; scale: [number, number] }) => {
+      const nextRegion = { ...region };
+      const zones = [...(profile.keepOutZones ?? [])];
+      if (populationGizmoTarget === "region") {
+        nextRegion.center = value.center;
+        if (populationGizmoMode === "scale") {
+          if (nextRegion.shape === "circle") nextRegion.radius *= Math.max(value.scale[0], value.scale[1]);
+          else if (nextRegion.shape === "square") nextRegion.size *= Math.max(value.scale[0], value.scale[1]);
+          else { nextRegion.width *= value.scale[0]; nextRegion.depth *= value.scale[1]; }
+        }
+      } else if (zones[0]) {
+        zones[0] = { ...zones[0], center: value.center };
+        if (populationGizmoMode === "scale") {
+          if ((zones[0].shape ?? "circle") === "circle") zones[0].radius *= Math.max(value.scale[0], value.scale[1]);
+          else if (zones[0].shape === "square") { zones[0].size = (zones[0].size ?? zones[0].radius * 2) * Math.max(value.scale[0], value.scale[1]); zones[0].radius = (zones[0].size ?? 0) / 2; }
+          else { zones[0].width = (zones[0].width ?? zones[0].radius * 2) * value.scale[0]; zones[0].depth = (zones[0].depth ?? zones[0].radius * 2) * value.scale[1]; }
+        }
+      }
+      const nextProfile = { ...profile, spreadRegion: nextRegion, keepOutZones: zones };
+      setSceneDraft(current => ({
+        ...current,
+        entities: current.entities.map(entity => entity.id === selectedSceneEntity.id
+          ? { ...entity, parameters: { ...(entity.parameters ?? {}), distribution: nextProfile } }
+          : entity),
+      }));
+    };
+    p.onUpdatePopulationPreview(region, profile.keepOutZones ?? [], populationGizmoTarget, populationGizmoMode, updateFromGizmo);
     return () => p.onUpdatePopulationPreview(null);
-  }, [
-    selectedSceneEntity?.id,
-    selectedSceneEntity?.parameters?.distribution,
-    selectedSceneEntity?.parameters?.profile,
-    inspectorVisible,
-    tab,
-    variationDraft,
-  ]);
+  }, [selectedSceneEntity?.id, inspectorVisible, tab, populationGizmoTarget, populationGizmoMode]);
   useEffect(() => {
     if (!selectedSceneEntity || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
