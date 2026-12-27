@@ -1125,6 +1125,7 @@ export function App() {
             onSelectSceneObject={handleSelectSceneObject}
             onSelectSceneEntity={handleSelectSceneEntity}
             onUpdateSceneEntityTransform={handleUpdateSceneEntityTransform}
+            onUpdatePopulationPreview={handleUpdatePopulationPreview}
             workflowRunning={executionSnapshot?.isRunning ?? false}
             targetCount={detectedCount}
             workflowDraft={workflowDraft}
