@@ -664,8 +664,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               };
               const regionWidth = region.shape === "circle" ? region.radius * 2 : region.shape === "square" ? region.size : region.width;
               const regionDepth = region.shape === "circle" ? region.radius * 2 : region.shape === "square" ? region.size : region.depth;
-              const keepWidth = keepOut ? (keepOut.shape === "circle" ? keepOut.radius * 2 : keepOut.shape === "square" ? (keepOut.size ?? keepOut.radius * 2) : (keepOut.width ?? keepOut.radius * 2)) : 0;
-              const keepDepth = keepOut ? (keepOut.shape === "circle" ? keepOut.radius * 2 : keepOut.shape === "square" ? (keepOut.size ?? keepOut.radius * 2) : (keepOut.depth ?? keepOut.radius * 2)) : 0;
+              const keepOutShape = keepOut?.shape ?? "circle";
+              const keepWidth = keepOut ? (keepOutShape === "circle" ? keepOut.radius * 2 : keepOutShape === "square" ? (keepOut.size ?? keepOut.radius * 2) : (keepOut.width ?? keepOut.radius * 2)) : 0;
+              const keepDepth = keepOut ? (keepOutShape === "circle" ? keepOut.radius * 2 : keepOutShape === "square" ? (keepOut.size ?? keepOut.radius * 2) : (keepOut.depth ?? keepOut.radius * 2)) : 0;
               const extentX = Math.max(regionWidth / 2, keepOut ? Math.abs(keepOut.center[0] - region.center[0]) + keepWidth / 2 : 0, 0.05);
               const extentY = Math.max(regionDepth / 2, keepOut ? Math.abs(keepOut.center[1] - region.center[1]) + keepDepth / 2 : 0, 0.05);
               const previewScale = Math.min(104 / extentX, 62 / extentY);
@@ -681,9 +682,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {region.shape === "circle"
                     ? <><circle cx={px(region.center[0])} cy={py(region.center[1])} r={Math.max(1, region.radius * previewScale)} fill="#38bdf8" fillOpacity="0.12" stroke="#38bdf8" strokeWidth="1.5"/>{(region.innerRadius ?? 0) > 0 && <circle cx={px(region.center[0])} cy={py(region.center[1])} r={(region.innerRadius ?? 0) * previewScale} fill="currentColor" fillOpacity="0.08" stroke="#38bdf8" strokeOpacity="0.75" strokeDasharray="3 3" strokeWidth="1.2"/>}</>
                     : <rect x={px(region.center[0]) - regionWidth * previewScale / 2} y={py(region.center[1]) - regionDepth * previewScale / 2} width={regionWidth * previewScale} height={regionDepth * previewScale} rx={region.shape === "square" ? 2 : 1} fill="#38bdf8" fillOpacity="0.12" stroke="#38bdf8" strokeWidth="1.5"/>}
-                  {keepOut && (keepOut.shape === "circle"
+                  {keepOut && (keepOutShape === "circle"
                     ? <circle cx={px(keepOut.center[0])} cy={py(keepOut.center[1])} r={keepOut.radius * previewScale} fill="#f97316" fillOpacity="0.24" stroke="#f97316" strokeWidth="1.5" strokeDasharray="4 2"/>
-                    : <rect x={px(keepOut.center[0]) - keepWidth * previewScale / 2} y={py(keepOut.center[1]) - keepDepth * previewScale / 2} width={keepWidth * previewScale} height={keepDepth * previewScale} rx={keepOut.shape === "square" ? 2 : 1} fill="#f97316" fillOpacity="0.24" stroke="#f97316" strokeWidth="1.5" strokeDasharray="4 2"/> )}
+                    : <rect x={px(keepOut.center[0]) - keepWidth * previewScale / 2} y={py(keepOut.center[1]) - keepDepth * previewScale / 2} width={keepWidth * previewScale} height={keepDepth * previewScale} rx={keepOutShape === "square" ? 2 : 1} fill="#f97316" fillOpacity="0.24" stroke="#f97316" strokeWidth="1.5" strokeDasharray="4 2"/> )}
                   <circle cx={px(region.center[0])} cy={py(region.center[1])} r="2.5" fill="#38bdf8"/>
                   {keepOut && <><path d={`M ${px(keepOut.center[0])-3} ${py(keepOut.center[1])} h 6 M ${px(keepOut.center[0])} ${py(keepOut.center[1])-3} v 6`} stroke="#f97316" strokeWidth="1.5" strokeLinecap="round"/><text x={Math.min(224, px(keepOut.center[0])+5)} y={Math.max(12, py(keepOut.center[1])-5)} fill="#f97316" fontSize="8">Excluded</text></>}
                   <text x="8" y="144" fill="currentColor" opacity="0.45" fontSize="8">X →</text><text x="8" y="12" fill="currentColor" opacity="0.45" fontSize="8">Y ↑</text>
