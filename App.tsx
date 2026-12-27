@@ -944,8 +944,14 @@ export function App() {
     simRef.current?.renderSys.updateSceneEntityTransform(position);
   };
 
-  const handleUpdatePopulationPreview = (region: SpreadRegion | null, exclusions: readonly CircleExclusion[] = []) => {
-    simRef.current?.renderSys.setPopulationPlacementPreview(region, exclusions);
+  const handleUpdatePopulationPreview = (
+    region: SpreadRegion | null,
+    exclusions: readonly CircleExclusion[] = [],
+    target: "region" | "keep-out" = "region",
+    mode: "translate" | "scale" = "translate",
+    onChange?: (value: { center: [number, number]; scale: [number, number] }) => void,
+  ) => {
+    simRef.current?.renderSys.setPopulationPlacementPreview(region, exclusions, target, mode, onChange);
   };
 
   const handleMoveSceneObject = (bodyId: number, position: { x: number; y: number; z: number }) => {
