@@ -48,6 +48,8 @@ export class RenderSystem {
     private workspaceOffsetPx = 0;
     private resizeObserver: ResizeObserver;
     private objectTransform: TransformControls | null = null;
+    private populationTransform: TransformControls | null = null;
+    private populationGizmoProxy: THREE.Mesh | null = null;
     private sceneEntityProxy: THREE.Mesh | null = null;
     private populationPreview: THREE.Group | null = null;
 
@@ -227,11 +229,11 @@ export class RenderSystem {
             this.populationPreview = null;
         }
         if (!region) {
-            if (this.objectTransform?.object?.userData.populationGizmo) this.detachObjectTransform();
+            this.detachPopulationTransform();
             this.renderer.render(this.scene, this.camera);
             return;
         }
-        this.detachObjectTransform();
+        this.detachPopulationTransform();
         const group = new THREE.Group();
         const regionVisual = new THREE.Group();
         const keepOutVisual = new THREE.Group();
@@ -298,10 +300,27 @@ export class RenderSystem {
         });
         this.scene.add(control.getHelper());
         control.attach(proxy);
-        this.sceneEntityProxy = proxy;
-        this.objectTransform = control;
+        this.populationGizmoProxy = proxy;
+        this.populationTransform = control;
         this.renderer.render(this.scene, this.camera);
     }
+
+    private detachPopulationTransform() {
+        if (this.populationTransform) {
+            this.populationTransform.detach();
+            this.scene.remove(this.populationTransform.getHelper());
+            this.populationTransform.dispose();
+            this.populationTransform = null;
+        }
+        if (this.populationGizmoProxy) {
+            this.scene.remove(this.populationGizmoProxy);
+            this.populationGizmoProxy.geometry.dispose();
+            (this.populationGizmoProxy.material as THREE.Material).dispose();
+            this.populationGizmoProxy = null;
+        }
+        this.controls.enabled = true;
+    }
+
     /** Attach a draft-only translate gizmo to an authored scene entity proxy. */
     selectSceneEntityForTransform(
         position: { x: number; y: number; z: number },
@@ -374,6 +393,7 @@ export class RenderSystem {
     }
 
     detachObjectTransform() {
+        this.detachPopulationTransform();
         if (!this.objectTransform) return;
         this.objectTransform.detach();
         this.scene.remove(this.objectTransform.getHelper());
