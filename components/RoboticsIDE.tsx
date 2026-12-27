@@ -316,7 +316,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       const zones = [...(profile.keepOutZones ?? [])];
       if (populationGizmoTarget === "region") {
         if (populationGizmoMode === "scale") {
-          if (nextRegion.shape === "circle") nextRegion.radius *= Math.max(value.scale[0], value.scale[1]);
+          if (nextRegion.shape === "circle") { const factor = Math.max(value.scale[0], value.scale[1]); nextRegion.radius *= factor; if (nextRegion.innerRadius !== undefined) nextRegion.innerRadius *= factor; }
           else if (nextRegion.shape === "square") nextRegion.size *= Math.max(value.scale[0], value.scale[1]);
           else { nextRegion.width *= value.scale[0]; nextRegion.depth *= value.scale[1]; }
         }
@@ -340,7 +340,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     return () => p.onUpdatePopulationPreview(null);
   }, [selectedSceneEntity?.id, selectedSceneEntity?.parameters?.distribution, selectedSceneEntity?.parameters?.profile, inspectorVisible, tab, populationGizmoTarget, populationGizmoMode]);
   useEffect(() => {
-    if (!selectedSceneEntity || !inspectorVisible) return;
+    if (!selectedSceneEntity || !inspectorVisible || selectedSceneEntity.asset === "stacking-cube-population") return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
     p.onUpdateSceneEntityTransform({ x: position[0], y: position[1], z: position[2] });
   }, [selectedSceneEntity?.pose?.position?.[0], selectedSceneEntity?.pose?.position?.[1], selectedSceneEntity?.pose?.position?.[2], inspectorVisible]);
