@@ -88,7 +88,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [applyingComposition, setApplyingComposition] = useState(false);
   const [selectedSceneEntityId, setSelectedSceneEntityId] = useState<string | null>(null);
   const [populationGizmoTarget, setPopulationGizmoTarget] = useState<"region" | "keep-out">("region");
-  const [populationGizmoMode, setPopulationGizmoMode] = useState<"translate" | "scale">("translate");
   const [sceneDraft, setSceneDraft] = useState<SceneDefinition>(p.sceneDefinition);
   const [expandedPopulationIds, setExpandedPopulationIds] = useState<Set<string>>(
     () => new Set(p.sceneDefinition.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id)),
@@ -314,21 +313,14 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       innerRadius: profile.spawnRegion.minRadius,
     };
     const updateFromGizmo = (value: { center: [number, number]; scale: [number, number] }) => {
-      const nextRegion = { ...region, center: value.center };
+      // Keep-out coordinates are absolute in the scene draft. Moving one must
+      // not mutate the spread region's centre.
+      const nextRegion = populationGizmoTarget === "region"
+        ? { ...region, center: value.center }
+        : region;
       const zones = [...(profile.keepOutZones ?? [])];
-      if (populationGizmoTarget === "region") {
-        if (populationGizmoMode === "scale") {
-          if (nextRegion.shape === "circle") { const factor = Math.max(value.scale[0], value.scale[1]); nextRegion.radius *= factor; if (nextRegion.innerRadius !== undefined) nextRegion.innerRadius *= factor; }
-          else if (nextRegion.shape === "square") nextRegion.size *= Math.max(value.scale[0], value.scale[1]);
-          else { nextRegion.width *= value.scale[0]; nextRegion.depth *= value.scale[1]; }
-        }
-      } else if (zones[0]) {
+      if (populationGizmoTarget === "keep-out" && zones[0]) {
         zones[0] = { ...zones[0], center: value.center };
-        if (populationGizmoMode === "scale") {
-          if ((zones[0].shape ?? "circle") === "circle") zones[0].radius *= Math.max(value.scale[0], value.scale[1]);
-          else if (zones[0].shape === "square") { zones[0].size = (zones[0].size ?? zones[0].radius * 2) * Math.max(value.scale[0], value.scale[1]); zones[0].radius = (zones[0].size ?? 0) / 2; }
-          else { zones[0].width = (zones[0].width ?? zones[0].radius * 2) * value.scale[0]; zones[0].depth = (zones[0].depth ?? zones[0].radius * 2) * value.scale[1]; }
-        }
       }
       const nextProfile = { ...profile, spreadRegion: nextRegion, keepOutZones: zones };
       setSceneDraft(current => ({
@@ -338,9 +330,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           : entity),
       }));
     };
-    p.onUpdatePopulationPreview(region, profile.keepOutZones ?? [], populationGizmoTarget, populationGizmoMode, updateFromGizmo);
+    p.onUpdatePopulationPreview(region, profile.keepOutZones ?? [], populationGizmoTarget, "translate", updateFromGizmo);
     return () => p.onUpdatePopulationPreview(null);
-  }, [selectedSceneEntity?.id, selectedSceneEntity?.parameters?.distribution, selectedSceneEntity?.parameters?.profile, inspectorVisible, tab, populationGizmoTarget, populationGizmoMode]);
+  }, [selectedSceneEntity?.id, selectedSceneEntity?.parameters?.distribution, selectedSceneEntity?.parameters?.profile, inspectorVisible, tab, populationGizmoTarget]);
   useEffect(() => {
     if (!selectedSceneEntity || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
@@ -722,11 +714,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                     <button type="button" onClick={() => setPopulationGizmoTarget("region")} className={"rounded border px-2 py-2 text-[10px] font-medium " + (populationGizmoTarget === "region" ? "border-sky-500 bg-sky-500/10 text-sky-500" : input)}>Spread region</button>
                     <button type="button" disabled={!keepOut} onClick={() => setPopulationGizmoTarget("keep-out")} className={"rounded border px-2 py-2 text-[10px] font-medium disabled:opacity-40 " + (populationGizmoTarget === "keep-out" ? "border-orange-500 bg-orange-500/10 text-orange-500" : input)}>Keep-out zone</button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => setPopulationGizmoMode("translate")} className={"rounded border px-2 py-1.5 text-[10px] " + (populationGizmoMode === "translate" ? "border-indigo-500 bg-indigo-500/10" : input)}>Move</button>
-                    <button type="button" onClick={() => setPopulationGizmoMode("scale")} className={"rounded border px-2 py-1.5 text-[10px] " + (populationGizmoMode === "scale" ? "border-indigo-500 bg-indigo-500/10" : input)}>Resize</button>
-                  </div>
-                  <div className={"text-[9px] leading-relaxed " + subtle}>Select a boundary, then drag its gizmo in the 3D view. Resize scales the selected boundary; numeric fields remain available for precise edits.</div>
+                  <div className={"text-[9px] leading-relaxed " + subtle}>Select a boundary, then drag its position gizmo in the 3D view. Adjust its radius or dimensions numerically below.</div>
                 </section>
                 {section("Population", profile.strategy === "grid" ? "How many objects to generate." : "How many objects to generate and the seed used by randomized placement.", <div className="grid grid-cols-2 gap-2">
                   {field("Item count", profile.objectCount, value => patch({ objectCount: Math.max(0, Math.min(200, Math.floor(value))) }), 1)}
