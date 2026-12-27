@@ -393,8 +393,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
     const a = document.createElement("a"); a.href = url; a.download = `${sceneDefinition.id}.scene.json`; a.click(); URL.revokeObjectURL(url);
   };
-  return <div ref={workspaceRef} className="absolute inset-0 z-30 pointer-events-none select-none">
-    <header className={"pointer-events-auto absolute top-0 left-0 right-0 h-12 border-b flex items-center justify-between px-4 shadow-sm " + shell}>
+  return <div ref={workspaceRef} className="absolute inset-0 z-30 pointer-events-none select-none flex flex-col">
+    <header className={"pointer-events-auto relative z-[60] h-12 shrink-0 border-b flex items-center justify-between px-4 shadow-sm " + shell}>
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-7 h-7 rounded-md bg-indigo-600 text-white flex items-center justify-center"><Bot size={16}/></div>
         <div className="leading-tight"><div className="text-[11px] font-bold tracking-wide">CLICK-TO-PICK <span className={"font-normal " + subtle}>/ ROBOTICS IDE</span></div><div className={"text-[9px] " + subtle}>Untitled workspace · Local simulation</div></div>
@@ -421,13 +421,15 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         </label>
       </div>
     </header>
-    <nav className={"pointer-events-auto absolute top-12 bottom-0 left-0 w-12 border-r flex flex-col items-center py-2 gap-1 " + shell}>
+    <div className="pointer-events-none flex-1 min-h-0 flex min-w-0">
+    <nav className={"pointer-events-auto relative z-[60] w-12 shrink-0 border-r flex flex-col items-center py-2 gap-1 " + shell}>
       {NAV.map(n => { const Icon = n.icon; return <button key={n.id} onClick={() => { setTab(n.id); setPanelVisible(current => n.id === tab ? !current : true); if (n.id === "workflow") openDocument("workflow"); else if (n.id === "scene") openDocument("scene"); }} aria-label={n.label} aria-pressed={tab === n.id} title={n.label + " — " + n.hint} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (tab === n.id ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Icon size={17}/></button>; })}
       <div className="flex-1"/><button onClick={() => openDocument("console")} title={consoleVisible ? "Console visible" : "Open console"} aria-pressed={consoleVisible} className={"w-9 h-9 rounded-md flex items-center justify-center transition-colors " + (consoleVisible ? "bg-indigo-600 text-white shadow-md" : subtle + " hover:bg-indigo-500/10")}><Terminal size={17}/></button>
     </nav>
-    {!panelVisible && <button aria-label="Open explorer" title="Open explorer" onClick={() => setPanelVisible(true)} className={"pointer-events-auto absolute left-12 top-[60px] z-40 rounded-r-md border border-l-0 p-2 shadow-sm " + panel}><PanelLeftOpen size={14}/></button>}
-    {isCompactLayout && panelVisible && <button aria-label="Close explorer" onClick={() => setPanelVisible(false)} className="pointer-events-auto absolute left-12 right-0 top-12 bottom-0 z-40 bg-black/35 backdrop-blur-[1px]"/>}
-    <aside aria-label="Workspace explorer" aria-hidden={!panelVisible} inert={!panelVisible} style={{ width: effectivePanelWidth, ...(isCompactLayout ? { maxWidth: "calc(100% - 3rem)" } : {}) }} className={"pointer-events-auto absolute top-12 bottom-0 left-12 z-50 flex flex-col border-r shadow-xl transition-[transform,width] duration-200 " + panel + (!panelVisible ? " -translate-x-[calc(100%+1px)]" : "")}>
+    <div className="relative flex-1 min-w-0 flex">
+    {!panelVisible && <button aria-label="Open explorer" title="Open explorer" onClick={() => setPanelVisible(true)} className={"pointer-events-auto absolute left-0 top-3 z-40 rounded-r-md border border-l-0 p-2 shadow-sm " + panel}><PanelLeftOpen size={14}/></button>}
+    {isCompactLayout && panelVisible && <button aria-label="Close explorer" onClick={() => setPanelVisible(false)} className="pointer-events-auto absolute inset-0 z-40 bg-black/35 backdrop-blur-[1px]"/>}
+    <aside aria-label="Workspace explorer" aria-hidden={!panelVisible} inert={!panelVisible} style={isCompactLayout ? { width: effectivePanelWidth, maxWidth: "100%" } : (panelVisible ? { width: effectivePanelWidth } : undefined)} className={(isCompactLayout ? "absolute inset-y-0 left-0 z-50 shadow-xl transition-[transform,visibility] duration-200 " + (panelVisible ? "pointer-events-auto" : "pointer-events-none invisible -translate-x-full") : (panelVisible ? "pointer-events-auto relative z-20 shrink-0" : "hidden")) + " flex flex-col border-r " + panel}>
       <div className={"h-11 shrink-0 px-3 border-b flex items-center justify-between " + line}>
         <div className="flex items-center gap-2"><span className="text-[10px] font-bold tracking-widest uppercase">{tab === "scene" ? "Scene explorer" : NAV.find(n => n.id === tab)?.label}</span><span className={"text-[9px] " + subtle}>/{tab}</span></div>
         <button aria-label="Collapse explorer" title="Collapse explorer" onClick={() => setPanelVisible(false)} className={"rounded p-1 " + subtle}><PanelLeftClose size={14}/></button>
@@ -612,11 +614,16 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       <div className={"h-7 shrink-0 px-3 border-t flex items-center justify-between text-[9px] " + subtle + " " + line}><span>Scene session · Panda</span><span>MuJoCo WASM</span></div>
     </aside>
     {!isCompactLayout && panelVisible && <>
-      <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" aria-valuemin={260} aria-valuemax={Math.min(720, Math.max(260, workspaceWidth - 48 - 320))} aria-valuenow={effectivePanelWidth} aria-valuetext={`${effectivePanelWidth} pixels`} tabIndex={0} onKeyDown={handlePanelResizeKeyDown} onPointerDown={startPanelResize} className="pointer-events-auto absolute top-12 z-[60] w-2 cursor-col-resize touch-none group outline-none focus-visible:bg-indigo-500/15" style={{ left: 48 + effectivePanelWidth - 4, bottom: 0 }}>
-        <div className="absolute inset-y-0 left-[3px] w-px bg-transparent group-hover:bg-indigo-500 group-active:bg-indigo-500 group-focus-visible:bg-indigo-500 transition-colors"/>
+      <div role="separator" aria-orientation="vertical" aria-label="Resize workspace panel" aria-valuemin={260} aria-valuemax={Math.min(720, Math.max(260, workspaceWidth - 48 - 320))} aria-valuenow={effectivePanelWidth} aria-valuetext={`${effectivePanelWidth} pixels`} tabIndex={0} onKeyDown={handlePanelResizeKeyDown} onPointerDown={startPanelResize} className={"pointer-events-auto relative z-30 w-1.5 shrink-0 cursor-col-resize touch-none group outline-none flex items-center justify-center focus-visible:bg-indigo-500/15 " + shell}>
+        <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-transparent group-hover:bg-indigo-500 group-active:bg-indigo-500 group-focus-visible:bg-indigo-500 transition-colors"/>
+        <div className="relative z-10 flex flex-col items-center gap-1 pointer-events-none" aria-hidden="true">
+          <span className="h-[3px] w-[3px] rounded-full bg-[var(--app-muted)]"/>
+          <span className="h-[3px] w-[3px] rounded-full bg-[var(--app-muted)]"/>
+          <span className="h-[3px] w-[3px] rounded-full bg-[var(--app-muted)]"/>
+        </div>
       </div>
     </>}
-    <div className="pointer-events-auto absolute top-12 right-0 bottom-0" style={{ left: 48 + (!isCompactLayout && panelVisible ? effectivePanelWidth : 0) }}>
+    <div className="pointer-events-auto relative flex-1 min-w-0">
       <IDEWorkbench
         context={{
           dark, theme: dockTheme, sceneContainerRef: p.sceneContainerRef, objectCount: p.objects.length,
@@ -744,6 +751,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           </> : <div className={"py-10 text-center text-[10px] " + subtle}>Select an entity in the hierarchy or add an asset to inspect its properties.</div>}
         </div>
       </aside>}
+    </div>
+    </div>
     </div>
   </div>;
 }
