@@ -679,7 +679,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   <line x1="8" y1={py(region.center[1])} x2="232" y2={py(region.center[1])} stroke="currentColor" strokeOpacity="0.18" strokeDasharray="3 4"/>
                   <line x1={px(region.center[0])} y1="8" x2={px(region.center[0])} y2="144" stroke="currentColor" strokeOpacity="0.18" strokeDasharray="3 4"/>
                   {region.shape === "circle"
-                    ? <><circle cx={px(region.center[0])} cy={py(region.center[1])} r={Math.max(1, region.radius * previewScale)} fill="#38bdf8" fillOpacity="0.12" stroke="#38bdf8" strokeWidth="1.5"/>{(region.innerRadius ?? 0) > 0 && <circle cx={px(region.center[0])} cy={py(region.center[1])} r={(region.innerRadius ?? 0) * previewScale} fill="none" stroke="#38bdf8" strokeOpacity="0.75" strokeDasharray="3 3" strokeWidth="1.2"/>}</>
+                    ? <><circle cx={px(region.center[0])} cy={py(region.center[1])} r={Math.max(1, region.radius * previewScale)} fill="#38bdf8" fillOpacity="0.12" stroke="#38bdf8" strokeWidth="1.5"/>{(region.innerRadius ?? 0) > 0 && <circle cx={px(region.center[0])} cy={py(region.center[1])} r={(region.innerRadius ?? 0) * previewScale} fill="currentColor" fillOpacity="0.08" stroke="#38bdf8" strokeOpacity="0.75" strokeDasharray="3 3" strokeWidth="1.2"/>}</>
                     : <rect x={px(region.center[0]) - regionWidth * previewScale / 2} y={py(region.center[1]) - regionDepth * previewScale / 2} width={regionWidth * previewScale} height={regionDepth * previewScale} rx={region.shape === "square" ? 2 : 1} fill="#38bdf8" fillOpacity="0.12" stroke="#38bdf8" strokeWidth="1.5"/>}
                   {keepOut && (keepOut.shape === "circle"
                     ? <circle cx={px(keepOut.center[0])} cy={py(keepOut.center[1])} r={keepOut.radius * previewScale} fill="#f97316" fillOpacity="0.24" stroke="#f97316" strokeWidth="1.5" strokeDasharray="4 2"/>
@@ -711,7 +711,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {["grid","jittered-grid"].includes(profile.strategy ?? "") && field("Grid spacing · m", profile.gridSpacing ?? 0.08, value => patch({ gridSpacing: Math.max(0.001, value) }), 0.005)}
                   {profile.strategy === "jittered-grid" && field("Jitter fraction", profile.jitterFraction ?? 0.1, value => patch({ jitterFraction: Math.max(0, Math.min(0.49, value)) }), 0.05)}
                 </div>)}
-                {section("Spread region", "The outer area where object centres are allowed to appear.", <div className="space-y-2.5">{regionPreview}<div className="grid grid-cols-2 gap-2">
+                {section("Spread region", "The outer area where object centres are allowed to appear.", <div className="grid grid-cols-2 gap-2">
                   {selectField("Region shape", region.shape, value => patch({ spreadRegion: value === "circle" ? { shape: "circle", center: region.center, radius: 0.8, innerRadius: 0 } : value === "square" ? { shape: "square", center: region.center, size: 1 } : { shape: "rectangle", center: region.center, width: 1, depth: 0.8 } }), [["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
                   {region.shape === "circle"
                     ? <>{field("Outer radius · m", region.radius, value => patch({ spreadRegion: { ...region, radius: Math.max((region.innerRadius ?? 0) + 0.001, value) } }))}{field("Inner radius · m", region.innerRadius ?? 0, value => patch({ spreadRegion: { ...region, innerRadius: Math.max(0, Math.min(region.radius - 0.001, value)) } }))}</>
@@ -721,7 +721,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {field("Center X · m", region.center[0], value => patch({ spreadRegion: { ...region, center: [value, region.center[1]] as [number,number] } }))}
                   {field("Center Y · m", region.center[1], value => patch({ spreadRegion: { ...region, center: [region.center[0], value] as [number,number] } }))}
                 </div></div>)}
-                {section("Keep-out zone", "Exclude an optional area positioned relative to the spread-region centre.", <div className="space-y-2.5">{keepOut && regionPreview}<div className="grid grid-cols-2 gap-2">
+                {section("Keep-out zone", "Exclude an optional area positioned relative to the spread-region centre.", <div className="grid grid-cols-2 gap-2">
                   {selectField("Zone", keepOut ? keepOut.shape ?? "circle" : "none", value => {
                     if (value === "none") patch({ keepOutZones: [] });
                     else patchKeepOut({ shape: value as "circle" | "square" | "rectangle" });
@@ -736,6 +736,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                     {field("Offset Y · m", keepOut.center[1] - region.center[1], value => patchKeepOut({ center: [keepOut.center[0], region.center[1] + value] as [number,number] }))}
                   </>}
                 </div></div>)}
+                {section("Placement preview", "Live top-down view of the allowed spread area and excluded zone.", regionPreview)}
                 {section("Spacing rules", "Minimum separation is a hard minimum distance between object centres. Grid spacing is the desired pitch between neighbouring lattice positions.", <div className="grid grid-cols-2 gap-2">
                   {field("Minimum separation · m", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
                 </div>)}
