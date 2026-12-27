@@ -86,7 +86,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [variationDraft, setVariationDraft] = useState<SceneVariationProfile>(p.sceneVariationProfile);
   const [componentDraft, setComponentDraft] = useState<SceneComponentToggles>({ ...p.sceneComponents });
   const [applyingComposition, setApplyingComposition] = useState(false);
-  const [selectedSceneEntityId, setSelectedSceneEntityId] = useState<string | null>(null);\n  const [populationGizmoTarget, setPopulationGizmoTarget] = useState<"region" | "keep-out">("region");\n  const [populationGizmoMode, setPopulationGizmoMode] = useState<"translate" | "scale">("translate");
+  const [selectedSceneEntityId, setSelectedSceneEntityId] = useState<string | null>(null);
+  const [populationGizmoTarget, setPopulationGizmoTarget] = useState<"region" | "keep-out">("region");
+  const [populationGizmoMode, setPopulationGizmoMode] = useState<"translate" | "scale">("translate");
   const [sceneDraft, setSceneDraft] = useState<SceneDefinition>(p.sceneDefinition);
   const [expandedPopulationIds, setExpandedPopulationIds] = useState<Set<string>>(
     () => new Set(p.sceneDefinition.entities.filter(entity => entity.asset === "stacking-cube-population").map(entity => entity.id)),
