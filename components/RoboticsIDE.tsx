@@ -342,7 +342,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     return () => p.onUpdatePopulationPreview(null);
   }, [selectedSceneEntity?.id, selectedSceneEntity?.parameters?.distribution, selectedSceneEntity?.parameters?.profile, inspectorVisible, tab, populationGizmoTarget, populationGizmoMode]);
   useEffect(() => {
-    if (!selectedSceneEntity || !inspectorVisible || selectedSceneEntity.asset === "stacking-cube-population") return;
+    if (!selectedSceneEntity || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
     p.onUpdateSceneEntityTransform({ x: position[0], y: position[1], z: position[2] });
   }, [selectedSceneEntity?.pose?.position?.[0], selectedSceneEntity?.pose?.position?.[1], selectedSceneEntity?.pose?.position?.[2], inspectorVisible]);
