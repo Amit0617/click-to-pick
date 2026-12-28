@@ -1,4 +1,4 @@
-import { Bot, FlaskConical, Layers3, RotateCcw, Play, Terminal, Workflow, Box, ChevronRight, FileCode2, Download, Upload, X, PanelLeftClose } from "lucide-react";
+import { Bot, FlaskConical, Layers3, RotateCcw, Play, Terminal, Workflow, Box, ChevronRight, FileCode2, Download, Upload, X, PanelLeftClose, Copy } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
@@ -395,6 +395,42 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     p.onSelectSceneObject(null);
   };
 
+  const duplicateSceneEntity = (entityId: string) => {
+    const source = sceneDefinition.entities.find(entity => entity.id === entityId);
+    if (!source) return;
+    const id = `${source.asset}-${Date.now().toString(36)}-copy`;
+    const position = source.pose?.position ?? [0, 0, 0];
+    const duplicate = {
+      ...structuredClone(source),
+      id,
+      enabled: source.enabled !== false,
+      pose: {
+        ...structuredClone(source.pose ?? {}),
+        position: [position[0] + 0.3, position[1], position[2]] as [number, number, number],
+      },
+      parameters: structuredClone(source.parameters ?? {}),
+    };
+    setSceneDraft(current => ({ ...current, entities: [...current.entities, duplicate] }));
+    if (source.asset === "object-population") {
+      setExpandedPopulationIds(current => new Set([...current, id]));
+    }
+    setSelectedSceneEntityId(id);
+    setSelectedBody(null);
+    p.onSelectSceneObject(null);
+    activateScenePanel();
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "d") return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (!selectedSceneEntityId || tab !== "scene" || isSceneVersionPreview) return;
+      event.preventDefault();
+      duplicateSceneEntity(selectedSceneEntityId);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedSceneEntityId, sceneDefinition, tab, isSceneVersionPreview]);
   const saveSceneVersion = () => {
     const name = sceneVersionName.trim();
     if (!name || !p.sceneXml.trim()) return;
@@ -576,7 +612,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                     <button onClick={() => { if (isSceneVersionPreview) return; activateScenePanel(); setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} disabled={isSceneVersionPreview} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] disabled:cursor-default " + (active ? "text-indigo-500" : subtle)}>
                       <Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{isPopulation ? `${isSceneVersionPreview ? previewChildCount : children.length} items` : asset?.kind ?? "asset"}</span>
                     </button>
-                    {!isSceneVersionPreview && <input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/>}
+                    {!isSceneVersionPreview && <><button type="button" onClick={() => duplicateSceneEntity(entity.id)} title={`Duplicate ${entity.id} (Ctrl+D)`} aria-label={`Duplicate ${entity.id}`} className={"rounded p-1 " + subtle + " hover:text-indigo-500"}><Copy size={11}/></button><input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/></>}
                   </div>
                   {isPopulation && expanded && <div className="ml-10 border-l border-[var(--app-border)] pl-2">
                     {isSceneVersionPreview
