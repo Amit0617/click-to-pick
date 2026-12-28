@@ -1,5 +1,5 @@
 import { SceneAssetRegistry } from "./AssetRegistry";
-import type { SceneDefinition, SceneEntity } from "./SceneModel";
+import { createSceneEntityId, type SceneDefinition, type SceneEntity } from "./SceneModel";
 import { createDefaultSceneAssetRegistry } from "./DefaultSceneAssets";
 import { composeSceneDefinition } from "./SceneComposer";
 import { createSeededRandom, generateSeparatedPoints, type CircleExclusion } from "./VariationEngine";
@@ -100,7 +100,7 @@ export function createPopulationSceneEntity(options: {
   shape?: "box" | "sphere" | "cylinder";
 } = {}): SceneEntity {
   const profile = structuredClone(options.variationProfile ?? DEFAULT_STACKING_VARIATION);
-  const id = options.id ?? `object-population-${Math.random().toString(36).slice(2, 9)}`;
+  const id = options.id ?? createSceneEntityId("object-population");
   return {
     id,
     asset: "object-population",
@@ -132,7 +132,7 @@ export function createDefaultWorkcellDefinition(
             : variationProfile,
         }),
         {
-          id: "stacking-destination",
+          id: createSceneEntityId("stacking-destination"),
           asset: "stacking-destination",
           enabled: componentToggles["stacking-destination"] !== false,
           // The entity pose is the sole source of placement.
