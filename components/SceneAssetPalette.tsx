@@ -170,7 +170,7 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
       {assets.map(asset => {
         const active = activeAssetId === asset.id;
         return <div key={asset.id} className={"relative z-[1] min-w-0 overflow-hidden rounded-md border transition-colors " + (active ? "border-indigo-500/80 bg-indigo-500/[0.07]" : "border-[var(--app-border)] hover:border-[var(--app-muted)]")}>
-          <button type="button" onClick={() => setActiveAssetId(asset.id)} aria-pressed={active} title={asset.description} className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
+          <button type="button" onClick={() => { setActiveAssetId(asset.id); if (asset.kind !== "geometry") setPopulationMode(false); }} aria-pressed={active} title={asset.description} className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
             <div data-asset-preview={asset.id} className="h-[82px] w-full relative"/>
             <div className="px-2 pb-1">
               <div className="text-[10px] font-medium truncate">{asset.label}</div>
@@ -190,7 +190,7 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
       })}
     </div>
     <div className="border-t border-[var(--app-border)] pt-3 space-y-2">
-      <button type="button" onClick={() => setPopulationMode(value => !value)} aria-pressed={populationMode} className={"w-full flex items-center justify-between rounded-md border px-2.5 py-2 text-left text-[9px] " + (populationMode ? "border-indigo-500 bg-indigo-500/10 text-indigo-500" : "border-[var(--app-border)] text-[var(--app-muted)]")}>
+      <button type="button" disabled={activeAsset?.kind !== "geometry"} onClick={() => setPopulationMode(value => !value)} aria-pressed={populationMode} className={"w-full flex items-center justify-between rounded-md border px-2.5 py-2 text-left text-[9px] disabled:opacity-40 " + (populationMode ? "border-indigo-500 bg-indigo-500/10 text-indigo-500" : "border-[var(--app-border)] text-[var(--app-muted)]")}>
         <span><span className="block font-semibold">Create as population</span><span className="block mt-0.5 opacity-75">Distribute one selected shape across a region</span></span>
         <span className={"relative h-4 w-7 rounded-full transition-colors " + (populationMode ? "bg-indigo-500" : "bg-[var(--app-border)]")}><span className={"absolute top-0.5 h-3 w-3 rounded-full bg-white transition-transform " + (populationMode ? "translate-x-3.5" : "translate-x-0.5")}/></span>
       </button>
@@ -207,7 +207,7 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
             queuedAssets.forEach(asset => onAdd(asset.id, quantities[asset.id] ?? 0));
             setQuantities({});
           }
-        }} disabled={populationMode ? !activeAsset || activeQuantity < 1 : queuedAssets.length === 0} className="shrink-0 rounded-md bg-indigo-600 px-3 py-2 text-[9px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Add to scene</button>
+        }} disabled={populationMode ? !activeAsset || activeAsset.kind !== "geometry" || activeQuantity < 1 : queuedAssets.length === 0} className="shrink-0 rounded-md bg-indigo-600 px-3 py-2 text-[9px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Add to scene</button>
       </div>
     </div>
   </div>;
