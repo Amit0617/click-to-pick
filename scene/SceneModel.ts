@@ -58,3 +58,9 @@ export interface SceneCompositionResult {
   seed: number;
   entityIds: string[];
 }
+
+export function createSceneEntityId(assetId: string, variant?: "copy"): string {
+  const slug = assetId.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scene-item";
+  const suffix = Math.random().toString(36).slice(2, 9).padEnd(7, "0");
+  return slug + (variant ? "-" + variant : "") + "-" + suffix;
+}
