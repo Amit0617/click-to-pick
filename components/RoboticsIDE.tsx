@@ -99,10 +99,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const selectedSceneAsset = selectedSceneEntity ? DEFAULT_ASSET_CATALOG.find(asset => asset.id === selectedSceneEntity.asset) ?? null : null;
   const getPopulationChildren = (entityId: string) => {
     const prefix = `cube_${entityId.replace(/[^a-zA-Z0-9_]/g, "_")}_`;
-    return p.objects.filter(object =>
-      object.name.startsWith(prefix) ||
-      (entityId === "object-population" && /^cube\d+$/.test(object.name)),
-    );
+    // Membership is scoped by the owning scene entity ID. Do not
+    // absorb legacy/global cube names into the default population.
+    return p.objects.filter(object => object.name.startsWith(prefix));
   };
   const groupedRuntimeBodyIds = new Set(
     sceneDefinition.entities
