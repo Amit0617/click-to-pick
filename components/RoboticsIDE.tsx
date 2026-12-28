@@ -100,7 +100,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const getPopulationChildren = (entityId: string) => {
     // A dedicated member delimiter prevents IDs that share a prefix
     // (e.g. object-population and object-population-custom) from overlapping.
-    const prefix = `population_${entityId.replace(/[^a-zA-Z0-9_]/g, "_")}__member__`;
+    const prefix = `item_${entityId.replace(/[^a-zA-Z0-9_]/g, "_")}__member__`;
     return p.objects.filter(object => object.name.startsWith(prefix));
   };
   const groupedRuntimeBodyIds = new Set(
@@ -368,7 +368,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     activateScenePanel();
     const requestedCount = Math.max(1, Math.min(99, Math.floor(quantity)));
     const count = asPopulation ? 1 : requestedCount;
-    const stamp = Date.now().toString(36);
+    const stamp = Math.random().toString(36).slice(2, 9);
     const ids = Array.from({ length: count }, (_, index) => `${assetId}-${stamp}-${index + 1}`);
     if (assetId === "object-population") {
       setExpandedPopulationIds(current => new Set([...current, ...ids]));
