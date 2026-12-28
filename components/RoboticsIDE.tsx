@@ -368,7 +368,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     activateScenePanel();
     const requestedCount = Math.max(1, Math.min(99, Math.floor(quantity)));
     const count = asPopulation ? 1 : requestedCount;
-    const ids = Array.from({ length: count }, () => assetId === "object-population" ? undefined : createSceneEntityId(assetId));
+    const ids = Array.from({ length: count }, () => createSceneEntityId(assetId));
     if (assetId === "object-population") {
       setExpandedPopulationIds(current => new Set([...current, ...ids]));
     }
