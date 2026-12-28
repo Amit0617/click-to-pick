@@ -385,15 +385,21 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     };
     const centerZ: Record<string, number> = { "object-population": (variationDraft.itemSize ?? 0.04) / 2, "primitive-box": 0.05, "primitive-cylinder": 0.05, "primitive-sphere": 0.05, "drop-plate": 0.006, "container-bin": 0, "work-surface": 0 };
     const populationShape = requestedAssetId === "primitive-sphere" ? "sphere" : requestedAssetId === "primitive-cylinder" ? "cylinder" : "box";
-    const entities = ids.map(id => ({
-      id,
-      asset: assetId,
-      enabled: true,
-      pose: { position: [0, 0, centerZ[assetId] ?? 0] as [number, number, number] },
-      parameters: assetId === "object-population"
-        ? { ...structuredClone(defaults[assetId] ?? {}), distribution: { ...structuredClone(variationDraft), objectCount: asPopulation ? requestedCount : variationDraft.objectCount, shape: asPopulation ? populationShape : variationDraft.shape } }
-        : structuredClone(defaults[assetId] ?? {}),
-    }));
+    const entities = ids.map(id => assetId === "object-population"
+      ? createPopulationSceneEntity({
+          id,
+          variationProfile: variationDraft,
+          objectCount: asPopulation ? requestedCount : variationDraft.objectCount,
+          shape: asPopulation ? populationShape : variationDraft.shape,
+          position: [0, 0, centerZ[assetId] ?? 0],
+        })
+      : ({
+          id,
+          asset: assetId,
+          enabled: true,
+          pose: { position: [0, 0, centerZ[assetId] ?? 0] as [number, number, number] },
+          parameters: structuredClone(defaults[assetId] ?? {}),
+        }));
     setSceneDraft(current => ({ ...current, entities: [...current.entities, ...entities] }));
     const lastId = ids[ids.length - 1];
     setSelectedSceneEntityId(lastId);
