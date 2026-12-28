@@ -17,8 +17,6 @@ interface PopulationProfile {
   maxAttemptsPerObject: number;
 }
 
-const CUBE_COLORS = ["0.8 0.1 0.1 1", "0.0 0.8 0.8 1", "0.1 0.8 0.1 1", "0.8 0.8 0.1 1"];
-
 function numeric(value: unknown, name: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`Scene asset parameter "${name}" must be finite`);
   return value;
@@ -106,17 +104,20 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       if (!origin.every(Number.isFinite)) throw new Error("Object population position must be finite");
       const populationName = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const worldbodyXml = placements.map((placement, index) => {
-        const color = CUBE_COLORS[index % CUBE_COLORS.length];
+        const color = rgba(parameters, "0.55 0.62 0.72 1");
+        const mass = numeric(parameters.mass ?? 0.05, "mass");
+        if (mass <= 0) throw new Error("Population item mass must be greater than zero");
+        const contact = `rgba="${color}" mass="${mass}" friction="${frictionTriplet(parameters)}" condim="${Math.floor(numeric(parameters.condim ?? 4, "condim"))}"`;
         const x = placement.x + origin[0];
         const y = placement.y + origin[1];
         const z = origin[2];
         const half = Math.max(0.0025, (profile.itemSize ?? 0.04) / 2);
         const shape = profile.shape ?? "box";
         const geom = shape === "sphere"
-          ? `<geom type="sphere" size="${half}" rgba="${color}" mass="0.05" friction="1.5 0.3 0.1" condim="4"/>`
+          ? `<geom type="sphere" size="${half}" ${contact}/>`
           : shape === "cylinder"
-            ? `<geom type="cylinder" size="${half} ${half}" rgba="${color}" mass="0.05" friction="1.5 0.3 0.1" condim="4"/>`
-            : `<geom type="box" size="${half} ${half} ${half}" rgba="${color}" mass="0.05" friction="1.5 0.3 0.1" solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2" condim="4"/>`;
+            ? `<geom type="cylinder" size="${half} ${half}" ${contact}/>`
+            : `<geom type="box" size="${half} ${half} ${half}" ${contact} solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2"/>`;
         return `<body name="cube_${populationName}_${index}" pos="${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}"><freejoint/>${geom}</body>`;
       }).join("");
       return { worldbodyXml, handlesPose: true };
