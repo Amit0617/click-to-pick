@@ -118,7 +118,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
           : shape === "cylinder"
             ? `<geom type="cylinder" size="${half} ${half}" ${contact}/>`
             : `<geom type="box" size="${half} ${half} ${half}" ${contact} solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2"/>`;
-        return `<body name="cube_${populationName}_${index}" pos="${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}"><freejoint/>${geom}</body>`;
+        return `<body name="population_${populationName}__member__${index}" pos="${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}"><freejoint/>${geom}</body>`;
       }).join("");
       return { worldbodyXml, handlesPose: true };
     },
