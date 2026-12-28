@@ -5,7 +5,7 @@ import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
 import { createPopulationSceneEntity, type SceneComponentToggles, type SceneVariationProfile } from "../scene/DefaultWorkcell";
-import type { SceneDefinition } from "../scene/SceneModel";
+import { createSceneEntityId, type SceneDefinition } from "../scene/SceneModel";
 import type { SpreadRegion, CircleExclusion } from "../scene/VariationEngine";
 import { listDefaultSceneAssets } from "../scene/DefaultSceneAssets";
 import { SceneAssetPalette } from "./SceneAssetPalette";
@@ -368,8 +368,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     activateScenePanel();
     const requestedCount = Math.max(1, Math.min(99, Math.floor(quantity)));
     const count = asPopulation ? 1 : requestedCount;
-    const stamp = Math.random().toString(36).slice(2, 9);
-    const ids = Array.from({ length: count }, (_, index) => `${assetId}-${stamp}-${index + 1}`);
+    const ids = Array.from({ length: count }, () => assetId === "object-population" ? undefined : createSceneEntityId(assetId));
     if (assetId === "object-population") {
       setExpandedPopulationIds(current => new Set([...current, ...ids]));
     }
@@ -410,7 +409,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const duplicateSceneEntity = (entityId: string) => {
     const source = sceneDefinition.entities.find(entity => entity.id === entityId);
     if (!source) return;
-    const id = `${source.asset}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}-copy`;
+    const id = createSceneEntityId(source.asset, "copy");
     const position = source.pose?.position ?? [0, 0, 0];
     const duplicate = {
       ...structuredClone(source),
