@@ -302,8 +302,12 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       p.onSelectSceneObject(null);
     }
   }, [selectedSceneEntity?.id, selectedSceneEntity?.asset, nonPopulationParams, selectedBody, inspectorVisible]);
+  const isPopulationEntity = selectedSceneEntity?.asset === "object-population";
+  const populationOriginX = isPopulationEntity ? selectedSceneEntity?.pose?.position?.[0] : undefined;
+  const populationOriginY = isPopulationEntity ? selectedSceneEntity?.pose?.position?.[1] : undefined;
+  const populationOriginZ = isPopulationEntity ? selectedSceneEntity?.pose?.position?.[2] : undefined;
   useEffect(() => {
-    const isPopulation = selectedSceneEntity?.asset === "object-population" && inspectorVisible && tab === "scene";
+    const isPopulation = isPopulationEntity && inspectorVisible && tab === "scene";
     if (!isPopulation || !selectedSceneEntity) {
       p.onUpdatePopulationPreview(null);
       return;
@@ -350,7 +354,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     };
     p.onUpdatePopulationPreview(displayRegion, displayZones, populationGizmoTarget, "translate", updateFromGizmo, origin[2]);
     return () => p.onUpdatePopulationPreview(null);
-  }, [selectedSceneEntity?.id, selectedSceneEntity?.asset, selectedSceneEntity?.parameters?.distribution, selectedSceneEntity?.parameters?.profile, selectedSceneEntity?.pose?.position?.[0], selectedSceneEntity?.pose?.position?.[1], selectedSceneEntity?.pose?.position?.[2], inspectorVisible, tab, populationGizmoTarget]);
+  }, [selectedSceneEntity?.id, isPopulationEntity, selectedSceneEntity?.parameters?.distribution, selectedSceneEntity?.parameters?.profile, populationOriginX, populationOriginY, populationOriginZ, inspectorVisible, tab, populationGizmoTarget]);
   useEffect(() => {
     if (!selectedSceneEntity || selectedSceneEntity.asset === "object-population" || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];

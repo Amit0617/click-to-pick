@@ -308,6 +308,7 @@ export class RenderSystem {
     }
 
     private detachPopulationTransform() {
+        const hadTransform = Boolean(this.populationTransform);
         if (this.populationTransform) {
             this.populationTransform.detach();
             this.scene.remove(this.populationTransform.getHelper());
@@ -320,7 +321,9 @@ export class RenderSystem {
             (this.populationGizmoProxy.material as THREE.Material).dispose();
             this.populationGizmoProxy = null;
         }
-        this.controls.enabled = true;
+        if (hadTransform) {
+            this.controls.enabled = !this.objectTransform?.dragging;
+        }
     }
 
     /** Attach a draft-only translate gizmo to an authored scene entity proxy. */
