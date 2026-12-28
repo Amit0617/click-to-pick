@@ -28,7 +28,7 @@ import type { SceneDefinition } from "./scene/SceneModel";
 /** Bodies representing movable task objects, independent of their geometry. */
 function isPickableObjectBodyName(name: string): boolean {
   // Keep compatibility with legacy workcells and single-object assets.
-  return name.startsWith("cube") || /^population_.+__member__\d+$/.test(name);
+  return name.startsWith("cube") || /^item_.+__member__\d+$/.test(name);
 }
 
 /** Highest local-Z point of geometry attached to a destination body. */
