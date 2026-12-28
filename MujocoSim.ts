@@ -25,6 +25,12 @@ import { DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, generateCubePlace
 import { stripGeneratedSceneComponents } from "./scene/SceneComposer";
 import type { SceneDefinition } from "./scene/SceneModel";
 
+/** Bodies representing movable task objects, independent of their geometry. */
+function isPickableObjectBodyName(name: string): boolean {
+  // Keep compatibility with legacy workcells and single-object assets.
+  return name.startsWith("cube") || /^population_.+__member__\\d+$/.test(name);
+}
+
 /** Highest local-Z point of geometry attached to a destination body. */
 function getBodyTopSurfaceOffset(model: MujocoModel, bodyId: number): number {
   if (bodyId < 0) return 0.005;
@@ -789,7 +795,7 @@ export class MujocoSim {
     const cubes: Array<{ bodyId: number; name: string; position: THREE.Vector3 }> = [];
     for (let bodyId = 0; bodyId < this.mjModel.nbody; bodyId++) {
       const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
-      if (!name.startsWith("cube")) continue;
+      if (!isPickableObjectBodyName(name)) continue;
 
       const offset = bodyId * 3;
       cubes.push({
@@ -1207,7 +1213,7 @@ export class MujocoSim {
   } | null {
     if (!this.mjModel || !this.mjData || bodyId <= 0 || bodyId >= this.mjModel.nbody) return null;
     const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
-    if (!name.startsWith("cube")) return null;
+    if (!isPickableObjectBodyName(name)) return null;
     const offset = bodyId * 3;
     return {
       bodyId,
