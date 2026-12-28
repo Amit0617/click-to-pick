@@ -93,7 +93,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     () => new Set(p.sceneDefinition.entities.filter(entity => entity.asset === "object-population").map(entity => entity.id)),
   );
   const [assetCatalogExpanded, setAssetCatalogExpanded] = useState(true);
-  const [assetFilter, setAssetFilter] = useState<"all" | "geometry" | "fixture" | "population">("all");
+  const [assetFilter, setAssetFilter] = useState<"all" | "geometry" | "fixture">("all");
   const sceneDefinition = sceneDraft;
   const selectedSceneEntity = sceneDefinition.entities.find(entity => entity.id === selectedSceneEntityId) ?? null;
   const selectedSceneAsset = selectedSceneEntity ? DEFAULT_ASSET_CATALOG.find(asset => asset.id === selectedSceneEntity.asset) ?? null : null;
@@ -360,7 +360,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     if (!selectedSceneEntity) return;
     setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id === selectedSceneEntity.id ? { ...entity, parameters: { ...(entity.parameters ?? {}), [key]: value } } : entity) }));
   };
-  const addSceneAsset = (assetId: string, quantity = 1) => {
+  const addSceneAsset = (requestedAssetId: string, quantity = 1, asPopulation = false) => {
+    const assetId = asPopulation ? "object-population" : requestedAssetId;
     activateScenePanel();
     const count = Math.max(1, Math.min(99, Math.floor(quantity)));
     const stamp = Date.now().toString(36);
@@ -369,7 +370,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       setExpandedPopulationIds(current => new Set([...current, ...ids]));
     }
     const defaults: Record<string, Record<string, unknown>> = {
-      "object-population": { distribution: structuredClone(variationDraft) },
+      "object-population": { distribution: structuredClone(variationDraft), color: "#71849d", alpha: 1, mass: 0.05, friction: 1.2, condim: 4 },
       "stacking-destination": { sizeX: 0.2, sizeY: 0.2, sizeZ: 0.01, color: "#4d4d4d", alpha: 1 },
       "primitive-box": { sizeX: 0.1, sizeY: 0.1, sizeZ: 0.1, color: "#8c9eb8", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
       "primitive-cylinder": { radius: 0.05, height: 0.1, color: "#9e947c", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
@@ -379,13 +380,14 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       "work-surface": { width: 0.8, depth: 0.6, height: 0.04, legHeight: 0.7, color: "#6b7280", alpha: 1, friction: 1.2 },
     };
     const centerZ: Record<string, number> = { "object-population": (variationDraft.itemSize ?? 0.04) / 2, "primitive-box": 0.05, "primitive-cylinder": 0.05, "primitive-sphere": 0.05, "drop-plate": 0.006, "container-bin": 0, "work-surface": 0 };
+    const populationShape = requestedAssetId === "primitive-sphere" ? "sphere" : requestedAssetId === "primitive-cylinder" ? "cylinder" : "box";
     const entities = ids.map(id => ({
       id,
       asset: assetId,
       enabled: true,
       pose: { position: [0, 0, centerZ[assetId] ?? 0] as [number, number, number] },
       parameters: assetId === "object-population"
-        ? { distribution: structuredClone(variationDraft) }
+        ? { ...structuredClone(defaults[assetId] ?? {}), distribution: { ...structuredClone(variationDraft), objectCount: asPopulation ? count : variationDraft.objectCount, shape: asPopulation ? populationShape : variationDraft.shape } }
         : structuredClone(defaults[assetId] ?? {}),
     }));
     setSceneDraft(current => ({ ...current, entities: [...current.entities, ...entities] }));
@@ -635,10 +637,10 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             </button>
             {assetCatalogExpanded && <div className={"border-t p-2 " + line}>
               <div className="flex gap-1 mb-2">
-                {(["all", "geometry", "fixture", "population"] as const).map(filter => <button key={filter} onClick={() => setAssetFilter(filter)} className={"px-2 py-1 rounded text-[8px] capitalize " + (assetFilter === filter ? "bg-indigo-500/15 text-indigo-500" : subtle)}>{filter === "all" ? "All" : filter === "geometry" ? "Shapes" : filter === "fixture" ? "Fixtures" : "Distribution"}</button>)}
+                {(["all", "geometry", "fixture"] as const).map(filter => <button key={filter} onClick={() => setAssetFilter(filter)} className={"px-2 py-1 rounded text-[8px] capitalize " + (assetFilter === filter ? "bg-indigo-500/15 text-indigo-500" : subtle)}>{filter === "all" ? "All" : filter === "geometry" ? "Shapes" : "Fixtures"}</button>)}
               </div>
               <SceneAssetPalette
-                assets={DEFAULT_ASSET_CATALOG.filter(asset => asset.id !== "single-pick-object" && asset.id !== "stacking-destination" && (assetFilter === "all" || asset.kind === assetFilter)).map(asset => ({
+                assets={DEFAULT_ASSET_CATALOG.filter(asset => asset.id !== "single-pick-object" && asset.id !== "stacking-destination" && asset.id !== "object-population" && (assetFilter === "all" || asset.kind === assetFilter)).map(asset => ({
                   ...asset,
                   count: asset.id === "object-population"
                     ? sceneDefinition.entities.filter(entity => entity.asset === asset.id && entity.enabled !== false).reduce((total, entity) => {
