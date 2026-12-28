@@ -98,9 +98,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const selectedSceneEntity = sceneDefinition.entities.find(entity => entity.id === selectedSceneEntityId) ?? null;
   const selectedSceneAsset = selectedSceneEntity ? DEFAULT_ASSET_CATALOG.find(asset => asset.id === selectedSceneEntity.asset) ?? null : null;
   const getPopulationChildren = (entityId: string) => {
-    const prefix = `cube_${entityId.replace(/[^a-zA-Z0-9_]/g, "_")}_`;
-    // Membership is scoped by the owning scene entity ID. Do not
-    // absorb legacy/global cube names into the default population.
+    // A dedicated member delimiter prevents IDs that share a prefix
+    // (e.g. object-population and object-population-custom) from overlapping.
+    const prefix = `population_${entityId.replace(/[^a-zA-Z0-9_]/g, "_")}__member__`;
     return p.objects.filter(object => object.name.startsWith(prefix));
   };
   const groupedRuntimeBodyIds = new Set(
