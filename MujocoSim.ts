@@ -28,7 +28,7 @@ import type { SceneDefinition } from "./scene/SceneModel";
 /** Bodies representing movable task objects, independent of their geometry. */
 function isPickableObjectBodyName(name: string): boolean {
   // Keep compatibility with legacy workcells and single-object assets.
-  return name.startsWith("cube") || /^population_.+__member__\\d+$/.test(name);
+  return name.startsWith("cube") || /^population_.+__member__\d+$/.test(name);
 }
 
 /** Highest local-Z point of geometry attached to a destination body. */
@@ -653,7 +653,7 @@ export class MujocoSim {
     for (let bodyId = 0; bodyId < this.mjModel.nbody; bodyId++) {
       const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
       if (bodyNames.length < 40) bodyNames.push(name);
-      if (name.startsWith("cube")) cubeBodyNames.push(name);
+      if (isPickableObjectBodyName(name)) cubeBodyNames.push(name);
     }
     return {
       modelLoaded: true,
@@ -667,7 +667,7 @@ export class MujocoSim {
   setCubePosition(bodyId: number, position: { x: number; y: number; z: number }): boolean {
     if (!this.mjModel || !this.mjData || bodyId <= 0 || bodyId >= this.mjModel.nbody) return false;
     const name = getName(this.mjModel, this.mjModel.name_bodyadr[bodyId]);
-    if (!name.startsWith("cube")) return false;
+    if (!isPickableObjectBodyName(name)) return false;
     const bodyJointAdr = (this.mjModel as unknown as { body_jntadr: Int32Array }).body_jntadr;
     const jointId = bodyJointAdr?.[bodyId] ?? -1;
     if (jointId < 0 || jointId >= this.mjModel.njnt) return false;
