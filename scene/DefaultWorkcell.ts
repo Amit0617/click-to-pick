@@ -1,5 +1,5 @@
 import { SceneAssetRegistry } from "./AssetRegistry";
-import type { SceneDefinition } from "./SceneModel";
+import type { SceneDefinition, SceneEntity } from "./SceneModel";
 import { createDefaultSceneAssetRegistry } from "./DefaultSceneAssets";
 import { composeSceneDefinition } from "./SceneComposer";
 import { createSeededRandom, generateSeparatedPoints, type CircleExclusion } from "./VariationEngine";
@@ -87,6 +87,36 @@ export function generateCubePlacements(profile: SceneVariationProfile, seed = pr
   }));
 }
 
+/**
+ * Shared constructor for preset and user-created populations.
+ * IDs are unique per scene instance and persisted with the scene definition.
+ */
+export function createPopulationSceneEntity(options: {
+  variationProfile?: SceneVariationProfile;
+  id?: string;
+  enabled?: boolean;
+  position?: readonly [number, number, number];
+  objectCount?: number;
+  shape?: "box" | "sphere" | "cylinder";
+} = {}): SceneEntity {
+  const profile = structuredClone(options.variationProfile ?? DEFAULT_STACKING_VARIATION);
+  const id = options.id ?? `object-population-${Math.random().toString(36).slice(2, 9)}`;
+  return {
+    id,
+    asset: "object-population",
+    enabled: options.enabled ?? true,
+    pose: { position: options.position ?? [0, 0, (profile.itemSize ?? 0.04) / 2] },
+    parameters: {
+      distribution: { ...profile, objectCount: options.objectCount ?? profile.objectCount, shape: options.shape ?? profile.shape ?? "box" },
+      color: "#71849d",
+      alpha: 1,
+      mass: 0.05,
+      friction: 1.2,
+      condim: 4,
+    },
+  };
+}
+
 /** Translate the current example preset into the serializable scene model. */
 export function createDefaultWorkcellDefinition(
   isStacking: boolean,
@@ -95,17 +125,12 @@ export function createDefaultWorkcellDefinition(
 ): SceneDefinition {
   const entities: SceneDefinition["entities"] = isStacking
     ? [
-        {
-          id: "object-population",
-          asset: "object-population",
+        createPopulationSceneEntity({
           enabled: componentToggles["object-population"] !== false,
-          pose: { position: [0, 0, (variationProfile.itemSize ?? 0.04) / 2] },
-          parameters: {
-            distribution: componentToggles["stacking-destination"] === false
-              ? { ...variationProfile, keepOutZones: variationProfile.keepOutZones.filter(zone => zone.id !== "stack-base-clearance") }
-              : variationProfile,
-          },
-        },
+          variationProfile: componentToggles["stacking-destination"] === false
+            ? { ...variationProfile, keepOutZones: variationProfile.keepOutZones.filter(zone => zone.id !== "stack-base-clearance") }
+            : variationProfile,
+        }),
         {
           id: "stacking-destination",
           asset: "stacking-destination",
