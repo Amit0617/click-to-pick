@@ -64,3 +64,13 @@ export function createSceneEntityId(assetId: string, variant?: "copy"): string {
   const suffix = Math.random().toString(36).slice(2, 9).padEnd(7, "0");
   return slug + (variant ? "-" + variant : "") + "-" + suffix;
 }
+
+/** Create a readable copy ID, adding a numbered suffix only on collision. */
+export function createSceneCopyId(sourceId: string, existingIds: readonly string[]): string {
+  const base = sourceId + "-copy";
+  const used = new Set(existingIds);
+  if (!used.has(base)) return base;
+  let index = 1;
+  while (used.has(`${base} (${index})`)) index += 1;
+  return `${base} (${index})`;
+}
