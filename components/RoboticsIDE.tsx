@@ -5,7 +5,7 @@ import type { ExecutionEvent } from "../MujocoSim";
 import type { TrialResult } from "../testing/TrialRunner";
 import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
 import { createPopulationSceneEntity, type SceneComponentToggles, type SceneVariationProfile } from "../scene/DefaultWorkcell";
-import { createSceneEntityId, type SceneDefinition } from "../scene/SceneModel";
+import { createSceneCopyId, createSceneEntityId, type SceneDefinition } from "../scene/SceneModel";
 import type { SpreadRegion, CircleExclusion } from "../scene/VariationEngine";
 import { listDefaultSceneAssets } from "../scene/DefaultSceneAssets";
 import { SceneAssetPalette } from "./SceneAssetPalette";
@@ -409,7 +409,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const duplicateSceneEntity = (entityId: string) => {
     const source = sceneDefinition.entities.find(entity => entity.id === entityId);
     if (!source) return;
-    const id = createSceneEntityId(source.asset, "copy");
+    const id = createSceneCopyId(source.id, sceneDefinition.entities.map(entity => entity.id));
     const position = source.pose?.position ?? [0, 0, 0];
     const duplicate = {
       ...structuredClone(source),
