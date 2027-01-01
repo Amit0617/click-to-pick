@@ -1124,6 +1124,7 @@ export function App() {
             onOpenTargeting={() => setShowSidebar(true)}
             onRefreshObjects={handleRefreshWorkcell}
             onExportWorkcell={handleExportWorkcell}
+            onMoveSceneObject={handleMoveSceneObject}
             sceneXml={sceneXml}
             composedSceneXml={composedSceneXml}
             onReloadScene={handleReloadScene}
