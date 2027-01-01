@@ -267,9 +267,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     if (entity.asset === "primitive-box") return { x: Number(parameters.sizeX ?? 0.1), y: Number(parameters.sizeY ?? 0.1), z: Number(parameters.sizeZ ?? 0.1) };
     if (entity.asset === "primitive-cylinder") return { x: Number(parameters.radius ?? 0.05) * 2, y: Number(parameters.radius ?? 0.05) * 2, z: Number(parameters.height ?? 0.1) };
     if (entity.asset === "primitive-sphere") { const d = Number(parameters.radius ?? 0.05) * 2; return { x: d, y: d, z: d }; }
-    if (entity.asset === "drop-plate") return { x: Number(parameters.width ?? 0.3), y: Number(parameters.length ?? parameters.depth ?? 0.24), z: Number(parameters.thickness ?? 0.012) };
-    if (entity.asset === "container-bin") return { x: Number(parameters.width ?? 0.36), y: Number(parameters.length ?? parameters.depth ?? 0.28), z: Number(parameters.height ?? 0.16) };
-    if (entity.asset === "work-surface") return { x: Number(parameters.width ?? 0.8), y: Number(parameters.length ?? parameters.depth ?? 0.6), z: Number(parameters.height ?? 0.04) + Number(parameters.legHeight ?? 0.7) };
+    if (entity.asset === "drop-plate") return { x: Number(parameters.width ?? 0.3), y: Number(parameters.length ?? 0.24), z: Number(parameters.thickness ?? 0.012) };
+    if (entity.asset === "container-bin") return { x: Number(parameters.width ?? 0.36), y: Number(parameters.length ?? 0.28), z: Number(parameters.height ?? 0.16) };
+    if (entity.asset === "work-surface") return { x: Number(parameters.width ?? 0.8), y: Number(parameters.length ?? 0.6), z: Number(parameters.height ?? 0.04) + Number(parameters.legHeight ?? 0.7) };
     if (entity.asset === "stacking-destination") return { x: Number(parameters.sizeX ?? 0.2), y: Number(parameters.sizeY ?? 0.2), z: Number(parameters.sizeZ ?? 0.01) };
     return { x: 0.2, y: 0.2, z: 0.05 };
   };
@@ -800,7 +800,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             </section>}
             {selectedParameterFields.length > 0 && <section className={"border-t pt-3 space-y-2 " + line}>
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Geometry</div>
-              <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min="0" step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? (field.key === "length" ? selectedSceneEntity.parameters?.depth : undefined) ?? 0)} onChange={event => updateSelectedParameter(field.key, Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
+              <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min="0" step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? 0)} onChange={event => updateSelectedParameter(field.key, Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
             </section>}
             {selectedSceneEntity.asset === "object-population" && (() => {
               const profile = (selectedSceneEntity.parameters?.distribution ?? selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile;

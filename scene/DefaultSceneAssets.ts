@@ -182,7 +182,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const width = numeric(parameters.width ?? 0.8, "width");
-      const length = numeric(parameters.length ?? parameters.depth ?? 0.6, "length");
+      const length = numeric(parameters.length ?? 0.6, "length");
       const height = numeric(parameters.height ?? 0.04, "height");
       const legHeight = numeric(parameters.legHeight ?? 0.7, "legHeight");
       if ([width, length, height, legHeight].some(value => value <= 0)) throw new Error("Work surface dimensions must be greater than zero");
@@ -215,7 +215,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const width = numeric(parameters.width ?? 0.3, "width");
-      const length = numeric(parameters.length ?? parameters.depth ?? 0.24, "length");
+      const length = numeric(parameters.length ?? 0.24, "length");
       const thickness = numeric(parameters.thickness ?? 0.012, "thickness");
       const dynamic = parameters.dynamic === true;
       const poseAttribute = dynamic ? bodyPose(context) : "";
@@ -230,7 +230,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const width = numeric(parameters.width ?? 0.36, "width");
-      const length = numeric(parameters.length ?? parameters.depth ?? 0.28, "length");
+      const length = numeric(parameters.length ?? 0.28, "length");
       const height = numeric(parameters.height ?? 0.16, "height");
       const wall = numeric(parameters.wallThickness ?? 0.008, "wallThickness");
       if ([width, length, height, wall].some(value => value <= 0)) {
