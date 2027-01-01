@@ -549,7 +549,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       <div className="min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-2.5 text-xs">
         {tab === "scene" && <>
           <div className="space-y-2">
-            <div className={"text-[9px] " + subtle}>{sceneDefinition.entities.length} scene entities</div>
+            
             <div className="grid grid-cols-2 gap-1.5">
               <button onClick={() => { setSceneDraft(current => ({ ...current, id: "untitled-scene", entities: [], variation: [] })); setSceneVersionName("untitled-scene"); setSelectedSceneVersionId(null); setExpandedPopulationIds(new Set()); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}>New scene</button>
               <button onClick={() => openDocument("mjcf")} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}><FileCode2 size={11} className="inline mr-1.5"/>Open MJCF</button>
