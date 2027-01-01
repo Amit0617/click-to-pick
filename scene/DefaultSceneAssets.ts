@@ -236,22 +236,16 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       if ([width, depth, height, wall].some(value => value <= 0)) {
         throw new Error("Container bin dimensions must be greater than zero");
       }
-      const pose = context.pose?.position ?? [0, 0, 0];
-      if (!pose.every(Number.isFinite)) throw new Error("Container-bin position must be finite");
-      const quaternion = context.pose?.quaternion;
-      if (quaternion && (Math.abs(quaternion[1]) > 1e-8 || Math.abs(quaternion[2]) > 1e-8 || Math.abs(quaternion[3]) > 1e-8 || Math.abs(Math.abs(quaternion[0]) - 1) > 1e-8)) {
-        throw new Error("Container-bin rotation is not supported yet; use world-aligned bins");
-      }
       const binColor = rgba(parameters, "0.32 0.37 0.44 1");
       const binFriction = frictionTriplet(parameters);
       const floorZ = 0.006;
-      const floor = `<geom name="bin_${name}_floor" type="box" pos="${pose[0]} ${pose[1]} ${pose[2] + floorZ / 2}" size="${width / 2} ${depth / 2} ${floorZ / 2}" rgba="${binColor}" friction="${binFriction}"/>`;
+      const floor = `<geom name="bin_${name}_floor" type="box" pos="0 0 ${floorZ / 2}" size="${width / 2} ${depth / 2} ${floorZ / 2}" rgba="${binColor}" friction="${binFriction}"/>`;
       const walls = [
         [0, -depth / 2 + wall / 2, height / 2, width / 2, wall / 2, height / 2],
         [0, depth / 2 - wall / 2, height / 2, width / 2, wall / 2, height / 2],
         [-width / 2 + wall / 2, 0, height / 2, wall / 2, depth / 2, height / 2],
         [width / 2 - wall / 2, 0, height / 2, wall / 2, depth / 2, height / 2],
-      ].map((v, i) => `<geom name="bin_${name}_wall_${i}" type="box" pos="${pose[0] + v[0]} ${pose[1] + v[1]} ${pose[2] + v[2]}" size="${v[3]} ${v[4]} ${v[5]}" rgba="${binColor}" friction="${binFriction}"/>`).join("");
+      ].map((v, i) => `<geom name="bin_${name}_wall_${i}" type="box" pos="${v[0]} ${v[1]} ${v[2]}" size="${v[3]} ${v[4]} ${v[5]}" rgba="${binColor}" friction="${binFriction}"/>`).join("");
       return { worldbodyXml: `<body name="scene_bin_${name}">${floor}${walls}</body>` };
     },
   };
