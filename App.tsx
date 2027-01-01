@@ -935,10 +935,11 @@ export function App() {
     size: { x: number; y: number; z: number },
     onChange: (position: { x: number; y: number; z: number }) => void,
     showBounds = true,
+    boundsOffset = { x: 0, y: 0, z: 0 },
   ) => {
     simRef.current?.renderSys.selectSceneEntityForTransform(position, size, next => {
       onChange({ x: next.x, y: next.y, z: next.z });
-    }, showBounds);
+    }, showBounds, boundsOffset);
   };
 
   const handleUpdateSceneEntityTransform = (position: { x: number; y: number; z: number }) => {
