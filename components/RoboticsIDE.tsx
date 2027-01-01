@@ -29,7 +29,7 @@ interface RoboticsIDEProps {
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; onSelectSceneObject: (bodyId: number | null) => void;
-  onSelectSceneEntity: (position: { x: number; y: number; z: number }, size: { x: number; y: number; z: number }, onChange: (position: { x: number; y: number; z: number }) => void, showBounds?: boolean) => void;
+  onSelectSceneEntity: (position: { x: number; y: number; z: number }, size: { x: number; y: number; z: number }, onChange: (position: { x: number; y: number; z: number }) => void, showBounds?: boolean, boundsOffset?: { x: number; y: number; z: number }) => void;
   onUpdateSceneEntityTransform: (position: { x: number; y: number; z: number }) => void;
   onUpdatePopulationPreview: (region: SpreadRegion | null, exclusions?: readonly CircleExclusion[], target?: "region" | "keep-out", mode?: "translate" | "scale", onChange?: (value: { center: [number, number]; scale: [number, number] }) => void, height?: number) => void; objects: WorkspaceObject[];
   sceneXml: string; composedSceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
@@ -272,6 +272,12 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     if (entity.asset === "stacking-destination") return { x: Number(parameters.sizeX ?? 0.2), y: Number(parameters.sizeY ?? 0.2), z: Number(parameters.sizeZ ?? 0.01) };
     return { x: 0.2, y: 0.2, z: 0.05 };
   };
+  const selectedEntityBoundsOffset = (entity: NonNullable<typeof selectedSceneEntity>) => {
+    const parameters = entity.parameters ?? {};
+    if (entity.asset === "container-bin") return { x: 0, y: 0, z: Number(parameters.height ?? 0.16) / 2 };
+    if (entity.asset === "work-surface") return { x: 0, y: 0, z: (Number(parameters.height ?? 0.04) + Number(parameters.legHeight ?? 0.7)) / 2 };
+    return { x: 0, y: 0, z: 0 };
+  };
   const nonPopulationParams = selectedSceneEntity?.asset === "object-population"
     ? null
     : selectedSceneEntity?.parameters;
@@ -297,6 +303,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             : item),
         })),
         true,
+        selectedEntityBoundsOffset(selectedSceneEntity),
       );
     } else if (selectedBody !== null) {
       p.onSelectSceneObject(selectedBody);
@@ -382,7 +389,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       "primitive-cylinder": { radius: 0.05, height: 0.1, color: "#9e947c", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
       "primitive-sphere": { radius: 0.05, color: "#529edb", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
       "drop-plate": { width: 0.3, depth: 0.24, thickness: 0.012, color: "#48566b", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
-      "container-bin": { width: 0.36, depth: 0.28, height: 0.16, wallThickness: 0.008, itemCount: 0, itemShape: "box", itemSize: 0.035, itemSpacing: 0.004, color: "#52677f", alpha: 1, friction: 1.2, itemMass: 0.04, itemFriction: 1.5, itemColor: "#299dcf", itemAlpha: 1 },
+      "container-bin": { width: 0.36, depth: 0.28, height: 0.16, wallThickness: 0.008, color: "#52677f", alpha: 1, friction: 1.2 },
       "work-surface": { width: 0.8, depth: 0.6, height: 0.04, legHeight: 0.7, color: "#6b7280", alpha: 1, friction: 1.2 },
     };
     const centerZ: Record<string, number> = { "object-population": (variationDraft.itemSize ?? 0.04) / 2, "primitive-box": 0.05, "primitive-cylinder": 0.05, "primitive-sphere": 0.05, "drop-plate": 0.006, "container-bin": 0, "work-surface": 0 };
@@ -880,21 +887,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <label className={"block text-[9px] " + subtle}>Friction · sliding<input type="number" min="0" step="0.1" value={Number(selectedSceneEntity.parameters?.friction ?? 1.2)} onChange={event => updateSelectedParameter("friction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>
               <label className={"block text-[9px] " + subtle}>Contact dimension<select value={String(selectedSceneEntity.parameters?.condim ?? 4)} onChange={event => updateSelectedParameter("condim", Number(event.target.value))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}><option value="1">1 · frictionless</option><option value="3">3 · elliptic</option><option value="4">4 · torsional</option><option value="6">6 · rolling</option></select></label>
             </section>}
-            {selectedSceneEntity.asset === "container-bin" && <section className={"border-t pt-3 space-y-2 " + line}>
-              <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Contents</div>
-              <div className="grid grid-cols-2 gap-2">
-                <label className={"text-[9px] " + subtle}>Item count<input type="number" min="0" max="200" step="1" value={Number(selectedSceneEntity.parameters?.itemCount ?? 0)} onChange={event => updateSelectedParameter("itemCount", Math.max(0, Math.min(200, Math.floor(Number(event.target.value) || 0))))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-                <label className={"text-[9px] " + subtle}>Item size · m<input type="number" min="0.005" step="0.005" value={Number(selectedSceneEntity.parameters?.itemSize ?? 0.035)} onChange={event => updateSelectedParameter("itemSize", Math.max(0.005, Number(event.target.value) || 0.005))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-                <label className={"text-[9px] " + subtle}>Spacing · m<input type="number" min="0" step="0.002" value={Number(selectedSceneEntity.parameters?.itemSpacing ?? 0.004)} onChange={event => updateSelectedParameter("itemSpacing", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-                <label className={"col-span-2 text-[9px] " + subtle}>Shape<select value={String(selectedSceneEntity.parameters?.itemShape ?? "box")} onChange={event => updateSelectedParameter("itemShape", event.target.value)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}><option value="box">Cube / box</option><option value="sphere">Sphere</option><option value="cylinder">Cylinder</option></select></label>
-                <label className={"text-[9px] " + subtle}>Item mass · kg<input type="number" min="0.001" step="0.01" value={Number(selectedSceneEntity.parameters?.itemMass ?? 0.04)} onChange={event => updateSelectedParameter("itemMass", Math.max(0.001, Number(event.target.value) || 0.001))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-                <label className={"text-[9px] " + subtle}>Item friction<input type="number" min="0" step="0.1" value={Number(selectedSceneEntity.parameters?.itemFriction ?? 1.5)} onChange={event => updateSelectedParameter("itemFriction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-                <label className={"text-[9px] " + subtle}>Torsional<input type="number" min="0" step="0.05" value={Number(selectedSceneEntity.parameters?.itemTorsionalFriction ?? 0.3)} onChange={event => updateSelectedParameter("itemTorsionalFriction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-                <label className={"text-[9px] " + subtle}>Rolling<input type="number" min="0" step="0.05" value={Number(selectedSceneEntity.parameters?.itemRollingFriction ?? 0.1)} onChange={event => updateSelectedParameter("itemRollingFriction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>
-              </div>
-              <div className="flex items-center gap-2"><input aria-label="Contained item color" type="color" value={String(selectedSceneEntity.parameters?.itemColor ?? "#299dcf")} onChange={event => updateSelectedParameter("itemColor", event.target.value)} className="h-8 w-10 rounded border-0 bg-transparent"/><label className={"flex-1 text-[9px] " + subtle}>Item alpha<input type="number" min="0" max="1" step="0.05" value={Number(selectedSceneEntity.parameters?.itemAlpha ?? 1)} onChange={event => updateSelectedParameter("itemAlpha", Math.max(0, Math.min(1, Number(event.target.value) || 0)))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label></div>
-              <p className={"text-[9px] leading-relaxed " + subtle}>The bin contents are independent free-joint bodies. Count, shape and physical properties are applied when the scene is compiled.</p>
-            </section>}
+
             <div className={"text-[9px] leading-relaxed " + subtle}>Draft changes are applied to MuJoCo when you choose Apply scene.</div>
           </> : selectedObject ? <>
             <div><div className="font-semibold text-[12px]">{selectedObject.name}</div><div className={"text-[9px] mt-1 " + subtle}>MuJoCo body {selectedObject.bodyId} · free joint</div></div>
