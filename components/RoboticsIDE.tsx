@@ -247,12 +247,10 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       setPanelWidth(Math.min(720, Math.max(260, workspaceWidth - 48 - 320)));
     }
   };
-  const [transformNotice, setTransformNotice] = useState<string | null>(null);
-  const applyTransform = () => {
-    if (!selectedObject) return;
-    const applied = p.onMoveSceneObject(selectedObject.bodyId, draftPosition);
-    setTransformNotice(applied ? "Position applied to the live simulation." : "Could not move this body. It may not have a free joint.");
-    if (applied) setDraftPosition({ ...draftPosition });
+  const updateRuntimePosition = (axis: "x" | "y" | "z", value: number) => {
+    if (!selectedObject || !Number.isFinite(value)) return;
+    const nextPosition = { ...draftPosition, [axis]: value };
+    if (p.onMoveSceneObject(selectedObject.bodyId, nextPosition)) setDraftPosition(nextPosition);
   };
   const selectedParameterFields: { key: string; label: string; step: number }[] =
     selectedSceneEntity?.asset === "primitive-box"
@@ -915,10 +913,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             <div className={"text-[9px] leading-relaxed " + subtle}>Draft changes are applied to MuJoCo when you choose Apply scene.</div>
           </> : selectedObject ? <>
             <div><div className="min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] font-semibold text-[12px] leading-snug">{selectedObject.name}</div><div className={"text-[9px] mt-1 " + subtle}>MuJoCo body {selectedObject.bodyId} · free joint</div></div>
-            <div className="grid grid-cols-3 gap-2">{(["x","y","z"] as const).map(axis => <label key={axis} className={"text-[9px] uppercase " + subtle}>{axis}<input type="number" step="0.01" value={draftPosition[axis]} onChange={event => setDraftPosition(value => ({ ...value, [axis]: Number(event.target.value) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
-            <button type="button" onClick={applyTransform} className="w-full rounded-md bg-indigo-600 text-white py-2 text-[10px] font-semibold">Apply transform to simulation</button>
-            {transformNotice && <p role="status" aria-live="polite" className={"text-[9px] leading-relaxed " + (transformNotice.startsWith("Could not") ? "text-rose-500" : subtle)}>{transformNotice}</p>}
-            <p className={"text-[9px] leading-relaxed " + subtle}>Moves the selected free-joint body in the live MuJoCo state. Pause physics to keep it at the applied position.</p>
+            <div className="grid grid-cols-3 gap-2">{(["x","y","z"] as const).map(axis => <label key={axis} className={"text-[9px] uppercase " + subtle}>{axis}<input type="number" step="0.01" value={draftPosition[axis]} onChange={event => updateRuntimePosition(axis, event.currentTarget.valueAsNumber)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
+            <p className={"text-[9px] leading-relaxed " + subtle}>Position edits and gizmo moves are applied immediately to the live simulation. Pause physics to keep the body at the chosen position.</p>
           </> : <div className={"py-10 text-center text-[10px] " + subtle}>Select an entity in the hierarchy or add an asset to inspect its properties.</div>}
         </div>
       </aside>}
