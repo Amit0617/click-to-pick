@@ -182,18 +182,18 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const width = numeric(parameters.width ?? 0.8, "width");
-      const depth = numeric(parameters.depth ?? 0.6, "depth");
+      const length = numeric(parameters.length ?? parameters.depth ?? 0.6, "length");
       const height = numeric(parameters.height ?? 0.04, "height");
       const legHeight = numeric(parameters.legHeight ?? 0.7, "legHeight");
-      if ([width, depth, height, legHeight].some(value => value <= 0)) throw new Error("Work surface dimensions must be greater than zero");
+      if ([width, length, height, legHeight].some(value => value <= 0)) throw new Error("Work surface dimensions must be greater than zero");
       const color = rgba(parameters, "0.42 0.46 0.52 1");
       const contact = frictionTriplet(parameters);
-      const legX = width / 2 - 0.035, legY = depth / 2 - 0.035;
+      const legX = width / 2 - 0.035, legY = length / 2 - 0.035;
       const topZ = legHeight + height / 2;
       const legs = [[-legX,-legY],[legX,-legY],[-legX,legY],[legX,legY]]
         .map(([x,y], index) => `<geom name="scene_table_${name}_leg_${index}" type="box" pos="${x} ${y} ${legHeight / 2}" size="0.035 0.035 ${legHeight / 2}" rgba="${color}" friction="${contact}"/>`)
         .join("");
-      return { worldbodyXml: `<body name="scene_work_surface_${name}"><geom name="scene_table_${name}_top" type="box" pos="0 0 ${topZ}" size="${width / 2} ${depth / 2} ${height / 2}" rgba="${color}" friction="${contact}"/>${legs}</body>` };
+      return { worldbodyXml: `<body name="scene_work_surface_${name}"><geom name="scene_table_${name}_top" type="box" pos="0 0 ${topZ}" size="${width / 2} ${length / 2} ${height / 2}" rgba="${color}" friction="${contact}"/>${legs}</body>` };
     },
   };
   const sphere: SceneAsset = {
@@ -215,13 +215,13 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const width = numeric(parameters.width ?? 0.3, "width");
-      const depth = numeric(parameters.depth ?? 0.24, "depth");
+      const length = numeric(parameters.length ?? parameters.depth ?? 0.24, "length");
       const thickness = numeric(parameters.thickness ?? 0.012, "thickness");
       const dynamic = parameters.dynamic === true;
       const poseAttribute = dynamic ? bodyPose(context) : "";
       const attributes = physicalAttributes(parameters, "0.28 0.34 0.42 1");
-      if ([width, depth, thickness].some(value => value <= 0)) throw new Error("Plate dimensions must be greater than zero");
-      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_plate_" + name}"${poseAttribute}>${dynamic ? "<freejoint/>" : ""}<geom type="box" size="${width / 2} ${depth / 2} ${thickness / 2}" ${attributes}/></body>`, handlesPose: dynamic };
+      if ([width, length, thickness].some(value => value <= 0)) throw new Error("Plate dimensions must be greater than zero");
+      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_plate_" + name}"${poseAttribute}>${dynamic ? "<freejoint/>" : ""}<geom type="box" size="${width / 2} ${length / 2} ${thickness / 2}" ${attributes}/></body>`, handlesPose: dynamic };
     },
   };
   const bin: SceneAsset = {
@@ -230,20 +230,20 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
       const width = numeric(parameters.width ?? 0.36, "width");
-      const depth = numeric(parameters.depth ?? 0.28, "depth");
+      const length = numeric(parameters.length ?? parameters.depth ?? 0.28, "length");
       const height = numeric(parameters.height ?? 0.16, "height");
       const wall = numeric(parameters.wallThickness ?? 0.008, "wallThickness");
-      if ([width, depth, height, wall].some(value => value <= 0)) {
+      if ([width, length, height, wall].some(value => value <= 0)) {
         throw new Error("Container bin dimensions must be greater than zero");
       }
       const binColor = rgba(parameters, "0.32 0.37 0.44 1");
       const binFriction = frictionTriplet(parameters);
       const floorZ = 0.006;
-      const floor = `<geom name="bin_${name}_floor" type="box" pos="0 0 ${floorZ / 2}" size="${width / 2} ${depth / 2} ${floorZ / 2}" rgba="${binColor}" friction="${binFriction}"/>`;
+      const floor = `<geom name="bin_${name}_floor" type="box" pos="0 0 ${floorZ / 2}" size="${width / 2} ${length / 2} ${floorZ / 2}" rgba="${binColor}" friction="${binFriction}"/>`;
       const walls = [
-        [0, -depth / 2 + wall / 2, height / 2, width / 2, wall / 2, height / 2],
-        [0, depth / 2 - wall / 2, height / 2, width / 2, wall / 2, height / 2],
-        [-width / 2 + wall / 2, 0, height / 2, wall / 2, depth / 2, height / 2],
+        [0, -length / 2 + wall / 2, height / 2, width / 2, wall / 2, height / 2],
+        [0, length / 2 - wall / 2, height / 2, width / 2, wall / 2, height / 2],
+        [-width / 2 + wall / 2, 0, height / 2, wall / 2, length / 2, height / 2],
         [width / 2 - wall / 2, 0, height / 2, wall / 2, depth / 2, height / 2],
       ].map((v, i) => `<geom name="bin_${name}_wall_${i}" type="box" pos="${v[0]} ${v[1]} ${v[2]}" size="${v[3]} ${v[4]} ${v[5]}" rgba="${binColor}" friction="${binFriction}"/>`).join("");
       return { worldbodyXml: `<body name="scene_bin_${name}">${floor}${walls}</body>` };
