@@ -12,7 +12,6 @@ export interface ScenePaletteAsset {
 interface SceneAssetPaletteProps {
   assets: ScenePaletteAsset[];
   onAdd: (assetId: string, quantity: number, asPopulation?: boolean) => void;
-  selectedId?: string;
 }
 
 function makePreview(id: string): THREE.Group {
@@ -80,14 +79,12 @@ function makePreview(id: string): THREE.Group {
 }
 
 /** One shared WebGL renderer draws every palette preview using scissored viewports. */
-export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPaletteProps) {
+export function SceneAssetPalette({ assets, onAdd }: SceneAssetPaletteProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const assetKey = assets.map(asset => asset.id).join("|");
-  const [activeAssetId, setActiveAssetId] = useState(selectedId ?? assets[0]?.id ?? "");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [populationMode, setPopulationMode] = useState(false);
-  const activeAsset = assets.find(asset => asset.id === activeAssetId) ?? assets[0];
   const queuedAssets = assets.filter(asset => (quantities[asset.id] ?? 0) > 0);
   const populationAssets = queuedAssets.filter(asset => asset.kind === "geometry");
   const populationMembers = populationAssets.reduce((total, asset) => total + (quantities[asset.id] ?? 0), 0);
@@ -95,11 +92,6 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
   const setAssetQuantity = (assetId: string, next: number) => {
     setQuantities(current => ({ ...current, [assetId]: Math.max(0, Math.min(99, Number.isFinite(next) ? Math.floor(next) : 0)) }));
   };
-
-  useEffect(() => {
-    if (selectedId && assets.some(asset => asset.id === selectedId)) setActiveAssetId(selectedId);
-    else if (!assets.some(asset => asset.id === activeAssetId)) setActiveAssetId(assets[0]?.id ?? "");
-  }, [selectedId, assetKey]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -169,16 +161,15 @@ export function SceneAssetPalette({ assets, onAdd, selectedId }: SceneAssetPalet
     <div ref={rootRef} className="relative grid grid-cols-[repeat(auto-fill,minmax(min(100%,164px),1fr))] gap-2">
       <canvas ref={canvasRef} className="absolute inset-0 z-0 h-full w-full pointer-events-none"/>
       {assets.map(asset => {
-        const active = activeAssetId === asset.id;
-        return <div key={asset.id} className={"relative z-[1] min-w-0 overflow-hidden rounded-md border transition-colors " + (active ? "border-indigo-500/80 bg-indigo-500/[0.07]" : "border-[var(--app-border)] hover:border-[var(--app-muted)]")}>
-          <button type="button" onClick={() => { setActiveAssetId(asset.id); if (asset.kind !== "geometry") setPopulationMode(false); }} aria-pressed={active} title={asset.description} className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
+        return <div key={asset.id} title={asset.description} className="relative z-[1] min-w-0 overflow-hidden rounded-md border border-[var(--app-border)] bg-[var(--app-panel)]">
+          <div className="block w-full text-left">
             <div data-asset-preview={asset.id} className="h-[82px] w-full relative"/>
             <div className="px-2 pb-1">
               <div className="text-[10px] font-medium truncate">{asset.label}</div>
               <div className="text-[8px] mt-0.5 text-[var(--app-muted)] uppercase tracking-wide">{asset.kind}</div>
               <div className="text-[8px] mt-1 text-[var(--app-muted)]">{asset.count} in scene</div>
             </div>
-          </button>
+          </div>
           <div className="px-2 pb-2 pt-1 flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--app-border)]/70">
             <span className="text-[8px] text-[var(--app-muted)]">Quantity</span>
             <div className="flex items-center gap-1.5 shrink-0">
