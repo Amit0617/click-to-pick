@@ -161,7 +161,7 @@ export function SceneAssetPalette({ assets, onAdd }: SceneAssetPaletteProps) {
     <div ref={rootRef} className="relative grid grid-cols-[repeat(auto-fill,minmax(min(100%,164px),1fr))] gap-2">
       <canvas ref={canvasRef} className="absolute inset-0 z-0 h-full w-full pointer-events-none"/>
       {assets.map(asset => {
-        return <div key={asset.id} title={asset.description} className="relative z-[1] min-w-0 overflow-hidden rounded-md border border-[var(--app-border)] bg-[var(--app-panel)]">
+        return <div key={asset.id} title={asset.description} className="relative z-[1] min-w-0 overflow-hidden rounded-md border border-[var(--app-border)]">
           <div className="block w-full text-left">
             <div data-asset-preview={asset.id} className="h-[82px] w-full relative"/>
             <div className="px-2 pb-1">
