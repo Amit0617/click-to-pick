@@ -103,14 +103,19 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
       const origin = context.pose?.position ?? [0, 0, 0];
       if (!origin.every(Number.isFinite)) throw new Error("Object population position must be finite");
       const populationName = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
+      const memberPositionOverrides = parameters.memberPositionOverrides && typeof parameters.memberPositionOverrides === "object"
+        ? parameters.memberPositionOverrides as Record<string, unknown>
+        : {};
       const worldbodyXml = placements.map((placement, index) => {
         const color = rgba(parameters, "0.55 0.62 0.72 1");
         const mass = numeric(parameters.mass ?? 0.05, "mass");
         if (mass <= 0) throw new Error("Population item mass must be greater than zero");
         const contact = `rgba="${color}" mass="${mass}" friction="${frictionTriplet(parameters)}" condim="${Math.floor(numeric(parameters.condim ?? 4, "condim"))}"`;
-        const x = placement.x + origin[0];
-        const y = placement.y + origin[1];
-        const z = origin[2];
+        const override = memberPositionOverrides[String(index)];
+        const hasOverride = Array.isArray(override) && override.length === 3 && override.every(value => typeof value === "number" && Number.isFinite(value));
+        const x = hasOverride ? (override as number[])[0] : placement.x + origin[0];
+        const y = hasOverride ? (override as number[])[1] : placement.y + origin[1];
+        const z = hasOverride ? (override as number[])[2] : origin[2];
         const half = Math.max(0.0025, (profile.itemSize ?? 0.04) / 2);
         const shape = profile.shape ?? "box";
         const geom = shape === "sphere"
