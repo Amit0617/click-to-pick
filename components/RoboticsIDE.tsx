@@ -616,7 +616,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   <button onClick={() => void restoreSceneVersion(version)} disabled={applyingComposition} title="Restore this scene" className={"shrink-0 rounded-md border px-2 py-1.5 text-[9px] " + input}>Restore</button>
                   <button onClick={() => { setSavedSceneVersions(items => items.filter(item => item.id !== version.id)); if (selectedSceneVersionId === version.id) setSelectedSceneVersionId(null); }} aria-label={`Delete ${version.name}`} title="Delete version" className="shrink-0 rounded p-1.5 text-rose-500 hover:bg-rose-500/10"><X size={12}/></button>
                 </div>)}
-              </div> : <div className={"px-3 py-3 text-[9px] " + subtle}>No saved versions yet. Save the current scene to create a snapshot.</div>
+              </div> : <div className={"px-3 py-3 text-[9px] " + subtle}>No saved versions yet. Save the current scene to create a snapshot.</div>}
             </div>}
           </section>
           <div className="robotics-surface rounded-lg border overflow-hidden">
