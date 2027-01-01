@@ -28,7 +28,7 @@ interface RoboticsIDEProps {
   sceneContainerRef: (element: HTMLDivElement | null) => void;
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
   onOpenTargeting: () => void; onRefreshObjects: () => void; onExportWorkcell: () => void;
-  onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => void; onSelectSceneObject: (bodyId: number | null) => void;
+  onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => boolean; onSelectSceneObject: (bodyId: number | null) => void;
   onSelectSceneEntity: (position: { x: number; y: number; z: number }, size: { x: number; y: number; z: number }, onChange: (position: { x: number; y: number; z: number }) => void, showBounds?: boolean, boundsOffset?: { x: number; y: number; z: number }) => void;
   onUpdateSceneEntityTransform: (position: { x: number; y: number; z: number }) => void;
   onUpdatePopulationPreview: (region: SpreadRegion | null, exclusions?: readonly CircleExclusion[], target?: "region" | "keep-out", mode?: "translate" | "scale", onChange?: (value: { center: [number, number]; scale: [number, number] }) => void, height?: number) => void; objects: WorkspaceObject[];
@@ -247,7 +247,13 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       setPanelWidth(Math.min(720, Math.max(260, workspaceWidth - 48 - 320)));
     }
   };
-  const applyTransform = () => { if (selectedObject) p.onMoveSceneObject(selectedObject.bodyId, draftPosition); };
+  const [transformNotice, setTransformNotice] = useState<string | null>(null);
+  const applyTransform = () => {
+    if (!selectedObject) return;
+    const applied = p.onMoveSceneObject(selectedObject.bodyId, draftPosition);
+    setTransformNotice(applied ? "Position applied to the live simulation." : "Could not move this body. It may not have a free joint.");
+    if (applied) setDraftPosition({ ...draftPosition });
+  };
   const selectedParameterFields: { key: string; label: string; step: number }[] =
     selectedSceneEntity?.asset === "primitive-box"
       ? [{ key: "sizeX", label: "Width", step: 0.01 }, { key: "sizeY", label: "Depth", step: 0.01 }, { key: "sizeZ", label: "Height", step: 0.01 }]
@@ -478,7 +484,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       createdAt: new Date().toISOString(),
     };
     setSavedSceneVersions(items => [version, ...items].slice(0, 30));
-    setSelectedSceneVersionId(version.id);
+    setSelectedSceneVersionId(null);
+    setSceneVersionsExpanded(true);
     setSelectedSceneEntityId(null);
     setSelectedBody(null);
     p.onSelectSceneObject(null);
@@ -535,22 +542,14 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         <select aria-label="Simulation speed" value={p.speedMultiplier} onChange={e => p.onSpeedChange(Number(e.target.value))} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={5}>5×</option><option value={10}>10×</option><option value={20}>20×</option></select>
         <button onClick={p.onTogglePause} className={"rounded-md border px-2.5 py-1.5 text-[10px] font-semibold " + input}>{p.isPaused ? <><Play size={11} className="inline mr-1"/>Resume</> : "Pause"}</button>
         <button onClick={p.onReset} title="Reset simulation" className={"rounded-md border p-1.5 " + input}><RotateCcw size={13}/></button>
-        <details className="relative">
-          <summary title="Editor theme" className={"cursor-pointer list-none rounded-md border px-2.5 py-1.5 text-[10px] " + input}>Theme · {dockThemeName.replace(/-/g, " ")}</summary>
-          <div className={"absolute right-0 top-full z-[80] mt-1 rounded-md border p-2 shadow-xl " + panel}>
-          <select aria-label="Dockview theme" value={dockThemeName} onChange={e => {
-            const next = e.target.value as DockThemeName;
-            p.onThemeChange(next);
-          }} className={"w-52 rounded-md border px-2 py-1.5 text-[10px] " + input}>
+        <select aria-label="Editor theme" title="Editor theme" value={dockThemeName} onChange={e => p.onThemeChange(e.target.value as DockThemeName)} className={"max-w-40 rounded-md border px-2 py-1.5 text-[10px] " + input}>
             <optgroup label="Dark">
               <option value="abyss">Abyss</option><option value="abyss-spaced">Abyss · Spaced</option><option value="dark">Dark</option><option value="visual-studio">Visual Studio</option><option value="dracula">Dracula</option><option value="nord">Nord</option><option value="nord-spaced">Nord · Spaced</option><option value="catppuccin">Catppuccin Mocha</option><option value="catppuccin-spaced">Catppuccin · Spaced</option><option value="monokai">Monokai</option><option value="github-dark">GitHub Dark</option><option value="github-dark-spaced">GitHub Dark · Spaced</option>
             </optgroup>
             <optgroup label="Light">
               <option value="light">Light</option><option value="light-spaced">Light · Spaced</option><option value="solarized-light">Solarized Light</option><option value="solarized-light-spaced">Solarized · Spaced</option><option value="github-light">GitHub Light</option><option value="github-light-spaced">GitHub Light · Spaced</option>
             </optgroup>
-          </select>
-          </div>
-        </details>
+        </select>
       </div>
     </header>
     <div className="pointer-events-none flex-1 min-h-0 flex min-w-0">
@@ -812,7 +811,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   }} className={"rounded p-1 text-emerald-500 hover:bg-emerald-500/10"}><Check size={12}/></button>
                   <button type="button" aria-label="Cancel rename" title="Cancel (Esc)" onClick={() => { setEditingEntityId(null); setEntityIdError(null); }} className={"rounded p-1 " + subtle}><X size={12}/></button>
                 </> : <>
-                  <div className="min-w-0 truncate font-semibold text-[12px]">{selectedSceneEntity.id}</div>
+                  <div className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] font-semibold text-[12px] leading-snug">{selectedSceneEntity.id}</div>
                   <button type="button" aria-label="Edit entity ID" title="Edit entity ID" onClick={() => { setEntityIdDraft(selectedSceneEntity.id); setEntityIdError(null); setEditingEntityId(selectedSceneEntity.id); }} className={"shrink-0 rounded p-1 " + subtle + " hover:text-indigo-500 hover:bg-indigo-500/10"}><Pencil size={11}/></button>
                 </>}
               </div>
@@ -915,10 +914,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
 
             <div className={"text-[9px] leading-relaxed " + subtle}>Draft changes are applied to MuJoCo when you choose Apply scene.</div>
           </> : selectedObject ? <>
-            <div><div className="font-semibold text-[12px]">{selectedObject.name}</div><div className={"text-[9px] mt-1 " + subtle}>MuJoCo body {selectedObject.bodyId} · free joint</div></div>
+            <div><div className="min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] font-semibold text-[12px] leading-snug">{selectedObject.name}</div><div className={"text-[9px] mt-1 " + subtle}>MuJoCo body {selectedObject.bodyId} · free joint</div></div>
             <div className="grid grid-cols-3 gap-2">{(["x","y","z"] as const).map(axis => <label key={axis} className={"text-[9px] uppercase " + subtle}>{axis}<input type="number" step="0.01" value={draftPosition[axis]} onChange={event => setDraftPosition(value => ({ ...value, [axis]: Number(event.target.value) }))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
-            <button onClick={applyTransform} className="w-full rounded-md bg-indigo-600 text-white py-2 text-[10px] font-semibold">Apply transform to simulation</button>
-            <p className={"text-[9px] leading-relaxed " + subtle}>Runtime object transforms act on the live MuJoCo state. Pause physics for precise placement.</p>
+            <button type="button" onClick={applyTransform} className="w-full rounded-md bg-indigo-600 text-white py-2 text-[10px] font-semibold">Apply transform to simulation</button>
+            {transformNotice && <p role="status" aria-live="polite" className={"text-[9px] leading-relaxed " + (transformNotice.startsWith("Could not") ? "text-rose-500" : subtle)}>{transformNotice}</p>}
+            <p className={"text-[9px] leading-relaxed " + subtle}>Moves the selected free-joint body in the live MuJoCo state. Pause physics to keep it at the applied position.</p>
           </> : <div className={"py-10 text-center text-[10px] " + subtle}>Select an entity in the hierarchy or add an asset to inspect its properties.</div>}
         </div>
       </aside>}
