@@ -536,7 +536,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         <button onClick={p.onTogglePause} className={"rounded-md border px-2.5 py-1.5 text-[10px] font-semibold " + input}>{p.isPaused ? <><Play size={11} className="inline mr-1"/>Resume</> : "Pause"}</button>
         <button onClick={p.onReset} title="Reset simulation" className={"rounded-md border p-1.5 " + input}><RotateCcw size={13}/></button>
         <details className="relative">
-          <summary title="Editor theme" className={"cursor-pointer list-none rounded-md border px-2.5 py-1.5 text-[10px] " + input}>Theme · {dockThemeName.replaceAll("-", " ")}</summary>
+          <summary title="Editor theme" className={"cursor-pointer list-none rounded-md border px-2.5 py-1.5 text-[10px] " + input}>Theme · {dockThemeName.replace(/-/g, " ")}</summary>
           <div className={"absolute right-0 top-full z-[80] mt-1 rounded-md border p-2 shadow-xl " + panel}>
           <select aria-label="Dockview theme" value={dockThemeName} onChange={e => {
             const next = e.target.value as DockThemeName;
@@ -576,7 +576,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <button onClick={() => sceneDefinition.entities.length || sceneDefinition.variation.length ? setConfirmNewScene(true) : createNewScene()} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}>New scene</button>
               <button onClick={() => openDocument("mjcf")} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}><FileCode2 size={11} className="inline mr-1.5"/>Open MJCF</button>
             </div>
-            {confirmNewScene && <div role="alertdialog" aria-label="Confirm new scene" className={"rounded-md border p-2.5 space-y-2 " + line}>
+            {confirmNewScene && <div role="group" aria-label="Confirm new scene" className={"rounded-md border p-2.5 space-y-2 " + line}>
               <p className={"text-[10px] leading-relaxed " + subtle}>Create a new empty scene? The current draft will be cleared. Save a scene version first if you may need it later.</p>
               <div className="flex justify-end gap-1.5">
                 <button onClick={() => setConfirmNewScene(false)} className={"rounded-md border px-2.5 py-1.5 text-[9px] " + input}>Cancel</button>
@@ -587,7 +587,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             {p.sceneNotice && <p role="status" aria-live="polite" className={"text-[10px] leading-relaxed " + (p.sceneNotice.toLowerCase().includes("failed") || p.sceneNotice.toLowerCase().includes("unable") || p.sceneNotice.toLowerCase().includes("cannot") ? "text-rose-500" : subtle)}>{p.sceneNotice}</p>}
           </div>
           <section className="robotics-surface rounded-lg border overflow-hidden">
-            <div className="px-3 py-2.5 space-y-2">
+            <div className="px-3 py-2 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <button onClick={() => setSceneVersionsExpanded(value => !value)} aria-expanded={sceneVersionsExpanded} className="flex min-w-0 items-center gap-1.5 text-left">
                   <ChevronRight size={12} className={"shrink-0 transition-transform " + (sceneVersionsExpanded ? "rotate-90" : "")}/>
@@ -597,8 +597,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 <span className={"text-[9px] " + subtle}>Local</span>
               </div>
               <div className="flex gap-1.5">
-                <input value={sceneVersionName} onChange={event => setSceneVersionName(event.target.value)} aria-label="Scene version name" placeholder="Name this version" className={"min-w-0 flex-1 rounded-md border px-2.5 py-2 text-[10px] " + input}/>
-                <button onClick={saveSceneVersion} disabled={!sceneVersionName.trim() || !p.sceneXml.trim()} className="rounded-md bg-indigo-600 px-3 py-2 text-[10px] font-semibold text-white disabled:opacity-40">Save</button>
+                <input value={sceneVersionName} onChange={event => setSceneVersionName(event.target.value)} aria-label="Scene version name" placeholder="Name this version" className={"min-w-0 flex-1 rounded-md border px-2.5 py-1.5 text-[10px] " + input}/>
+                <button onClick={saveSceneVersion} disabled={!sceneVersionName.trim() || !p.sceneXml.trim()} className="rounded-md bg-indigo-600 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">Save</button>
               </div>
               {sceneVersionNotice && <p className={"text-[9px] " + subtle}>{sceneVersionNotice}</p>}
             </div>
