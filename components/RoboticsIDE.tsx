@@ -23,7 +23,30 @@ interface SavedSceneVersion {
   createdAt: string;
 }
 const DEFAULT_ASSET_CATALOG = listDefaultSceneAssets();
-interface RoboticsIDEProps {
+
+function captureRuntimePopulationPoses(scene: SceneDefinition, objects: WorkspaceObject[]): SceneDefinition {
+  return {
+    ...structuredClone(scene),
+    entities: scene.entities.map(entity => {
+      if (entity.asset !== "object-population") return structuredClone(entity);
+      const prefix = `item_${entity.id.replace(/[^a-zA-Z0-9_]/g, "_")}__member__`;
+      const existing = entity.parameters?.memberPositionOverrides;
+      const overrides: Record<string, readonly [number, number, number]> =
+        existing && typeof existing === "object" ? { ...(existing as Record<string, readonly [number, number, number]>) } : {};
+      for (const object of objects) {
+        if (!object.name.startsWith(prefix)) continue;
+        const index = object.name.slice(prefix.length);
+        if (!/^\\d+$/.test(index)) continue;
+        const { x, y, z } = object.position;
+        if ([x, y, z].every(Number.isFinite)) overrides[index] = [x, y, z];
+      }
+      return {
+        ...structuredClone(entity),
+        parameters: { ...structuredClone(entity.parameters ?? {}), memberPositionOverrides: overrides },
+      };
+    }),
+  };
+}interface RoboticsIDEProps {
   isDarkMode: boolean; themeName: DockThemeName; onThemeChange: (theme: DockThemeName) => void;
   sceneContainerRef: (element: HTMLDivElement | null) => void;
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
@@ -476,7 +499,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       id: `scene-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       name,
       authoredXml: p.sceneXml,
-      scene: structuredClone(sceneDefinition),
+      scene: captureRuntimePopulationPoses(sceneDefinition, p.objects),
       variation: variationDraft,
       components: { ...componentDraft },
       createdAt: new Date().toISOString(),
@@ -517,7 +540,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const payload = {
       schemaVersion: 1,
       exportedAt: new Date().toISOString(),
-      scene: sceneDefinition,
+      scene: captureRuntimePopulationPoses(sceneDefinition, p.objects),
       variation: variationDraft,
       runtimeSnapshot: {
         frame: "world",
