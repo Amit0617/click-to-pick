@@ -540,19 +540,16 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     {isCompactLayout && panelVisible && <button aria-label="Close explorer" onClick={() => setPanelVisible(false)} className="pointer-events-auto absolute inset-0 z-40 bg-black/35 backdrop-blur-[1px]"/>}
     <aside aria-label="Workspace explorer" aria-hidden={!panelVisible} inert={!panelVisible} style={isCompactLayout ? { width: effectivePanelWidth, maxWidth: "100%" } : (panelVisible ? { width: effectivePanelWidth } : undefined)} className={(isCompactLayout ? "absolute inset-y-0 left-0 z-50 shadow-xl transition-[transform,visibility] duration-200 " + (panelVisible ? "pointer-events-auto" : "pointer-events-none invisible -translate-x-full") : (panelVisible ? "pointer-events-auto relative z-20 shrink-0" : "hidden")) + " flex flex-col border-r " + panel}>
       <div className={"h-11 shrink-0 px-3 border-b flex items-center justify-between " + line}>
-        <div className="flex items-center gap-2"><span className="text-[10px] font-bold tracking-widest uppercase">{tab === "scene" ? "Scene explorer" : NAV.find(n => n.id === tab)?.label}</span><span className={"text-[9px] " + subtle}>/{tab}</span></div>
-        <button aria-label="Collapse explorer" title="Collapse explorer" onClick={() => setPanelVisible(false)} className={"rounded p-1 " + subtle}><PanelLeftClose size={14}/></button>
+        <span className="text-[10px] font-bold tracking-widest uppercase">{tab === "scene" ? "Scene explorer" : NAV.find(n => n.id === tab)?.label}</span>
+        <div className="flex items-center gap-1">
+          {tab === "scene" && <button onClick={downloadJson} title="Export scene definition and runtime snapshot" aria-label="Export scene" className={"rounded p-1.5 " + subtle + " hover:text-indigo-500 hover:bg-indigo-500/10"}><Download size={13}/></button>}
+          <button aria-label="Collapse explorer" title="Collapse explorer" onClick={() => setPanelVisible(false)} className={"rounded p-1.5 " + subtle + " hover:bg-[var(--app-hover)]"}><PanelLeftClose size={14}/></button>
+        </div>
       </div>
       <div className="min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-2.5 text-xs">
         {tab === "scene" && <>
           <div className="space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="font-semibold flex items-center gap-1.5 truncate"><FileCode2 size={13} className="shrink-0 text-indigo-500"/> {sceneDefinition.id}</div>
-                <div className={"text-[9px] mt-1 " + subtle}>Declarative scene · {sceneDefinition.entities.length} entities</div>
-              </div>
-              <button onClick={downloadJson} title="Export scene definition and runtime snapshot" aria-label="Export scene" className={"shrink-0 rounded-md border p-2 " + input}><Download size={13}/></button>
-            </div>
+            <div className={"text-[9px] " + subtle}>{sceneDefinition.entities.length} scene entities</div>
             <div className="grid grid-cols-2 gap-1.5">
               <button onClick={() => { setSceneDraft(current => ({ ...current, id: "untitled-scene", entities: [], variation: [] })); setSceneVersionName("untitled-scene"); setSelectedSceneVersionId(null); setExpandedPopulationIds(new Set()); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}>New scene</button>
               <button onClick={() => openDocument("mjcf")} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}><FileCode2 size={11} className="inline mr-1.5"/>Open MJCF</button>
@@ -576,7 +573,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               {savedSceneVersions.length ? <div className="max-h-36 overflow-y-auto custom-scrollbar divide-y divide-[var(--app-border)]">
                 <button onClick={() => { setSelectedSceneVersionId(null); setExpandedPopulationIds(new Set(sceneDefinition.entities.filter(entity => entity.asset === "object-population").map(entity => entity.id))); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={!isSceneVersionPreview} className={"w-full px-3 py-2 text-left " + (!isSceneVersionPreview ? "bg-indigo-500/10" : "hover:bg-[var(--app-hover)]")}>
                   <span className={"block text-[10px] font-medium " + (!isSceneVersionPreview ? "text-indigo-500" : "")}>Current scene</span>
-                  <span className={"block text-[9px] mt-0.5 " + subtle}>{sceneDefinition.id} · active draft</span>
+                  <span className={"block text-[9px] mt-0.5 " + subtle}>Active draft</span>
                 </button>
                 {savedSceneVersions.map(version => <div key={version.id} className={"flex items-center gap-1 px-2 py-1.5 " + (selectedSceneVersionId === version.id ? "bg-indigo-500/10" : "")}>
                   <button onClick={() => { setSelectedSceneVersionId(version.id); setExpandedPopulationIds(new Set(version.scene.entities.filter(entity => entity.asset === "object-population").map(entity => entity.id))); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={selectedSceneVersionId === version.id} className="min-w-0 flex-1 text-left px-1 py-1">
