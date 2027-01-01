@@ -254,22 +254,22 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       : selectedSceneEntity?.asset === "primitive-cylinder"
         ? [{ key: "radius", label: "Radius", step: 0.01 }, { key: "height", label: "Height", step: 0.01 }]
         : selectedSceneEntity?.asset === "work-surface"
-          ? [{ key: "width", label: "Width", step: 0.05 }, { key: "depth", label: "Depth", step: 0.05 }, { key: "height", label: "Top thickness", step: 0.01 }, { key: "legHeight", label: "Leg height", step: 0.05 }]
+          ? [{ key: "width", label: "Width", step: 0.05 }, { key: "length", label: "Length", step: 0.05 }, { key: "height", label: "Top thickness", step: 0.01 }, { key: "legHeight", label: "Leg height", step: 0.05 }]
           : selectedSceneEntity?.asset === "primitive-sphere"
               ? [{ key: "radius", label: "Radius", step: 0.01 }]
               : selectedSceneEntity?.asset === "drop-plate"
-                ? [{ key: "width", label: "Width", step: 0.01 }, { key: "depth", label: "Depth", step: 0.01 }, { key: "thickness", label: "Thickness", step: 0.005 }]
+                ? [{ key: "width", label: "Width", step: 0.01 }, { key: "length", label: "Length", step: 0.01 }, { key: "thickness", label: "Thickness", step: 0.005 }]
                 : selectedSceneEntity?.asset === "container-bin"
-                  ? [{ key: "width", label: "Bin width", step: 0.01 }, { key: "depth", label: "Bin depth", step: 0.01 }, { key: "height", label: "Bin height", step: 0.01 }, { key: "wallThickness", label: "Wall thickness", step: 0.002 }]
+                  ? [{ key: "width", label: "Bin width", step: 0.01 }, { key: "length", label: "Bin length", step: 0.01 }, { key: "height", label: "Bin height", step: 0.01 }, { key: "wallThickness", label: "Wall thickness", step: 0.002 }]
                   : [];
   const selectedEntityBounds = (entity: NonNullable<typeof selectedSceneEntity>) => {
     const parameters = entity.parameters ?? {};
     if (entity.asset === "primitive-box") return { x: Number(parameters.sizeX ?? 0.1), y: Number(parameters.sizeY ?? 0.1), z: Number(parameters.sizeZ ?? 0.1) };
     if (entity.asset === "primitive-cylinder") return { x: Number(parameters.radius ?? 0.05) * 2, y: Number(parameters.radius ?? 0.05) * 2, z: Number(parameters.height ?? 0.1) };
     if (entity.asset === "primitive-sphere") { const d = Number(parameters.radius ?? 0.05) * 2; return { x: d, y: d, z: d }; }
-    if (entity.asset === "drop-plate") return { x: Number(parameters.width ?? 0.3), y: Number(parameters.depth ?? 0.24), z: Number(parameters.thickness ?? 0.012) };
-    if (entity.asset === "container-bin") return { x: Number(parameters.width ?? 0.36), y: Number(parameters.depth ?? 0.28), z: Number(parameters.height ?? 0.16) };
-    if (entity.asset === "work-surface") return { x: Number(parameters.width ?? 0.8), y: Number(parameters.depth ?? 0.6), z: Number(parameters.height ?? 0.04) + Number(parameters.legHeight ?? 0.7) };
+    if (entity.asset === "drop-plate") return { x: Number(parameters.width ?? 0.3), y: Number(parameters.length ?? parameters.depth ?? 0.24), z: Number(parameters.thickness ?? 0.012) };
+    if (entity.asset === "container-bin") return { x: Number(parameters.width ?? 0.36), y: Number(parameters.length ?? parameters.depth ?? 0.28), z: Number(parameters.height ?? 0.16) };
+    if (entity.asset === "work-surface") return { x: Number(parameters.width ?? 0.8), y: Number(parameters.length ?? parameters.depth ?? 0.6), z: Number(parameters.height ?? 0.04) + Number(parameters.legHeight ?? 0.7) };
     if (entity.asset === "stacking-destination") return { x: Number(parameters.sizeX ?? 0.2), y: Number(parameters.sizeY ?? 0.2), z: Number(parameters.sizeZ ?? 0.01) };
     return { x: 0.2, y: 0.2, z: 0.05 };
   };
@@ -389,9 +389,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       "primitive-box": { sizeX: 0.1, sizeY: 0.1, sizeZ: 0.1, color: "#8c9eb8", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
       "primitive-cylinder": { radius: 0.05, height: 0.1, color: "#9e947c", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
       "primitive-sphere": { radius: 0.05, color: "#529edb", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
-      "drop-plate": { width: 0.3, depth: 0.24, thickness: 0.012, color: "#48566b", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
-      "container-bin": { width: 0.36, depth: 0.28, height: 0.16, wallThickness: 0.008, color: "#52677f", alpha: 1, friction: 1.2 },
-      "work-surface": { width: 0.8, depth: 0.6, height: 0.04, legHeight: 0.7, color: "#6b7280", alpha: 1, friction: 1.2 },
+      "drop-plate": { width: 0.3, length: 0.24, thickness: 0.012, color: "#48566b", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
+      "container-bin": { width: 0.36, length: 0.28, height: 0.16, wallThickness: 0.008, color: "#52677f", alpha: 1, friction: 1.2 },
+      "work-surface": { width: 0.8, length: 0.6, height: 0.04, legHeight: 0.7, color: "#6b7280", alpha: 1, friction: 1.2 },
     };
     const centerZ: Record<string, number> = { "object-population": (variationDraft.itemSize ?? 0.04) / 2, "primitive-box": 0.05, "primitive-cylinder": 0.05, "primitive-sphere": 0.05, "drop-plate": 0.006, "container-bin": 0, "work-surface": 0 };
     const populationShape = requestedAssetId === "primitive-sphere" ? "sphere" : requestedAssetId === "primitive-cylinder" ? "cylinder" : "box";
