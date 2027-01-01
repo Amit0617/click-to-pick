@@ -957,12 +957,14 @@ export function App() {
     simRef.current?.renderSys.setPopulationPlacementPreview(region, exclusions, target, mode, onChange, height);
   };
 
-  const handleMoveSceneObject = (bodyId: number, position: { x: number; y: number; z: number }) => {
-    if (!simRef.current?.setCubePosition(bodyId, position)) {
+  const handleMoveSceneObject = (bodyId: number, position: { x: number; y: number; z: number }): boolean => {
+    const applied = simRef.current?.setCubePosition(bodyId, position) ?? false;
+    if (!applied) {
       setWorkflowNotice("This scene object cannot be repositioned through the current live-scene adapter.");
-      return;
+      return false;
     }
     handleRefreshWorkcell();
+    return true;
   };
 
   const handleReloadScene = async (editedXml: string) => {
