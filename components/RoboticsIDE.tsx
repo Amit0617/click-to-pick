@@ -1,4 +1,4 @@
-import { Bot, FlaskConical, Layers3, RotateCcw, Play, Terminal, Workflow, Box, ChevronRight, FileCode2, Download, Upload, X, PanelLeftClose, Copy } from "lucide-react";
+import { Bot, FlaskConical, Layers3, RotateCcw, Play, Terminal, Workflow, Box, ChevronRight, FileCode2, Download, Upload, X, PanelLeftClose, Copy, Pencil, Check } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
@@ -87,6 +87,9 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [componentDraft, setComponentDraft] = useState<SceneComponentToggles>({ ...p.sceneComponents });
   const [applyingComposition, setApplyingComposition] = useState(false);
   const [selectedSceneEntityId, setSelectedSceneEntityId] = useState<string | null>(null);
+  const [editingEntityId, setEditingEntityId] = useState<string | null>(null);
+  const [entityIdDraft, setEntityIdDraft] = useState("");
+  const [entityIdError, setEntityIdError] = useState<string | null>(null);
   const [populationGizmoTarget, setPopulationGizmoTarget] = useState<"region" | "keep-out">("region");
   const [sceneDraft, setSceneDraft] = useState<SceneDefinition>(p.sceneDefinition);
   const [expandedPopulationIds, setExpandedPopulationIds] = useState<Set<string>>(
@@ -623,7 +626,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                     <button onClick={() => { if (isSceneVersionPreview) return; activateScenePanel(); setSelectedSceneEntityId(entity.id); setSelectedBody(null); }} disabled={isSceneVersionPreview} className={"min-w-0 flex-1 text-left flex items-center gap-2 text-[10px] disabled:cursor-default " + (active ? "text-indigo-500" : subtle)}>
                       <Box size={12}/><span className="truncate flex-1">{entity.id}</span><span className="text-[9px] opacity-60">{isPopulation ? `${isSceneVersionPreview ? previewChildCount : children.length} items` : asset?.kind ?? "asset"}</span>
                     </button>
-                    {!isSceneVersionPreview && <><button type="button" onClick={() => { const name = window.prompt("Rename scene entity (letters, numbers, hyphens, underscores)", entity.id); if (name === null) return; try { const nextId = normalizeSceneEntityId(name, sceneDefinition.entities.map(item => item.id), entity.id); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, id: nextId } : item) })); setComponentDraft(current => { const next = { ...current }; if (entity.id in next) { next[nextId] = next[entity.id]; delete next[entity.id]; } return next; }); setExpandedPopulationIds(current => { const next = new Set(current); if (next.delete(entity.id)) next.add(nextId); return next; }); if (selectedSceneEntityId === entity.id) setSelectedSceneEntityId(nextId); } catch (error) { window.alert(error instanceof Error ? error.message : "Invalid entity name"); } }} title="Rename entity" aria-label="Rename entity" className={"rounded px-1 py-0.5 text-[9px] " + subtle + " hover:text-indigo-500"}>Rename</button><button type="button" onClick={() => duplicateSceneEntity(entity.id)} title={`Duplicate ${entity.id} (Ctrl+D)`} aria-label={`Duplicate ${entity.id}`} className={"rounded p-1 " + subtle + " hover:text-indigo-500"}><Copy size={11}/></button><input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/></>}
+                    {!isSceneVersionPreview && <><button type="button" onClick={() => duplicateSceneEntity(entity.id)} title={`Duplicate ${entity.id} (Ctrl+D)`} aria-label={`Duplicate ${entity.id}`} className={"rounded p-1 " + subtle + " hover:text-indigo-500"}><Copy size={11}/></button><input aria-label={`Enable ${entity.id}`} type="checkbox" checked={entity.enabled !== false} onChange={event => { const enabled = event.target.checked; setComponentDraft(current => ({ ...current, [entity.id]: enabled })); setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === entity.id ? { ...item, enabled } : item) })); }} className="accent-indigo-500"/></>}
                   </div>
                   {isPopulation && expanded && <div className="ml-10 border-l border-[var(--app-border)] pl-2">
                     {isSceneVersionPreview
@@ -748,7 +751,45 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         </div>
         <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 text-xs">
           {selectedSceneEntity ? <>
-            <div><div className="font-semibold text-[12px] truncate">{selectedSceneEntity.id}</div><div className={"text-[9px] mt-1 " + subtle}>{selectedSceneAsset?.label ?? selectedSceneEntity.asset} · {selectedSceneAsset?.kind ?? "entity"}</div></div>
+            <div>
+              <div className="flex items-center gap-1.5 min-w-0">
+                {editingEntityId === selectedSceneEntity.id ? <>
+                  <input autoFocus aria-label="Scene entity ID" value={entityIdDraft} onChange={event => { setEntityIdDraft(event.target.value); setEntityIdError(null); }} onKeyDown={event => {
+                    if (event.key === "Escape") { setEditingEntityId(null); setEntityIdError(null); }
+                    if (event.key === "Enter") {
+                      try {
+                        const nextId = normalizeSceneEntityId(entityIdDraft, sceneDefinition.entities.map(item => item.id), selectedSceneEntity.id);
+                        const previousId = selectedSceneEntity.id;
+                        setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === previousId ? { ...item, id: nextId } : item) }));
+                        setComponentDraft(current => { const next = { ...current }; if (previousId in next) { next[nextId] = next[previousId]; delete next[previousId]; } return next; });
+                        setExpandedPopulationIds(current => { const next = new Set(current); if (next.delete(previousId)) next.add(nextId); return next; });
+                        setSelectedSceneEntityId(nextId);
+                        setEditingEntityId(null);
+                        setEntityIdError(null);
+                      } catch (error) { setEntityIdError(error instanceof Error ? error.message : "Invalid entity ID"); }
+                    }
+                  }} className={"min-w-0 flex-1 rounded border px-1.5 py-1 text-[11px] font-mono " + input}/>
+                  <button type="button" aria-label="Save entity ID" title="Save (Enter)" onClick={() => {
+                    try {
+                      const previousId = selectedSceneEntity.id;
+                      const nextId = normalizeSceneEntityId(entityIdDraft, sceneDefinition.entities.map(item => item.id), previousId);
+                      setSceneDraft(current => ({ ...current, entities: current.entities.map(item => item.id === previousId ? { ...item, id: nextId } : item) }));
+                      setComponentDraft(current => { const next = { ...current }; if (previousId in next) { next[nextId] = next[previousId]; delete next[previousId]; } return next; });
+                      setExpandedPopulationIds(current => { const next = new Set(current); if (next.delete(previousId)) next.add(nextId); return next; });
+                      setSelectedSceneEntityId(nextId);
+                      setEditingEntityId(null);
+                      setEntityIdError(null);
+                    } catch (error) { setEntityIdError(error instanceof Error ? error.message : "Invalid entity ID"); }
+                  }} className={"rounded p-1 text-emerald-500 hover:bg-emerald-500/10"}><Check size={12}/></button>
+                  <button type="button" aria-label="Cancel rename" title="Cancel (Esc)" onClick={() => { setEditingEntityId(null); setEntityIdError(null); }} className={"rounded p-1 " + subtle}><X size={12}/></button>
+                </> : <>
+                  <div className="min-w-0 truncate font-semibold text-[12px]">{selectedSceneEntity.id}</div>
+                  <button type="button" aria-label="Edit entity ID" title="Edit entity ID" onClick={() => { setEntityIdDraft(selectedSceneEntity.id); setEntityIdError(null); setEditingEntityId(selectedSceneEntity.id); }} className={"shrink-0 rounded p-1 " + subtle + " hover:text-indigo-500 hover:bg-indigo-500/10"}><Pencil size={11}/></button>
+                </>}
+              </div>
+              {entityIdError && <div className="mt-1 text-[9px] text-rose-500">{entityIdError}</div>}
+              <div className={"text-[9px] mt-1 " + subtle}>{selectedSceneAsset?.label ?? selectedSceneEntity.asset} · {selectedSceneAsset?.kind ?? "entity"}</div>
+            </div>
             {selectedSceneEntity.asset !== "object-population" && <section className="space-y-2">
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Transform · metres</div>
               <div className="grid grid-cols-3 gap-2">{(["x","y","z"] as const).map((axis, index) => <label key={axis} className={"text-[9px] uppercase " + subtle}>{axis}<input type="number" step="0.01" value={selectedSceneEntity.pose?.position?.[index] ?? 0} onChange={event => { const value = Number(event.target.value) || 0; setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id !== selectedSceneEntity.id ? entity : { ...entity, pose: { ...entity.pose, position: (["x","y","z"] as const).map((_, i) => i === index ? value : entity.pose?.position?.[i] ?? 0) as [number, number, number] } }) })); }} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
