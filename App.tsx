@@ -949,7 +949,7 @@ export function App() {
   const handleUpdatePopulationPreview = (
     region: SpreadRegion | null,
     exclusions: readonly CircleExclusion[] = [],
-    target: "region" | "keep-out" = "region",
+    target: "region" | "keep-out" | "none" = "region",
     mode: "translate" | "scale" = "translate",
     onChange?: (value: { center: [number, number]; scale: [number, number] }) => void,
     height = 0,
