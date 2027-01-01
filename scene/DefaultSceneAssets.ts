@@ -244,7 +244,7 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         [0, -length / 2 + wall / 2, height / 2, width / 2, wall / 2, height / 2],
         [0, length / 2 - wall / 2, height / 2, width / 2, wall / 2, height / 2],
         [-width / 2 + wall / 2, 0, height / 2, wall / 2, length / 2, height / 2],
-        [width / 2 - wall / 2, 0, height / 2, wall / 2, depth / 2, height / 2],
+        [width / 2 - wall / 2, 0, height / 2, wall / 2, length / 2, height / 2],
       ].map((v, i) => `<geom name="bin_${name}_wall_${i}" type="box" pos="${v[0]} ${v[1]} ${v[2]}" size="${v[3]} ${v[4]} ${v[5]}" rgba="${binColor}" friction="${binFriction}"/>`).join("");
       return { worldbodyXml: `<body name="scene_bin_${name}">${floor}${walls}</body>` };
     },
