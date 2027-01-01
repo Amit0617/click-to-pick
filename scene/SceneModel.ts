@@ -17,8 +17,6 @@ export interface SceneEntity {
   /** Stable identity within a scene; never derive identity from array position. */
   id: string;
   asset: string;
-  /** Optional user-facing label; does not affect stable XML component identity. */
-  name?: string;
   enabled?: boolean;
   pose?: ScenePose;
   parameters?: Record<string, unknown>;
@@ -75,4 +73,15 @@ export function createSceneCopyId(sourceId: string, existingIds: readonly string
   let index = 1;
   while (used.has(`${base}-${index}`)) index += 1;
   return `${base}-${index}`;
+}
+
+/** Normalize a user-provided entity name into an XML-comment-safe internal ID. */
+export function normalizeSceneEntityId(value: string, existingIds: readonly string[], currentId: string): string {
+  const base = value.trim().toLowerCase().replace(/[^a-z0-9._:-]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!base || !/^[a-z0-9][a-z0-9._:-]*$/i.test(base)) throw new Error("Use a non-empty name beginning with a letter or number.");
+  const used = new Set(existingIds.filter(id => id !== currentId));
+  if (!used.has(base)) return base;
+  let index = 1;
+  while (used.has(base + "-" + index)) index += 1;
+  return base + "-" + index;
 }
