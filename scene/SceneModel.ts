@@ -17,6 +17,8 @@ export interface SceneEntity {
   /** Stable identity within a scene; never derive identity from array position. */
   id: string;
   asset: string;
+  /** Optional user-facing label; does not affect stable XML component identity. */
+  name?: string;
   enabled?: boolean;
   pose?: ScenePose;
   parameters?: Record<string, unknown>;
