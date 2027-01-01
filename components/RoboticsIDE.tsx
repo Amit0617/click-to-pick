@@ -131,6 +131,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   });
   const [sceneVersionNotice, setSceneVersionNotice] = useState<string | null>(null);
   const [selectedSceneVersionId, setSelectedSceneVersionId] = useState<string | null>(null);
+  const [sceneVersionsExpanded, setSceneVersionsExpanded] = useState(false);
+  const [confirmNewScene, setConfirmNewScene] = useState(false);
   const selectedSceneVersion = savedSceneVersions.find(version => version.id === selectedSceneVersionId) ?? null;
   const hierarchyScene = selectedSceneVersion?.scene ?? sceneDefinition;
   const isSceneVersionPreview = Boolean(selectedSceneVersion);
@@ -453,6 +455,16 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedSceneEntityId, sceneDefinition, tab, isSceneVersionPreview]);
+  const createNewScene = () => {
+    setSceneDraft(current => ({ ...current, id: "untitled-scene", entities: [], variation: [] }));
+    setSceneVersionName("untitled-scene");
+    setSelectedSceneVersionId(null);
+    setExpandedPopulationIds(new Set());
+    setSelectedSceneEntityId(null);
+    setSelectedBody(null);
+    p.onSelectSceneObject(null);
+    setConfirmNewScene(false);
+  };
   const saveSceneVersion = () => {
     const name = sceneVersionName.trim();
     if (!name || !p.sceneXml.trim()) return;
@@ -515,7 +527,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     <header className={"pointer-events-auto relative z-[60] h-12 shrink-0 border-b flex items-center justify-between px-4 shadow-sm " + shell}>
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-7 h-7 rounded-md bg-indigo-600 text-white flex items-center justify-center"><Bot size={16}/></div>
-        <div className="leading-tight"><div className="text-[11px] font-bold tracking-wide">CLICK-TO-PICK <span className={"font-normal " + subtle}>/ ROBOTICS IDE</span></div><div className={"text-[9px] " + subtle}>Untitled workspace · Local simulation</div></div>
+        <div className="leading-tight"><div className="text-[11px] font-bold tracking-wide">CLICK-TO-PICK <span className={"font-normal " + subtle}>/ ROBOTICS IDE</span></div></div>
         <span className={"hidden lg:flex items-center gap-1.5 ml-3 text-[10px] " + subtle}><span className={"w-1.5 h-1.5 rounded-full " + (p.workflowRunning ? "bg-amber-400 animate-pulse" : "bg-emerald-500")}/>{p.workflowRunning ? "Executing" : "Simulation ready"}</span>
       </div>
       <div className="flex items-center gap-1.5">
@@ -523,12 +535,13 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         <select aria-label="Simulation speed" value={p.speedMultiplier} onChange={e => p.onSpeedChange(Number(e.target.value))} className={"rounded-md border px-2 py-1.5 text-[10px] " + input}><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={5}>5×</option><option value={10}>10×</option><option value={20}>20×</option></select>
         <button onClick={p.onTogglePause} className={"rounded-md border px-2.5 py-1.5 text-[10px] font-semibold " + input}>{p.isPaused ? <><Play size={11} className="inline mr-1"/>Resume</> : "Pause"}</button>
         <button onClick={p.onReset} title="Reset simulation" className={"rounded-md border p-1.5 " + input}><RotateCcw size={13}/></button>
-        <label className={"flex items-center gap-1.5 rounded-md border px-2 py-1 " + input} title="Dockview theme">
-          <span className={"text-[9px] " + subtle}>Theme</span>
+        <details className="relative">
+          <summary title="Editor theme" className={"cursor-pointer list-none rounded-md border px-2.5 py-1.5 text-[10px] " + input}>Theme · {dockThemeName.replaceAll("-", " ")}</summary>
+          <div className={"absolute right-0 top-full z-[80] mt-1 rounded-md border p-2 shadow-xl " + panel}>
           <select aria-label="Dockview theme" value={dockThemeName} onChange={e => {
             const next = e.target.value as DockThemeName;
             p.onThemeChange(next);
-          }} className="max-w-36 bg-transparent text-[10px] outline-none">
+          }} className={"w-52 rounded-md border px-2 py-1.5 text-[10px] " + input}>
             <optgroup label="Dark">
               <option value="abyss">Abyss</option><option value="abyss-spaced">Abyss · Spaced</option><option value="dark">Dark</option><option value="visual-studio">Visual Studio</option><option value="dracula">Dracula</option><option value="nord">Nord</option><option value="nord-spaced">Nord · Spaced</option><option value="catppuccin">Catppuccin Mocha</option><option value="catppuccin-spaced">Catppuccin · Spaced</option><option value="monokai">Monokai</option><option value="github-dark">GitHub Dark</option><option value="github-dark-spaced">GitHub Dark · Spaced</option>
             </optgroup>
@@ -536,7 +549,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <option value="light">Light</option><option value="light-spaced">Light · Spaced</option><option value="solarized-light">Solarized Light</option><option value="solarized-light-spaced">Solarized · Spaced</option><option value="github-light">GitHub Light</option><option value="github-light-spaced">GitHub Light · Spaced</option>
             </optgroup>
           </select>
-        </label>
+          </div>
+        </details>
       </div>
     </header>
     <div className="pointer-events-none flex-1 min-h-0 flex min-w-0">
@@ -559,17 +573,28 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           <div className="space-y-2">
             
             <div className="grid grid-cols-2 gap-1.5">
-              <button onClick={() => { setSceneDraft(current => ({ ...current, id: "untitled-scene", entities: [], variation: [] })); setSceneVersionName("untitled-scene"); setSelectedSceneVersionId(null); setExpandedPopulationIds(new Set()); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}>New scene</button>
+              <button onClick={() => sceneDefinition.entities.length || sceneDefinition.variation.length ? setConfirmNewScene(true) : createNewScene()} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}>New scene</button>
               <button onClick={() => openDocument("mjcf")} className={"rounded-md border px-2.5 py-2 text-[10px] font-medium " + input}><FileCode2 size={11} className="inline mr-1.5"/>Open MJCF</button>
             </div>
+            {confirmNewScene && <div role="alertdialog" aria-label="Confirm new scene" className={"rounded-md border p-2.5 space-y-2 " + line}>
+              <p className={"text-[10px] leading-relaxed " + subtle}>Create a new empty scene? The current draft will be cleared. Save a scene version first if you may need it later.</p>
+              <div className="flex justify-end gap-1.5">
+                <button onClick={() => setConfirmNewScene(false)} className={"rounded-md border px-2.5 py-1.5 text-[9px] " + input}>Cancel</button>
+                <button onClick={createNewScene} className="rounded-md bg-rose-600 px-2.5 py-1.5 text-[9px] font-semibold text-white">Create new scene</button>
+              </div>
+            </div>}
             <button onClick={async () => { setSelectedSceneVersionId(null); setApplyingComposition(true); try { await p.onApplySceneComposition(variationDraft, componentDraft, sceneDraft); } finally { setApplyingComposition(false); } }} disabled={applyingComposition || p.workflowRunning} className="w-full rounded-md bg-indigo-600 text-white px-3 py-2 text-[10px] font-semibold disabled:opacity-40">{applyingComposition ? "Applying scene…" : "Apply scene"}</button>
             {p.sceneNotice && <p role="status" aria-live="polite" className={"text-[10px] leading-relaxed " + (p.sceneNotice.toLowerCase().includes("failed") || p.sceneNotice.toLowerCase().includes("unable") || p.sceneNotice.toLowerCase().includes("cannot") ? "text-rose-500" : subtle)}>{p.sceneNotice}</p>}
           </div>
           <section className="robotics-surface rounded-lg border overflow-hidden">
             <div className="px-3 py-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <div><div className="text-[10px] font-semibold">Scene versions</div><div className={"text-[9px] mt-0.5 " + subtle}>Stored in this browser</div></div>
-                <span className={"text-[9px] tabular-nums " + subtle}>{savedSceneVersions.length}/30</span>
+                <button onClick={() => setSceneVersionsExpanded(value => !value)} aria-expanded={sceneVersionsExpanded} className="flex min-w-0 items-center gap-1.5 text-left">
+                  <ChevronRight size={12} className={"shrink-0 transition-transform " + (sceneVersionsExpanded ? "rotate-90" : "")}/>
+                  <span className="text-[10px] font-semibold">Scene versions</span>
+                  <span className={"text-[9px] tabular-nums " + subtle}>{savedSceneVersions.length}/30</span>
+                </button>
+                <span className={"text-[9px] " + subtle}>Local</span>
               </div>
               <div className="flex gap-1.5">
                 <input value={sceneVersionName} onChange={event => setSceneVersionName(event.target.value)} aria-label="Scene version name" placeholder="Name this version" className={"min-w-0 flex-1 rounded-md border px-2.5 py-2 text-[10px] " + input}/>
@@ -577,7 +602,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               </div>
               {sceneVersionNotice && <p className={"text-[9px] " + subtle}>{sceneVersionNotice}</p>}
             </div>
-            <div className={"border-t " + line}>
+            {sceneVersionsExpanded && <div className={"border-t " + line}>
               {savedSceneVersions.length ? <div className="max-h-36 overflow-y-auto custom-scrollbar divide-y divide-[var(--app-border)]">
                 <button onClick={() => { setSelectedSceneVersionId(null); setExpandedPopulationIds(new Set(sceneDefinition.entities.filter(entity => entity.asset === "object-population").map(entity => entity.id))); setSelectedSceneEntityId(null); setSelectedBody(null); p.onSelectSceneObject(null); }} aria-pressed={!isSceneVersionPreview} className={"w-full px-3 py-2 text-left " + (!isSceneVersionPreview ? "bg-indigo-500/10" : "hover:bg-[var(--app-hover)]")}>
                   <span className={"block text-[10px] font-medium " + (!isSceneVersionPreview ? "text-indigo-500" : "")}>Current scene</span>
@@ -591,8 +616,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   <button onClick={() => void restoreSceneVersion(version)} disabled={applyingComposition} title="Restore this scene" className={"shrink-0 rounded-md border px-2 py-1.5 text-[9px] " + input}>Restore</button>
                   <button onClick={() => { setSavedSceneVersions(items => items.filter(item => item.id !== version.id)); if (selectedSceneVersionId === version.id) setSelectedSceneVersionId(null); }} aria-label={`Delete ${version.name}`} title="Delete version" className="shrink-0 rounded p-1.5 text-rose-500 hover:bg-rose-500/10"><X size={12}/></button>
                 </div>)}
-              </div> : <div className={"px-3 py-3 text-[9px] " + subtle}>No saved versions yet. Save the current scene to create a snapshot.</div>}
-            </div>
+              </div> : <div className={"px-3 py-3 text-[9px] " + subtle}>No saved versions yet. Save the current scene to create a snapshot.</div>
+            </div>}
           </section>
           <div className="robotics-surface rounded-lg border overflow-hidden">
             <div className="robotics-toolbar px-2.5 py-2 flex items-center justify-between text-[9px] uppercase tracking-wider font-semibold">
