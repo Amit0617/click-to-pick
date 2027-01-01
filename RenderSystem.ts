@@ -215,7 +215,7 @@ export class RenderSystem {
     setPopulationPlacementPreview(
         region: SpreadRegion | null,
         exclusions: readonly CircleExclusion[] = [],
-        target: "region" | "keep-out" = "region",
+        target: "region" | "keep-out" | "none" = "region",
         mode: "translate" | "scale" = "translate",
         onChange?: (value: { center: [number, number]; scale: [number, number] }) => void,
         height = 0,
@@ -269,6 +269,10 @@ export class RenderSystem {
         this.scene.add(group);
         this.populationPreview = group;
 
+        if (target === "none") {
+            this.renderer.render(this.scene, this.camera);
+            return;
+        }
         const zone = exclusions[0];
         const isRegion = target === "region" || !zone;
         const center = isRegion ? region.center : zone.center;
