@@ -36,7 +36,7 @@ function captureRuntimePopulationPoses(scene: SceneDefinition, objects: Workspac
       for (const object of objects) {
         if (!object.name.startsWith(prefix)) continue;
         const index = object.name.slice(prefix.length);
-        if (!/^\\d+$/.test(index)) continue;
+        if (!/^\d+$/.test(index)) continue;
         const { x, y, z } = object.position;
         if ([x, y, z].every(Number.isFinite)) overrides[index] = [x, y, z];
       }
@@ -46,7 +46,8 @@ function captureRuntimePopulationPoses(scene: SceneDefinition, objects: Workspac
       };
     }),
   };
-}interface RoboticsIDEProps {
+}
+interface RoboticsIDEProps {
   isDarkMode: boolean; themeName: DockThemeName; onThemeChange: (theme: DockThemeName) => void;
   sceneContainerRef: (element: HTMLDivElement | null) => void;
   isPaused: boolean; speedMultiplier: number; onSpeedChange: (speed: number) => void; onTogglePause: () => void; onReset: () => void;
