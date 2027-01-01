@@ -332,6 +332,7 @@ export class RenderSystem {
         size: { x: number; y: number; z: number },
         onChange: (position: THREE.Vector3) => void,
         showBounds = true,
+        boundsOffset: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 },
     ) {
         this.detachObjectTransform();
         // Population entities use the transform gizmo as a point handle; their
@@ -349,6 +350,7 @@ export class RenderSystem {
             depthTest: false,
             depthWrite: false,
         });
+        geometry.translate(boundsOffset.x, boundsOffset.y, boundsOffset.z);
         const proxy = new THREE.Mesh(geometry, material);
         proxy.position.set(position.x, position.y, position.z);
         proxy.userData.sceneEntityProxy = true;
