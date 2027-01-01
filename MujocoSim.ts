@@ -679,6 +679,10 @@ export class MujocoSim {
     this.mjData.qpos[qposAdr + 4] = 0;
     this.mjData.qpos[qposAdr + 5] = 0;
     this.mjData.qpos[qposAdr + 6] = 0;
+    // Clear linear and angular velocity so the next physics step does not
+    // immediately carry the body away from its explicitly applied pose.
+    const dofAdr = this.mjModel.jnt_dofadr[jointId];
+    for (let index = 0; index < 6; index++) this.mjData.qvel[dofAdr + index] = 0;
     this.mujoco.mj_forward(this.mjModel, this.mjData);
     this.ikSys.syncToSite(this.mjData);
     return true;
