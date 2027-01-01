@@ -667,7 +667,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                     : sceneDefinition.entities.filter(entity => entity.asset === asset.id).length,
                 }))}
                 onAdd={addSceneAsset}
-                selectedId={selectedSceneEntity?.asset}
               />
 
             </div>}
