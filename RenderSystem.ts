@@ -9,7 +9,7 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import { DragStateManager } from './DragStateManager';
 import { GeomBuilder } from './rendering/GeomBuilder';
 import { MujocoData, MujocoModel, MujocoModule } from './types';
-import type { SpreadRegion, CircleExclusion } from './scene/VariationEngine';
+import type { SpreadRegion, KeepOutZone } from './scene/VariationEngine';
 
 /**
  * RenderSystem
@@ -216,7 +216,7 @@ export class RenderSystem {
     /** Editor-only placement guides and draft gizmo; never enters the MuJoCo model. */
     setPopulationPlacementPreview(
         region: SpreadRegion | null,
-        exclusions: readonly CircleExclusion[] = [],
+        exclusions: readonly KeepOutZone[] = [],
         target: "region" | "keep-out" | "none" = "region",
         mode: "translate" | "scale" = "translate",
         onChange?: (value: { center: [number, number]; scale: [number, number] }) => void,
