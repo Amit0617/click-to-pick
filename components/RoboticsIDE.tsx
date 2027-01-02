@@ -880,7 +880,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                       <div className={"text-[9px] mt-1 " + subtle}>Choose a zone or click its boundary in the viewport.</div>
                     </div>
                   </div>
-                  <div className={"rounded-md border overflow-hidden " + (isDarkMode ? "border-white/10 bg-black/10" : "border-slate-200 bg-slate-50/70")}>
+                  <div className={"rounded-md border overflow-hidden " + (dark ? "border-white/10 bg-black/10" : "border-slate-200 bg-slate-50/70")}>
                     <button type="button" onClick={() => setPopulationGizmoTarget("region")} aria-pressed={populationGizmoTarget === "region"} className={"w-full flex items-center gap-2.5 px-2.5 py-2 text-left transition-colors " + (populationGizmoTarget === "region" ? "bg-sky-500/10 text-sky-500" : "hover:bg-sky-500/5")}>
                       <CircleDot size={13} className="shrink-0 text-sky-500"/>
                       <span className="min-w-0 flex-1 text-[10px] font-medium">Spread region</span>
@@ -893,7 +893,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                         <span className={"text-[9px] font-semibold uppercase tracking-wider " + subtle}>Keep-out zones</span>
                         <span className={"text-[8px] tabular-nums " + subtle}>{keepOutZones.length}</span>
                       </div>
-                      <button type="button" onClick={addKeepOut} aria-label="Add keep-out zone" title="Add keep-out zone" className={"h-6 w-6 grid place-items-center rounded transition-colors " + (isDarkMode ? "text-slate-400 hover:text-orange-400 hover:bg-orange-400/10" : "text-slate-500 hover:text-orange-600 hover:bg-orange-500/10")}>
+                      <button type="button" onClick={addKeepOut} aria-label="Add keep-out zone" title="Add keep-out zone" className={"h-6 w-6 grid place-items-center rounded transition-colors " + (dark ? "text-slate-400 hover:text-orange-400 hover:bg-orange-400/10" : "text-slate-500 hover:text-orange-600 hover:bg-orange-500/10")}>
                         <Plus size={14}/>
                       </button>
                     </div>
