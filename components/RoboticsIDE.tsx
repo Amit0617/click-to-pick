@@ -6,7 +6,7 @@ import type { TrialResult } from "../testing/TrialRunner";
 import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
 import { createPopulationSceneEntity, type SceneComponentToggles, type SceneVariationProfile } from "../scene/DefaultWorkcell";
 import { createSceneCopyId, createSceneEntityId, normalizeSceneEntityId, type SceneDefinition } from "../scene/SceneModel";
-import type { SpreadRegion, CircleExclusion } from "../scene/VariationEngine";
+import type { SpreadRegion, KeepOutZone } from "../scene/VariationEngine";
 import { getDefaultAssetParameters, listDefaultSceneAssets } from "../scene/DefaultSceneAssets";
 import { SceneAssetPalette } from "./SceneAssetPalette";
 
@@ -55,7 +55,7 @@ interface RoboticsIDEProps {
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => boolean; onSelectSceneObject: (bodyId: number | null) => void;
   onSelectSceneEntity: (position: { x: number; y: number; z: number }, size: { x: number; y: number; z: number }, onChange: (position: { x: number; y: number; z: number }) => void, showBounds?: boolean, boundsOffset?: { x: number; y: number; z: number }) => void;
   onUpdateSceneEntityTransform: (position: { x: number; y: number; z: number }) => void;
-  onUpdatePopulationPreview: (region: SpreadRegion | null, exclusions?: readonly CircleExclusion[], target?: "region" | "keep-out" | "none", mode?: "translate" | "scale", onChange?: (value: { center: [number, number]; scale: [number, number] }) => void, height?: number, targetIndex?: number, onSelect?: (target: "region" | "keep-out" | null, index: number) => void) => void; objects: WorkspaceObject[];
+  onUpdatePopulationPreview: (region: SpreadRegion | null, exclusions?: readonly KeepOutZone[], target?: "region" | "keep-out" | "none", mode?: "translate" | "scale", onChange?: (value: { center: [number, number]; scale: [number, number] }) => void, height?: number, targetIndex?: number, onSelect?: (target: "region" | "keep-out" | null, index: number) => void) => void; objects: WorkspaceObject[];
   sceneXml: string; composedSceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
   sceneVariationProfile: SceneVariationProfile; sceneComponents: SceneComponentToggles; sceneDefinition: SceneDefinition;
   onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles, definition: SceneDefinition, authoredXml?: string) => Promise<boolean>;
