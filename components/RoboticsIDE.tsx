@@ -871,7 +871,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   <button type="button" role="tab" aria-selected={populationInspectorTab === "geometry"} onClick={() => setPopulationInspectorTab("geometry")} className={"w-1/2 px-3 py-2 text-[10px] text-center font-medium border-b-2 transition-colors " + (populationInspectorTab === "geometry" ? "border-indigo-500 text-indigo-500" : "border-transparent " + subtle)}>Item geometry</button>
                 </div>
                 {populationInspectorTab === "distribution" ? <>
-                <section className={"border-t pt-3 space-y-2 " + line}>
+                <section className="pt-1 space-y-2">
                   <div className="flex items-center justify-between">
                     <div>
                       <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Placement zones</div>
