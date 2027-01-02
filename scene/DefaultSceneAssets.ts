@@ -65,7 +65,7 @@ function physicalAttributes(parameters: Record<string, unknown>, fallback: strin
 
 const BOX_GEOMETRY_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
   { key: "sizeX", label: "Width", type: "number", defaultValue: 0.1, step: 0.01, min: 0.005 },
-  { key: "sizeY", label: "Depth", type: "number", defaultValue: 0.1, step: 0.01, min: 0.005 },
+  { key: "sizeY", label: "Length", type: "number", defaultValue: 0.1, step: 0.01, min: 0.005 },
   { key: "sizeZ", label: "Height", type: "number", defaultValue: 0.1, step: 0.01, min: 0.005 },
 ];
 const CYLINDER_GEOMETRY_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
@@ -77,7 +77,7 @@ const SPHERE_GEOMETRY_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
 ];
 const STACKING_DESTINATION_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
   { key: "sizeX", label: "Width", type: "number", defaultValue: 0.2, step: 0.01, min: 0.005 },
-  { key: "sizeY", label: "Depth", type: "number", defaultValue: 0.2, step: 0.01, min: 0.005 },
+  { key: "sizeY", label: "Length", type: "number", defaultValue: 0.2, step: 0.01, min: 0.005 },
   { key: "sizeZ", label: "Thickness", type: "number", defaultValue: 0.01, step: 0.005, min: 0.005 },
 ];
 const WORK_SURFACE_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
