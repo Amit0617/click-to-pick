@@ -951,9 +951,16 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {field("Minimum separation · m", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
                 </div>)}
                 </> : <div className="space-y-3">
-                  {section("Item geometry", "Shape and dimensions applied to every generated item.", <div className="grid grid-cols-2 gap-2">
+                  {section("Item geometry", "Configure the same shape-specific dimensions as a standalone geometry.", <div className="grid grid-cols-2 gap-2">
                     {selectField("Shape", profile.shape ?? "box", value => patch({ shape: value as SceneVariationProfile["shape"] }), [["box","Box"],["sphere","Sphere"],["cylinder","Cylinder"]])}
-                    {field("Size · m", profile.itemSize ?? 0.04, value => patch({ itemSize: Math.max(0.005, value) }), 0.005)}
+                    {(profile.shape ?? "box") === "box" ? <>
+                      {field("Width · m", profile.itemGeometry?.sizeX ?? profile.itemSize ?? 0.04, value => patch({ itemGeometry: { ...profile.itemGeometry, sizeX: Math.max(0.005, value) } }), 0.005)}
+                      {field("Depth · m", profile.itemGeometry?.sizeY ?? profile.itemSize ?? 0.04, value => patch({ itemGeometry: { ...profile.itemGeometry, sizeY: Math.max(0.005, value) } }), 0.005)}
+                      {field("Height · m", profile.itemGeometry?.sizeZ ?? profile.itemSize ?? 0.04, value => patch({ itemGeometry: { ...profile.itemGeometry, sizeZ: Math.max(0.005, value) } }), 0.005)}
+                    </> : <>
+                      {field("Radius · m", profile.itemGeometry?.radius ?? (profile.itemSize ?? 0.04) / 2, value => patch({ itemGeometry: { ...profile.itemGeometry, radius: Math.max(0.0025, value) } }), 0.0025)}
+                      {(profile.shape ?? "box") === "cylinder" && field("Height · m", profile.itemGeometry?.height ?? profile.itemSize ?? 0.04, value => patch({ itemGeometry: { ...profile.itemGeometry, height: Math.max(0.005, value) } }), 0.005)}
+                    </>}
                   </div>)}
                 </div>}
               </div>;
