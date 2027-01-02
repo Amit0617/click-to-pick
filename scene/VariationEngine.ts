@@ -80,6 +80,10 @@ export function sampleDistribution<T>(distribution: Distribution<T>, random: () 
   return distribution.min + random() * (distribution.max - distribution.min);
 }
 
+/**
+ * Rectangular regions retain the serialized `depth` key for compatibility;
+ * it represents the Y-axis length (X is width) in the scene UI.
+ */
 export type SpreadRegion =
   | { shape: "circle"; center: readonly [number, number]; radius: number }
   | { shape: "square"; center: readonly [number, number]; size: number }
@@ -132,7 +136,7 @@ function validatePlacementOptions(options: PlacementOptions): void {
   } else if (region.shape === "square") {
     if (!Number.isFinite(region.size) || region.size <= 0) throw new Error("Square region size must be greater than zero");
   } else if (!Number.isFinite(region.width) || !Number.isFinite(region.depth) || region.width <= 0 || region.depth <= 0) {
-    throw new Error("Rectangle region width and depth must be greater than zero");
+    throw new Error("Rectangle region width and length must be greater than zero");
   }
   for (const zone of options.exclusions ?? []) {
     if (!zone.center.every(Number.isFinite)) throw new Error(`Exclusion zone "${zone.id}" must have a finite center`);
@@ -143,7 +147,7 @@ function validatePlacementOptions(options: PlacementOptions): void {
       throw new Error(`Square exclusion "${zone.id}" must have a positive side length`);
     }
     if (zone.shape === "rectangle" && (!Number.isFinite(zone.width ?? zone.radius * 2) || !Number.isFinite(zone.depth ?? zone.radius * 2) || (zone.width ?? zone.radius * 2) <= 0 || (zone.depth ?? zone.radius * 2) <= 0)) {
-      throw new Error(`Rectangular exclusion "${zone.id}" must have positive width and depth`);
+      throw new Error(`Rectangular exclusion "${zone.id}" must have positive width and length`);
     }
   }
 }
