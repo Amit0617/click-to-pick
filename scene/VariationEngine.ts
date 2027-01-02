@@ -143,7 +143,7 @@ function validatePlacementOptions(options: PlacementOptions): void {
     if ((zone.shape ?? "circle") === "circle" && (!Number.isFinite(zone.radius) || (zone.radius ?? -1) < 0)) {
       throw new Error(`Circular exclusion "${zone.id}" must have a non-negative radius`);
     }
-    if (zone.shape === "square" && (!Number.isFinite(zone.size ?? (zone.radius ?? 0) * 2) || (zone.size ?? zone.radius * 2) <= 0)) {
+    if (zone.shape === "square" && (!Number.isFinite(zone.size ?? (zone.radius ?? 0) * 2) || (zone.size ?? (zone.radius ?? 0) * 2) <= 0)) {
       throw new Error(`Square exclusion "${zone.id}" must have a positive side length`);
     }
     if (zone.shape === "rectangle" && (!Number.isFinite(zone.width ?? (zone.radius ?? 0) * 2) || !Number.isFinite(zone.depth ?? (zone.radius ?? 0) * 2) || (zone.width ?? (zone.radius ?? 0) * 2) <= 0 || (zone.depth ?? (zone.radius ?? 0) * 2) <= 0)) {
@@ -266,8 +266,18 @@ export function generateSeparatedPoints(
   }
   if (!region.center.every(Number.isFinite)) throw new Error("Annulus center must be finite");
   for (const zone of options.exclusions ?? []) {
-    if (!zone.center.every(Number.isFinite) || !Number.isFinite(zone.radius) || (zone.radius ?? -1) < 0) {
-      throw new Error(`Exclusion zone "${zone.id}" must have a finite center and non-negative radius`);
+    if (!zone.center.every(Number.isFinite)) {
+      throw new Error(`Exclusion zone "${zone.id}" must have a finite center`);
+    }
+    const shape = zone.shape ?? "circle";
+    if (shape === "circle" && (!Number.isFinite(zone.radius) || (zone.radius ?? -1) < 0)) {
+      throw new Error(`Circular exclusion "${zone.id}" must have a non-negative radius`);
+    }
+    if (shape === "square" && (!Number.isFinite(zone.size ?? (zone.radius ?? 0) * 2) || (zone.size ?? (zone.radius ?? 0) * 2) <= 0)) {
+      throw new Error(`Square exclusion "${zone.id}" must have a positive side length`);
+    }
+    if (shape === "rectangle" && (!Number.isFinite(zone.width ?? (zone.radius ?? 0) * 2) || !Number.isFinite(zone.depth ?? (zone.radius ?? 0) * 2) || (zone.width ?? (zone.radius ?? 0) * 2) <= 0 || (zone.depth ?? (zone.radius ?? 0) * 2) <= 0)) {
+      throw new Error(`Rectangular exclusion "${zone.id}" must have positive width and length`);
     }
   }
   if (!Number.isFinite(minimumSeparation) || minimumSeparation < 0) throw new Error("Minimum separation must be non-negative");
