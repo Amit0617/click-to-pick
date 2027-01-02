@@ -856,7 +856,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               const profile = (selectedSceneEntity.parameters?.distribution ?? selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile;
               const region = profile.spreadRegion ?? { shape: "circle" as const, center: profile.spawnRegion.center, radius: profile.spawnRegion.maxRadius };
               const keepOutZones = profile.keepOutZones ?? [];
-              const keepOut = keepOutZones[populationKeepOutIndex] ?? null;
+              const keepOut = populationGizmoTarget === "keep-out" ? keepOutZones[populationKeepOutIndex] ?? null : null;
               const defaultKeepOut = { id: `keep-out-${Date.now()}`, center: [region.center[0] + 0.6, region.center[1]] as [number, number], radius: 0.35, shape: "circle" as const };
               const patch = (values: Partial<SceneVariationProfile>) => updateSelectedParameter("distribution", { ...profile, ...values });
               const patchKeepOut = (values: Partial<SceneVariationProfile["keepOutZones"][number]>) => {
