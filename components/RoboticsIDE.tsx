@@ -1,4 +1,4 @@
-import { Bot, FlaskConical, Layers3, RotateCcw, Play, Terminal, Workflow, Box, ChevronRight, FileCode2, Download, Upload, X, PanelLeftClose, Copy, Pencil, Check } from "lucide-react";
+import { Bot, FlaskConical, Layers3, RotateCcw, Play, Terminal, Workflow, Box, ChevronRight, FileCode2, Download, Upload, X, PanelLeftClose, Copy, Pencil, Check, Plus, CircleDot, Circle, Minus } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import type { DockviewReadyEvent } from "dockview-react";
 import type { ExecutionEvent } from "../MujocoSim";
@@ -873,18 +873,42 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               const selectField = (label: string, value: string, change: (value: string) => void, options: Array<[string,string]>) => <label className={"text-[9px] " + subtle}>{label}<select value={value} onChange={event => change(event.target.value)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}>{options.map(([key,title]) => <option key={key} value={key}>{title}</option>)}</select></label>;
               const section = (title: string, description: string, children: ReactNode) => <section className={"border-t pt-3 space-y-2.5 " + line}><div><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>{title}</div><div className={"text-[9px] mt-1 leading-relaxed " + subtle}>{description}</div></div>{children}</section>;
               return <div className="space-y-3">
-                <section className={"border-t pt-3 space-y-2.5 " + line}>
-                  <div>
-                    <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Placement zones</div>
-                    <div className={"text-[9px] mt-1 " + subtle}>Select a boundary here or click it in the scene; drag its gizmo to move it.</div>
+                <section className={"border-t pt-3 space-y-2 " + line}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Placement zones</div>
+                      <div className={"text-[9px] mt-1 " + subtle}>Choose a zone or click its boundary in the viewport.</div>
+                    </div>
                   </div>
-                  <button type="button" onClick={() => setPopulationGizmoTarget("region")} className={"w-full flex items-center justify-between rounded px-2.5 py-2 text-left " + (populationGizmoTarget === "region" ? "bg-sky-500/10 text-sky-500" : input)}>
-                    <span className="text-[10px] font-medium">Spread region</span><span className="text-[9px]">{populationGizmoTarget === "region" ? "Selected" : "Select"}</span>
-                  </button>
-                  <div className="flex items-center justify-between"><span className={"text-[9px] uppercase tracking-wider " + subtle}>Keep-out zones · {keepOutZones.length}</span><button type="button" onClick={addKeepOut} className={"rounded border px-2 py-1 text-[9px] font-semibold " + input}>+ Add zone</button></div>
-                  {keepOutZones.map((zone, index) => <button key={zone.id ?? index} type="button" onClick={() => { setPopulationKeepOutIndex(index); setPopulationGizmoTarget("keep-out"); }} className={"w-full flex items-center justify-between rounded px-2.5 py-2 text-left " + (populationGizmoTarget === "keep-out" && populationKeepOutIndex === index ? "bg-orange-500/10 text-orange-500" : input)}>
-                    <span className="text-[10px] font-medium">Keep-out {index + 1}</span><span className="text-[9px]">{populationGizmoTarget === "keep-out" && populationKeepOutIndex === index ? "Selected" : "Select"}</span>
-                  </button>)}
+                  <div className={"rounded-md border overflow-hidden " + (isDarkMode ? "border-white/10 bg-black/10" : "border-slate-200 bg-slate-50/70")}>
+                    <button type="button" onClick={() => setPopulationGizmoTarget("region")} aria-pressed={populationGizmoTarget === "region"} className={"w-full flex items-center gap-2.5 px-2.5 py-2 text-left transition-colors " + (populationGizmoTarget === "region" ? "bg-sky-500/10 text-sky-500" : "hover:bg-sky-500/5")}>
+                      <CircleDot size={13} className="shrink-0 text-sky-500"/>
+                      <span className="min-w-0 flex-1 text-[10px] font-medium">Spread region</span>
+                      {populationGizmoTarget === "region" && <span className="text-[8px] font-semibold uppercase tracking-wider text-sky-500">Active</span>}
+                    </button>
+                    <div className={"mx-2.5 border-t " + line}/>
+                    <div className="px-2.5 pt-2 pb-1 flex items-center justify-between">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <ChevronRight size={12} className={subtle}/>
+                        <span className={"text-[9px] font-semibold uppercase tracking-wider " + subtle}>Keep-out zones</span>
+                        <span className={"text-[8px] tabular-nums " + subtle}>{keepOutZones.length}</span>
+                      </div>
+                      <button type="button" onClick={addKeepOut} aria-label="Add keep-out zone" title="Add keep-out zone" className={"h-6 w-6 grid place-items-center rounded transition-colors " + (isDarkMode ? "text-slate-400 hover:text-orange-400 hover:bg-orange-400/10" : "text-slate-500 hover:text-orange-600 hover:bg-orange-500/10")}>
+                        <Plus size={14}/>
+                      </button>
+                    </div>
+                    {keepOutZones.length > 0 ? <div className="ml-[18px] mr-2.5 mb-2 pl-2 border-l border-dashed border-current/20 space-y-0.5">
+                      {keepOutZones.map((zone, index) => {
+                        const active = populationGizmoTarget === "keep-out" && populationKeepOutIndex === index;
+                        return <button key={zone.id ?? index} type="button" onClick={() => { setPopulationKeepOutIndex(index); setPopulationGizmoTarget("keep-out"); }} aria-pressed={active} className={"w-full flex items-center gap-2 rounded px-2 py-1.5 text-left transition-colors " + (active ? "bg-orange-500/10 text-orange-500" : "hover:bg-orange-500/5")}>
+                          <Circle size={10} className={"shrink-0 " + (active ? "fill-orange-500/20 text-orange-500" : subtle)}/>
+                          <span className="min-w-0 flex-1 text-[9px] font-medium">Keep-out {index + 1}</span>
+                          {active && <span className="text-[8px] font-semibold uppercase tracking-wider">Active</span>}
+                        </button>;
+                      })}
+                    </div> : <div className={"ml-7 mr-3 mb-2 text-[9px] " + subtle}>No exclusions. Add one with +.</div>}
+                  </div>
+                  <div className={"text-[8px] leading-relaxed " + subtle}>Drag the active gizmo to reposition the selected boundary.</div>
                 </section>
                 {section("Population", "How many objects to generate.", <div className="grid grid-cols-2 gap-2">
                   {field("Item count", profile.objectCount, value => patch({ objectCount: Math.max(0, Math.min(200, Math.floor(value))) }), 1)}
