@@ -36,7 +36,7 @@ export interface AnnulusRegion {
 export interface CircleExclusion {
   id: string;
   center: readonly [number, number];
-  radius: number;
+  radius?: number;
   shape?: "circle" | "square" | "rectangle";
   size?: number;
   width?: number;
@@ -111,13 +111,13 @@ function isInsideRegion(point: Point2D, region: SpreadRegion): boolean {
 function isInsideExclusion(point: Point2D, zone: ExclusionRegion): boolean {
   const dx = Math.abs(point.x - zone.center[0]), dy = Math.abs(point.y - zone.center[1]);
   if (zone.shape === "square") {
-    const half = (zone.size ?? zone.radius * 2) / 2;
+    const half = (zone.size ?? (zone.radius ?? 0) * 2) / 2;
     return dx < half && dy < half;
   }
   if (zone.shape === "rectangle") {
-    return dx < (zone.width ?? zone.radius * 2) / 2 && dy < (zone.depth ?? zone.radius * 2) / 2;
+    return dx < (zone.width ?? (zone.radius ?? 0) * 2) / 2 && dy < (zone.depth ?? (zone.radius ?? 0) * 2) / 2;
   }
-  return Math.hypot(dx, dy) < zone.radius;
+  return Math.hypot(dx, dy) < (zone.radius ?? 0);
 }
 function isAvailable(point: Point2D, accepted: readonly Point2D[], options: PlacementOptions): boolean {
   if (!isInsideRegion(point, options.region)) return false;
@@ -140,13 +140,13 @@ function validatePlacementOptions(options: PlacementOptions): void {
   }
   for (const zone of options.exclusions ?? []) {
     if (!zone.center.every(Number.isFinite)) throw new Error(`Exclusion zone "${zone.id}" must have a finite center`);
-    if ((zone.shape ?? "circle") === "circle" && (!Number.isFinite(zone.radius) || zone.radius < 0)) {
+    if ((zone.shape ?? "circle") === "circle" && (!Number.isFinite(zone.radius) || (zone.radius ?? -1) < 0)) {
       throw new Error(`Circular exclusion "${zone.id}" must have a non-negative radius`);
     }
-    if (zone.shape === "square" && (!Number.isFinite(zone.size ?? zone.radius * 2) || (zone.size ?? zone.radius * 2) <= 0)) {
+    if (zone.shape === "square" && (!Number.isFinite(zone.size ?? (zone.radius ?? 0) * 2) || (zone.size ?? zone.radius * 2) <= 0)) {
       throw new Error(`Square exclusion "${zone.id}" must have a positive side length`);
     }
-    if (zone.shape === "rectangle" && (!Number.isFinite(zone.width ?? zone.radius * 2) || !Number.isFinite(zone.depth ?? zone.radius * 2) || (zone.width ?? zone.radius * 2) <= 0 || (zone.depth ?? zone.radius * 2) <= 0)) {
+    if (zone.shape === "rectangle" && (!Number.isFinite(zone.width ?? (zone.radius ?? 0) * 2) || !Number.isFinite(zone.depth ?? (zone.radius ?? 0) * 2) || (zone.width ?? (zone.radius ?? 0) * 2) <= 0 || (zone.depth ?? (zone.radius ?? 0) * 2) <= 0)) {
       throw new Error(`Rectangular exclusion "${zone.id}" must have positive width and length`);
     }
   }
@@ -266,7 +266,7 @@ export function generateSeparatedPoints(
   }
   if (!region.center.every(Number.isFinite)) throw new Error("Annulus center must be finite");
   for (const zone of options.exclusions ?? []) {
-    if (!zone.center.every(Number.isFinite) || !Number.isFinite(zone.radius) || zone.radius < 0) {
+    if (!zone.center.every(Number.isFinite) || !Number.isFinite(zone.radius) || (zone.radius ?? -1) < 0) {
       throw new Error(`Exclusion zone "${zone.id}" must have a finite center and non-negative radius`);
     }
   }
