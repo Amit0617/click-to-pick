@@ -52,6 +52,7 @@ export class RenderSystem {
     private populationGizmoProxy: THREE.Mesh | null = null;
     private sceneEntityProxy: THREE.Mesh | null = null;
     private populationPreview: THREE.Group | null = null;
+    private populationPointerHandler: ((event: PointerEvent) => void) | null = null;
 
     constructor(container: HTMLElement, mujoco: MujocoModule) {
         this.container = container;
@@ -219,7 +220,13 @@ export class RenderSystem {
         mode: "translate" | "scale" = "translate",
         onChange?: (value: { center: [number, number]; scale: [number, number] }) => void,
         height = 0,
+        targetIndex = 0,
+        onSelect?: (target: "region" | "keep-out" | null, index: number) => void,
     ) {
+        if (this.populationPointerHandler) {
+            this.renderer.domElement.removeEventListener("pointerup", this.populationPointerHandler);
+            this.populationPointerHandler = null;
+        }
         if (this.populationPreview) {
             this.scene.remove(this.populationPreview);
             this.populationPreview.traverse(object => {
@@ -243,7 +250,10 @@ export class RenderSystem {
         const addShape = (parent: THREE.Group, shape: "circle" | "square" | "rectangle", center: readonly [number, number], width: number, depth: number, color: number, opacity: number) => {
             const geometry = shape === "circle" ? new THREE.CircleGeometry(width / 2, 64) : new THREE.PlaneGeometry(width, depth);
             const fill = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false }));
-            fill.position.set(center[0], center[1], baseZ); parent.add(fill);
+            fill.position.set(center[0], center[1], baseZ);
+            fill.userData.populationZone = parent === regionVisual ? "region" : "keep-out";
+            fill.userData.populationZoneIndex = parent === regionVisual ? 0 : Number(parent.userData.zoneIndex ?? 0);
+            parent.add(fill);
             const points: THREE.Vector3[] = [];
             if (shape === "circle") {
                 for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2; points.push(new THREE.Vector3(center[0] + Math.cos(a) * width / 2, center[1] + Math.sin(a) * width / 2, baseZ + 0.004)); }
@@ -260,20 +270,38 @@ export class RenderSystem {
             const ring = new THREE.Mesh(new THREE.RingGeometry(region.innerRadius!, region.innerRadius! + 0.002, 64), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false }));
             ring.position.set(region.center[0], region.center[1], baseZ + 0.005); regionVisual.add(ring);
         }
-        exclusions.forEach(zone => {
+        exclusions.forEach((zone, index) => {
+            const zoneGroup = new THREE.Group();
+            zoneGroup.userData.zoneIndex = index;
+            keepOutVisual.add(zoneGroup);
             const shape = zone.shape ?? "circle";
             const w = shape === "circle" ? zone.radius * 2 : shape === "square" ? (zone.size ?? zone.radius * 2) : (zone.width ?? zone.radius * 2);
             const d = shape === "rectangle" ? (zone.depth ?? zone.radius * 2) : w;
-            addShape(keepOutVisual, shape, zone.center, w, d, 0xf97316, 0.20);
+            addShape(zoneGroup, shape, zone.center, w, d, 0xf97316, index === targetIndex && target === "keep-out" ? 0.32 : 0.16);
         });
         this.scene.add(group);
         this.populationPreview = group;
 
+        const pointerDown = { x: 0, y: 0 };
+        const handlePointerDown = (event: PointerEvent) => { pointerDown.x = event.clientX; pointerDown.y = event.clientY; };
+        const handlePointerUp = (event: PointerEvent) => {
+            if (this.populationTransform?.dragging || Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 5) return;
+            const rect = this.renderer.domElement.getBoundingClientRect();
+            const ndc = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+            this.raycaster.setFromCamera(ndc, this.camera);
+            const hits = this.raycaster.intersectObject(group, true);
+            const hit = hits.find(item => item.object.userData.populationZone);
+            if (!hit) { onSelect?.(null, 0); return; }
+            onSelect?.(hit.object.userData.populationZone as "region" | "keep-out", Number(hit.object.userData.populationZoneIndex ?? 0));
+        };
+        this.renderer.domElement.addEventListener("pointerdown", handlePointerDown);
+        this.renderer.domElement.addEventListener("pointerup", handlePointerUp);
+        this.populationPointerHandler = handlePointerUp;
         if (target === "none") {
             this.renderer.render(this.scene, this.camera);
             return;
         }
-        const zone = exclusions[0];
+        const zone = exclusions[targetIndex];
         const isRegion = target === "region" || !zone;
         const center = isRegion ? region.center : zone.center;
         const width = isRegion ? rw : (zone.shape ?? "circle") === "circle" ? zone.radius * 2 : (zone.shape === "square" ? zone.size ?? zone.radius * 2 : zone.width ?? zone.radius * 2);
@@ -288,7 +316,7 @@ export class RenderSystem {
         control.setSpace("world");
         control.addEventListener("dragging-changed", (event: { value: boolean }) => { this.controls.enabled = !event.value; });
         const originalCenter = new THREE.Vector2(center[0], center[1]);
-        const activeVisual = isRegion ? regionVisual : keepOutVisual;
+        const activeVisual = isRegion ? regionVisual : (keepOutVisual.children[targetIndex] as THREE.Group ?? keepOutVisual);
         control.addEventListener("objectChange", () => {
             const object = control.object;
             if (!object) return;
