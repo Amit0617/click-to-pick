@@ -81,7 +81,6 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         shape: "circle",
         center: profile.spawnRegion.center,
         radius: profile.spawnRegion.maxRadius,
-        innerRadius: profile.spawnRegion.minRadius,
       };
       const placementOptions = {
         count: profile.objectCount,
