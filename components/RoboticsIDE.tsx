@@ -363,8 +363,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       shape: "circle" as const,
       center: profile.spawnRegion.center,
       radius: profile.spawnRegion.maxRadius,
-      innerRadius: 0,
-    };
+          };
     const origin = selectedSceneEntity.pose?.position ?? [0, 0, 0];
     const displayRegion: SpreadRegion = {
       ...region,
