@@ -908,6 +908,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 </section>
                 {section("Population", "", <div className="grid grid-cols-2 gap-2">
                   {field("Item count", profile.objectCount, value => patch({ objectCount: Math.max(0, Math.min(200, Math.floor(value))) }), 1)}
+                  {field("Minimum separation · m", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
                 </div>)}
                 {section("Placement pattern", "", <div className="grid grid-cols-2 gap-2">
                   {selectField("Pattern", profile.strategy ?? "random", value => patch({ strategy: value as SceneVariationProfile["strategy"] }), [["random","Random"],["grid","Uniform grid"],["jittered-grid","Jittered grid"]])}
@@ -937,9 +938,6 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {field("Offset Y · m", keepOut.center[1] - region.center[1], value => patchKeepOut({ center: [keepOut.center[0], region.center[1] + value] as [number,number] }))}
                   <button type="button" onClick={() => { const next = keepOutZones.filter((_, index) => index !== populationKeepOutIndex); patch({ keepOutZones: next }); setPopulationKeepOutIndex(Math.max(0, Math.min(populationKeepOutIndex, next.length - 1))); setPopulationGizmoTarget(null); }} className="col-span-2 text-left text-[9px] text-rose-500 hover:underline">Remove keep-out zone</button>
                 </div> : <div className={"text-[9px] " + subtle}>Select or add a keep-out zone to edit its shape and position.</div>)}
-                {section("Spacing rules", "", <div className="grid grid-cols-2 gap-2">
-                  {field("Minimum separation · m", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
-                </div>)}
                 </> : <div className="space-y-3">
                   {section("Item geometry", "", <div className="grid grid-cols-2 gap-2">
                       {selectField("Shape", profile.shape ?? "box", value => {
