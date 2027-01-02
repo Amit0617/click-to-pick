@@ -44,11 +44,22 @@ export interface SceneBuildContext {
   pose?: ScenePose;
 }
 
+export interface SceneAssetParameterDefinition {
+  key: string;
+  label: string;
+  type: "number";
+  defaultValue: number;
+  step: number;
+  min?: number;
+  max?: number;
+}
+
 export interface SceneAsset<P extends Record<string, unknown> = Record<string, unknown>> {
   id: string;
   kind: SceneAssetKind;
   label: string;
   description: string;
+  parameterDefinitions?: readonly SceneAssetParameterDefinition[];
   build(parameters: P, context: SceneBuildContext): SceneFragment;
 }
 

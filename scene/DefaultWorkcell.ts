@@ -1,6 +1,6 @@
 import { SceneAssetRegistry } from "./AssetRegistry";
 import { createSceneEntityId, type SceneDefinition, type SceneEntity } from "./SceneModel";
-import { createDefaultSceneAssetRegistry } from "./DefaultSceneAssets";
+import { createDefaultSceneAssetRegistry, getDefaultAssetParameters } from "./DefaultSceneAssets";
 import { composeSceneDefinition } from "./SceneComposer";
 import { createSeededRandom, generateSeparatedPoints, type CircleExclusion } from "./VariationEngine";
 import type { AnnulusRegion, SpreadRegion } from "./VariationEngine";
@@ -34,8 +34,7 @@ export interface SceneVariationProfile {
   strategy?: "random" | "grid" | "jittered-grid" | "random-annulus";
   spreadRegion?: SpreadRegion;
   shape?: "box" | "sphere" | "cylinder";
-  itemSize?: number;
-  itemGeometry?: { sizeX?: number; sizeY?: number; sizeZ?: number; radius?: number; height?: number };
+  itemGeometry: { sizeX?: number; sizeY?: number; sizeZ?: number; radius?: number; height?: number };
   gridSpacing?: number;
   jitterFraction?: number;
   spawnRegion: AnnulusSpawnRegion;
@@ -59,7 +58,7 @@ export const DEFAULT_STACKING_VARIATION: SceneVariationProfile = {
   strategy: "random",
   spreadRegion: { shape: "circle", center: [0, 0], radius: 0.8 },
   shape: "box",
-  itemSize: 0.04,
+  itemGeometry: getDefaultAssetParameters("primitive-box"),
   gridSpacing: 0.08,
   jitterFraction: 0.1,
   spawnRegion: { center: [0, 0], minRadius: 0, maxRadius: 0.8 },
@@ -102,13 +101,26 @@ export function createPopulationSceneEntity(options: {
 } = {}): SceneEntity {
   const profile = structuredClone(options.variationProfile ?? DEFAULT_STACKING_VARIATION);
   const id = options.id ?? createSceneEntityId("object-population");
+  const shape = options.shape ?? profile.shape ?? "box";
+  const geometryAssetId = shape === "sphere"
+    ? "primitive-sphere"
+    : shape === "cylinder"
+      ? "primitive-cylinder"
+      : "primitive-box";
+  const itemGeometry = options.shape && options.shape !== profile.shape
+    ? getDefaultAssetParameters(geometryAssetId)
+    : profile.itemGeometry;
   return {
     id,
     asset: "object-population",
     enabled: options.enabled ?? true,
-    pose: { position: options.position ?? [0, 0, (profile.itemSize ?? 0.04) / 2] },
+    pose: { position: options.position ?? [0, 0, shape === "sphere"
+      ? (itemGeometry.radius ?? 0.05)
+      : shape === "cylinder"
+        ? (itemGeometry.height ?? 0.1) / 2
+        : (itemGeometry.sizeZ ?? 0.1) / 2] },
     parameters: {
-      distribution: { ...profile, objectCount: options.objectCount ?? profile.objectCount, shape: options.shape ?? profile.shape ?? "box" },
+      distribution: { ...profile, objectCount: options.objectCount ?? profile.objectCount, shape, itemGeometry },
       color: "#71849d",
       alpha: 1,
       mass: 0.05,

@@ -7,7 +7,7 @@ import { DOCK_THEMES, IDEWorkbench, type DockThemeName } from "./IDEWorkbench";
 import { createPopulationSceneEntity, type SceneComponentToggles, type SceneVariationProfile } from "../scene/DefaultWorkcell";
 import { createSceneCopyId, createSceneEntityId, normalizeSceneEntityId, type SceneDefinition } from "../scene/SceneModel";
 import type { SpreadRegion, CircleExclusion } from "../scene/VariationEngine";
-import { listDefaultSceneAssets } from "../scene/DefaultSceneAssets";
+import { getDefaultAssetParameters, listDefaultSceneAssets } from "../scene/DefaultSceneAssets";
 import { SceneAssetPalette } from "./SceneAssetPalette";
 
 export type WorkspaceTab = "scene" | "robot" | "workflow" | "experiments";
@@ -278,37 +278,24 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     const nextPosition = { ...draftPosition, [axis]: value };
     if (p.onMoveSceneObject(selectedObject.bodyId, nextPosition)) setDraftPosition(nextPosition);
   };
-  const selectedParameterFields: { key: string; label: string; step: number }[] =
-    selectedSceneEntity?.asset === "primitive-box"
-      ? [{ key: "sizeX", label: "Width", step: 0.01 }, { key: "sizeY", label: "Depth", step: 0.01 }, { key: "sizeZ", label: "Height", step: 0.01 }]
-      : selectedSceneEntity?.asset === "stacking-destination"
-        ? [{ key: "sizeX", label: "Width", step: 0.01 }, { key: "sizeY", label: "Depth", step: 0.01 }, { key: "sizeZ", label: "Thickness", step: 0.005 }]
-      : selectedSceneEntity?.asset === "primitive-cylinder"
-        ? [{ key: "radius", label: "Radius", step: 0.01 }, { key: "height", label: "Height", step: 0.01 }]
-        : selectedSceneEntity?.asset === "work-surface"
-          ? [{ key: "width", label: "Width", step: 0.05 }, { key: "length", label: "Length", step: 0.05 }, { key: "height", label: "Top thickness", step: 0.01 }, { key: "legHeight", label: "Leg height", step: 0.05 }]
-          : selectedSceneEntity?.asset === "primitive-sphere"
-              ? [{ key: "radius", label: "Radius", step: 0.01 }]
-              : selectedSceneEntity?.asset === "drop-plate"
-                ? [{ key: "width", label: "Width", step: 0.01 }, { key: "length", label: "Length", step: 0.01 }, { key: "thickness", label: "Thickness", step: 0.005 }]
-                : selectedSceneEntity?.asset === "container-bin"
-                  ? [{ key: "width", label: "Bin width", step: 0.01 }, { key: "length", label: "Bin length", step: 0.01 }, { key: "height", label: "Bin height", step: 0.01 }, { key: "wallThickness", label: "Wall thickness", step: 0.002 }]
-                  : [];
+  const selectedParameterFields = selectedSceneAsset?.parameterDefinitions ?? [];
   const selectedEntityBounds = (entity: NonNullable<typeof selectedSceneEntity>) => {
     const parameters = entity.parameters ?? {};
-    if (entity.asset === "primitive-box") return { x: Number(parameters.sizeX ?? 0.1), y: Number(parameters.sizeY ?? 0.1), z: Number(parameters.sizeZ ?? 0.1) };
-    if (entity.asset === "primitive-cylinder") return { x: Number(parameters.radius ?? 0.05) * 2, y: Number(parameters.radius ?? 0.05) * 2, z: Number(parameters.height ?? 0.1) };
-    if (entity.asset === "primitive-sphere") { const d = Number(parameters.radius ?? 0.05) * 2; return { x: d, y: d, z: d }; }
-    if (entity.asset === "drop-plate") return { x: Number(parameters.width ?? 0.3), y: Number(parameters.length ?? 0.24), z: Number(parameters.thickness ?? 0.012) };
-    if (entity.asset === "container-bin") return { x: Number(parameters.width ?? 0.36), y: Number(parameters.length ?? 0.28), z: Number(parameters.height ?? 0.16) };
-    if (entity.asset === "work-surface") return { x: Number(parameters.width ?? 0.8), y: Number(parameters.length ?? 0.6), z: Number(parameters.height ?? 0.04) + Number(parameters.legHeight ?? 0.7) };
-    if (entity.asset === "stacking-destination") return { x: Number(parameters.sizeX ?? 0.2), y: Number(parameters.sizeY ?? 0.2), z: Number(parameters.sizeZ ?? 0.01) };
+    const defaults = getDefaultAssetParameters(entity.asset);
+    if (entity.asset === "primitive-box") return { x: Number(parameters.sizeX ?? defaults.sizeX), y: Number(parameters.sizeY ?? defaults.sizeY), z: Number(parameters.sizeZ ?? defaults.sizeZ) };
+    if (entity.asset === "primitive-cylinder") return { x: Number(parameters.radius ?? defaults.radius) * 2, y: Number(parameters.radius ?? defaults.radius) * 2, z: Number(parameters.height ?? defaults.height) };
+    if (entity.asset === "primitive-sphere") { const d = Number(parameters.radius ?? defaults.radius) * 2; return { x: d, y: d, z: d }; }
+    if (entity.asset === "drop-plate") return { x: Number(parameters.width ?? defaults.width), y: Number(parameters.length ?? defaults.length), z: Number(parameters.thickness ?? defaults.thickness) };
+    if (entity.asset === "container-bin") return { x: Number(parameters.width ?? defaults.width), y: Number(parameters.length ?? defaults.length), z: Number(parameters.height ?? defaults.height) };
+    if (entity.asset === "work-surface") return { x: Number(parameters.width ?? defaults.width), y: Number(parameters.length ?? defaults.length), z: Number(parameters.height ?? defaults.height) + Number(parameters.legHeight ?? defaults.legHeight) };
+    if (entity.asset === "stacking-destination") return { x: Number(parameters.sizeX ?? defaults.sizeX), y: Number(parameters.sizeY ?? defaults.sizeY), z: Number(parameters.sizeZ ?? defaults.sizeZ) };
     return { x: 0.2, y: 0.2, z: 0.05 };
   };
   const selectedEntityBoundsOffset = (entity: NonNullable<typeof selectedSceneEntity>) => {
     const parameters = entity.parameters ?? {};
-    if (entity.asset === "container-bin") return { x: 0, y: 0, z: Number(parameters.height ?? 0.16) / 2 };
-    if (entity.asset === "work-surface") return { x: 0, y: 0, z: (Number(parameters.height ?? 0.04) + Number(parameters.legHeight ?? 0.7)) / 2 };
+    const defaults = getDefaultAssetParameters(entity.asset);
+    if (entity.asset === "container-bin") return { x: 0, y: 0, z: Number(parameters.height ?? defaults.height) / 2 };
+    if (entity.asset === "work-surface") return { x: 0, y: 0, z: (Number(parameters.height ?? defaults.height) + Number(parameters.legHeight ?? defaults.legHeight)) / 2 };
     return { x: 0, y: 0, z: 0 };
   };
   const nonPopulationParams = selectedSceneEntity?.asset === "object-population"
@@ -420,15 +407,20 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
     }
     const defaults: Record<string, Record<string, unknown>> = {
       "object-population": { distribution: structuredClone(variationDraft), color: "#71849d", alpha: 1, mass: 0.05, friction: 1.2, condim: 4 },
-      "stacking-destination": { sizeX: 0.2, sizeY: 0.2, sizeZ: 0.01, color: "#4d4d4d", alpha: 1 },
-      "primitive-box": { sizeX: 0.1, sizeY: 0.1, sizeZ: 0.1, color: "#8c9eb8", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
-      "primitive-cylinder": { radius: 0.05, height: 0.1, color: "#9e947c", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
-      "primitive-sphere": { radius: 0.05, color: "#529edb", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
-      "drop-plate": { width: 0.3, length: 0.24, thickness: 0.012, color: "#48566b", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
-      "container-bin": { width: 0.36, length: 0.28, height: 0.16, wallThickness: 0.008, color: "#52677f", alpha: 1, friction: 1.2 },
-      "work-surface": { width: 0.8, length: 0.6, height: 0.04, legHeight: 0.7, color: "#6b7280", alpha: 1, friction: 1.2 },
+      "stacking-destination": { ...getDefaultAssetParameters("stacking-destination"), color: "#4d4d4d", alpha: 1 },
+      "primitive-box": { ...getDefaultAssetParameters("primitive-box"), color: "#8c9eb8", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
+      "primitive-cylinder": { ...getDefaultAssetParameters("primitive-cylinder"), color: "#9e947c", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
+      "primitive-sphere": { ...getDefaultAssetParameters("primitive-sphere"), color: "#529edb", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
+      "drop-plate": { ...getDefaultAssetParameters("drop-plate"), color: "#48566b", alpha: 1, friction: 1.2, mass: 0.1, condim: 4, dynamic: false },
+      "container-bin": { ...getDefaultAssetParameters("container-bin"), color: "#52677f", alpha: 1, friction: 1.2 },
+      "work-surface": { ...getDefaultAssetParameters("work-surface"), color: "#6b7280", alpha: 1, friction: 1.2 },
     };
-    const centerZ: Record<string, number> = { "object-population": (variationDraft.itemSize ?? 0.04) / 2, "primitive-box": 0.05, "primitive-cylinder": 0.05, "primitive-sphere": 0.05, "drop-plate": 0.006, "container-bin": 0, "work-surface": 0 };
+    const populationItemHeight = variationDraft.shape === "sphere"
+      ? variationDraft.itemGeometry.radius ?? 0.05
+      : variationDraft.shape === "cylinder"
+        ? (variationDraft.itemGeometry.height ?? 0.1) / 2
+        : (variationDraft.itemGeometry.sizeZ ?? 0.1) / 2;
+    const centerZ: Record<string, number> = { "object-population": populationItemHeight, "primitive-box": 0.05, "primitive-cylinder": 0.05, "primitive-sphere": 0.05, "drop-plate": 0.006, "container-bin": 0, "work-surface": 0 };
     const populationShape = requestedAssetId === "primitive-sphere" ? "sphere" : requestedAssetId === "primitive-cylinder" ? "cylinder" : "box";
     const entities = ids.map(id => assetId === "object-population"
       ? createPopulationSceneEntity({
@@ -851,7 +843,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             </section>}
             {selectedParameterFields.length > 0 && <section className={"border-t pt-3 space-y-2 " + line}>
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Geometry</div>
-              <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min="0" step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? 0)} onChange={event => updateSelectedParameter(field.key, Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
+              <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min={field.min ?? 0} step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? field.defaultValue)} onChange={event => updateSelectedParameter(field.key, Math.max(field.min ?? 0, Number(event.target.value) || (field.min ?? 0)))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
             </section>}
             {selectedSceneEntity.asset === "object-population" && (() => {
               const profile = (selectedSceneEntity.parameters?.distribution ?? selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile;
@@ -952,15 +944,22 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 </div>)}
                 </> : <div className="space-y-3">
                   {section("Item geometry", "Configure the same shape-specific dimensions as a standalone geometry.", <div className="grid grid-cols-2 gap-2">
-                    {selectField("Shape", profile.shape ?? "box", value => patch({ shape: value as SceneVariationProfile["shape"] }), [["box","Box"],["sphere","Sphere"],["cylinder","Cylinder"]])}
-                    {(profile.shape ?? "box") === "box" ? <>
-                      {field("Width · m", profile.itemGeometry?.sizeX ?? profile.itemSize ?? 0.04, value => patch({ itemGeometry: { ...profile.itemGeometry, sizeX: Math.max(0.005, value) } }), 0.005)}
-                      {field("Depth · m", profile.itemGeometry?.sizeY ?? profile.itemSize ?? 0.04, value => patch({ itemGeometry: { ...profile.itemGeometry, sizeY: Math.max(0.005, value) } }), 0.005)}
-                      {field("Height · m", profile.itemGeometry?.sizeZ ?? profile.itemSize ?? 0.04, value => patch({ itemGeometry: { ...profile.itemGeometry, sizeZ: Math.max(0.005, value) } }), 0.005)}
-                    </> : <>
-                      {field("Radius · m", profile.itemGeometry?.radius ?? (profile.itemSize ?? 0.04) / 2, value => patch({ itemGeometry: { ...profile.itemGeometry, radius: Math.max(0.0025, value) } }), 0.0025)}
-                      {(profile.shape ?? "box") === "cylinder" && field("Height · m", profile.itemGeometry?.height ?? profile.itemSize ?? 0.04, value => patch({ itemGeometry: { ...profile.itemGeometry, height: Math.max(0.005, value) } }), 0.005)}
-                    </>}
+                      {selectField("Shape", profile.shape ?? "box", value => {
+                        const shape = value as SceneVariationProfile["shape"];
+                        const assetId = shape === "sphere" ? "primitive-sphere" : shape === "cylinder" ? "primitive-cylinder" : "primitive-box";
+                        patch({ shape, itemGeometry: getDefaultAssetParameters(assetId) });
+                      }, [["box","Box"],["sphere","Sphere"],["cylinder","Cylinder"]])}
+                      {(() => {
+                        const shape = profile.shape ?? "box";
+                        const assetId = shape === "sphere" ? "primitive-sphere" : shape === "cylinder" ? "primitive-cylinder" : "primitive-box";
+                        const definitions = DEFAULT_ASSET_CATALOG.find(asset => asset.id === assetId)?.parameterDefinitions ?? [];
+                        return definitions.map(definition => field(
+                          `${definition.label} · m`,
+                          Number(profile.itemGeometry[definition.key] ?? definition.defaultValue),
+                          value => patch({ itemGeometry: { ...profile.itemGeometry, [definition.key]: Math.max(definition.min ?? 0, value) } }),
+                          definition.step,
+                        ));
+                      })()}
                   </div>)}
                 </div>}
               </div>;

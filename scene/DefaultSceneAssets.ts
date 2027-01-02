@@ -1,5 +1,5 @@
 import { SceneAssetRegistry } from "./AssetRegistry";
-import type { SceneAsset, SceneBuildContext } from "./SceneModel";
+import type { SceneAsset, SceneAssetParameterDefinition, SceneBuildContext } from "./SceneModel";
 import { generateGridPoints, generateJitteredGridPoints, generateRandomPoints, generateSeparatedPoints, type SpreadRegion } from "./VariationEngine";
 
 interface PopulationProfile {
@@ -7,8 +7,7 @@ interface PopulationProfile {
   strategy?: "random" | "grid" | "jittered-grid" | "random-annulus";
   spreadRegion?: SpreadRegion;
   shape?: "box" | "sphere" | "cylinder";
-  itemSize?: number;
-  itemGeometry?: { sizeX?: number; sizeY?: number; sizeZ?: number; radius?: number; height?: number };
+  itemGeometry: { sizeX?: number; sizeY?: number; sizeZ?: number; radius?: number; height?: number };
   gridSpacing?: number;
   jitterFraction?: number;
   seed?: number;
@@ -64,6 +63,68 @@ function physicalAttributes(parameters: Record<string, unknown>, fallback: strin
   return "rgba=\"" + rgba(parameters, fallback) + "\" friction=\"" + frictionTriplet(parameters) + "\" condim=\"" + condim + "\"" + (dynamic ? " mass=\"" + mass + "\"" : "");
 }
 
+const BOX_GEOMETRY_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
+  { key: "sizeX", label: "Width", type: "number", defaultValue: 0.1, step: 0.01, min: 0.005 },
+  { key: "sizeY", label: "Depth", type: "number", defaultValue: 0.1, step: 0.01, min: 0.005 },
+  { key: "sizeZ", label: "Height", type: "number", defaultValue: 0.1, step: 0.01, min: 0.005 },
+];
+const CYLINDER_GEOMETRY_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
+  { key: "radius", label: "Radius", type: "number", defaultValue: 0.05, step: 0.01, min: 0.0025 },
+  { key: "height", label: "Height", type: "number", defaultValue: 0.1, step: 0.01, min: 0.005 },
+];
+const SPHERE_GEOMETRY_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
+  { key: "radius", label: "Radius", type: "number", defaultValue: 0.05, step: 0.01, min: 0.0025 },
+];
+const STACKING_DESTINATION_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
+  { key: "sizeX", label: "Width", type: "number", defaultValue: 0.2, step: 0.01, min: 0.005 },
+  { key: "sizeY", label: "Depth", type: "number", defaultValue: 0.2, step: 0.01, min: 0.005 },
+  { key: "sizeZ", label: "Thickness", type: "number", defaultValue: 0.01, step: 0.005, min: 0.005 },
+];
+const WORK_SURFACE_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
+  { key: "width", label: "Width", type: "number", defaultValue: 0.8, step: 0.05, min: 0.005 },
+  { key: "length", label: "Length", type: "number", defaultValue: 0.6, step: 0.05, min: 0.005 },
+  { key: "height", label: "Top thickness", type: "number", defaultValue: 0.04, step: 0.01, min: 0.005 },
+  { key: "legHeight", label: "Leg height", type: "number", defaultValue: 0.7, step: 0.05, min: 0.005 },
+];
+const DROP_PLATE_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
+  { key: "width", label: "Width", type: "number", defaultValue: 0.3, step: 0.01, min: 0.005 },
+  { key: "length", label: "Length", type: "number", defaultValue: 0.24, step: 0.01, min: 0.005 },
+  { key: "thickness", label: "Thickness", type: "number", defaultValue: 0.012, step: 0.005, min: 0.005 },
+];
+const CONTAINER_BIN_PARAMETERS: readonly SceneAssetParameterDefinition[] = [
+  { key: "width", label: "Bin width", type: "number", defaultValue: 0.36, step: 0.01, min: 0.005 },
+  { key: "length", label: "Bin length", type: "number", defaultValue: 0.28, step: 0.01, min: 0.005 },
+  { key: "height", label: "Bin height", type: "number", defaultValue: 0.16, step: 0.01, min: 0.005 },
+  { key: "wallThickness", label: "Wall thickness", type: "number", defaultValue: 0.008, step: 0.002, min: 0.001 },
+];
+
+function parameterDefault(definitions: readonly SceneAssetParameterDefinition[], key: string): number {
+  const definition = definitions.find(item => item.key === key);
+  if (!definition) throw new Error(`Unknown geometry parameter "${key}"`);
+  return definition.defaultValue;
+}
+
+function boxGeometry(parameters: Record<string, unknown>, attributes: string): string {
+  const x = numeric(parameters.sizeX ?? parameterDefault(BOX_GEOMETRY_PARAMETERS, "sizeX"), "sizeX");
+  const y = numeric(parameters.sizeY ?? parameterDefault(BOX_GEOMETRY_PARAMETERS, "sizeY"), "sizeY");
+  const z = numeric(parameters.sizeZ ?? parameterDefault(BOX_GEOMETRY_PARAMETERS, "sizeZ"), "sizeZ");
+  if ([x, y, z].some(value => value <= 0)) throw new Error("Box dimensions must be greater than zero");
+  return `<geom type="box" size="${x / 2} ${y / 2} ${z / 2}" ${attributes}/>`;
+}
+
+function cylinderGeometry(parameters: Record<string, unknown>, attributes: string): string {
+  const radius = numeric(parameters.radius ?? parameterDefault(CYLINDER_GEOMETRY_PARAMETERS, "radius"), "radius");
+  const height = numeric(parameters.height ?? parameterDefault(CYLINDER_GEOMETRY_PARAMETERS, "height"), "height");
+  if (radius <= 0 || height <= 0) throw new Error("Cylinder dimensions must be greater than zero");
+  return `<geom type="cylinder" size="${radius} ${height / 2}" ${attributes}/>`;
+}
+
+function sphereGeometry(parameters: Record<string, unknown>, attributes: string): string {
+  const radius = numeric(parameters.radius ?? parameterDefault(SPHERE_GEOMETRY_PARAMETERS, "radius"), "radius");
+  if (radius <= 0) throw new Error("Sphere radius must be greater than zero");
+  return `<geom type="sphere" size="${radius}" ${attributes}/>`;
+}
+
 /** Example assets for the default workcell; the generic composer knows nothing about them. */
 export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
   const registry = new SceneAssetRegistry();
@@ -87,8 +148,8 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         count: profile.objectCount,
         region: profile.spreadRegion ?? legacyRegion,
         exclusions: profile.keepOutZones,
-        minimumSeparation: Math.max(profile.minimumSeparation, profile.itemSize ?? 0.04),
-        spacing: Math.max(profile.gridSpacing ?? profile.itemSize ?? 0.04, profile.minimumSeparation),
+        minimumSeparation: Math.max(profile.minimumSeparation, profile.itemGeometry.sizeX ?? profile.itemGeometry.radius ?? 0.04),
+        spacing: Math.max(profile.gridSpacing ?? profile.itemGeometry.sizeX ?? profile.itemGeometry.radius ?? 0.04, profile.minimumSeparation),
         maxAttemptsPerPoint: profile.maxAttemptsPerObject,
       };
       const strategy = profile.strategy ?? "random";
@@ -116,14 +177,13 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         const x = hasOverride ? (override as number[])[0] : placement.x + origin[0];
         const y = hasOverride ? (override as number[])[1] : placement.y + origin[1];
         const z = hasOverride ? (override as number[])[2] : origin[2];
-        const geometry = profile.itemGeometry ?? {};
+        const geometry = profile.itemGeometry;
         const shape = profile.shape ?? "box";
-        const half = Math.max(0.0025, (profile.itemSize ?? 0.04) / 2);
         const geom = shape === "sphere"
-          ? `<geom type="sphere" size="${Math.max(0.0025, geometry.radius ?? half)}" ${contact}/>`
+          ? sphereGeometry(geometry, contact)
           : shape === "cylinder"
-            ? `<geom type="cylinder" size="${Math.max(0.0025, geometry.radius ?? half)} ${Math.max(0.0025, (geometry.height ?? profile.itemSize ?? 0.04) / 2)}" ${contact}/>`
-            : `<geom type="box" size="${Math.max(0.0025, (geometry.sizeX ?? profile.itemSize ?? 0.04) / 2)} ${Math.max(0.0025, (geometry.sizeY ?? profile.itemSize ?? 0.04) / 2)} ${Math.max(0.0025, (geometry.sizeZ ?? profile.itemSize ?? 0.04) / 2)}" ${contact} solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2"/>`;
+            ? cylinderGeometry(geometry, contact)
+            : boxGeometry(geometry, `${contact} solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2"`);
         return `<body name="item_${populationName}__member__${index}" pos="${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}"><freejoint/>${geom}</body>`;
       }).join("");
       return { worldbodyXml, handlesPose: true };
@@ -134,10 +194,11 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
     kind: "fixture",
     label: "Stacking destination",
     description: "Static platform used as the stacking target.",
+    parameterDefinitions: STACKING_DESTINATION_PARAMETERS,
     build(parameters) {
-      const x = numeric(parameters.sizeX ?? 0.2, "sizeX");
-      const y = numeric(parameters.sizeY ?? 0.2, "sizeY");
-      const z = numeric(parameters.sizeZ ?? 0.01, "sizeZ");
+      const x = numeric(parameters.sizeX ?? parameterDefault(STACKING_DESTINATION_PARAMETERS, "sizeX"), "sizeX");
+      const y = numeric(parameters.sizeY ?? parameterDefault(STACKING_DESTINATION_PARAMETERS, "sizeY"), "sizeY");
+      const z = numeric(parameters.sizeZ ?? parameterDefault(STACKING_DESTINATION_PARAMETERS, "sizeZ"), "sizeZ");
       if ([x, y, z].some(value => value <= 0)) throw new Error("Stacking destination dimensions must be greater than zero");
       const color = rgba(parameters, "0.3 0.3 0.3 1");
       // Position is applied once by SceneComposer from entity.pose.
@@ -156,41 +217,37 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
   const box: SceneAsset = {
     id: "primitive-box", kind: "geometry", label: "Box",
     description: "Static rectangular solid. Configure dimensions and color in metres.",
+    parameterDefinitions: BOX_GEOMETRY_PARAMETERS,
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
-      const x = numeric(parameters.sizeX ?? 0.1, "sizeX");
-      const y = numeric(parameters.sizeY ?? 0.1, "sizeY");
-      const z = numeric(parameters.sizeZ ?? 0.1, "sizeZ");
       const dynamic = parameters.dynamic === true;
       const poseAttribute = dynamic ? bodyPose(context) : "";
       const attributes = physicalAttributes(parameters, "0.55 0.62 0.72 1");
-      if ([x, y, z].some(value => value <= 0)) throw new Error("Box dimensions must be greater than zero");
-      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_box_" + name}"${poseAttribute}>${dynamic ? "<freejoint/>" : ""}<geom type="box" size="${x / 2} ${y / 2} ${z / 2}" ${attributes}/></body>`, handlesPose: dynamic };
+      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_box_" + name}"${poseAttribute}>${dynamic ? "<freejoint/>" : ""}${boxGeometry(parameters, attributes)}</body>`, handlesPose: dynamic };
     },
   };
   const cylinder: SceneAsset = {
     id: "primitive-cylinder", kind: "geometry", label: "Cylinder",
     description: "Static cylinder. Configure radius, height and color in metres.",
+    parameterDefinitions: CYLINDER_GEOMETRY_PARAMETERS,
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
-      const radius = numeric(parameters.radius ?? 0.05, "radius");
-      const height = numeric(parameters.height ?? 0.1, "height");
       const dynamic = parameters.dynamic === true;
       const poseAttribute = dynamic ? bodyPose(context) : "";
       const attributes = physicalAttributes(parameters, "0.62 0.58 0.48 1");
-      if (radius <= 0 || height <= 0) throw new Error("Cylinder dimensions must be greater than zero");
-      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_cylinder_" + name}"${poseAttribute}>${dynamic ? "<freejoint/>" : ""}<geom type="cylinder" size="${radius} ${height / 2}" ${attributes}/></body>`, handlesPose: dynamic };
+      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_cylinder_" + name}"${poseAttribute}>${dynamic ? "<freejoint/>" : ""}${cylinderGeometry(parameters, attributes)}</body>`, handlesPose: dynamic };
     },
   };
   const workSurface: SceneAsset = {
     id: "work-surface", kind: "fixture", label: "Work surface",
     description: "Table with a top and four legs; place it using the entity transform.",
+    parameterDefinitions: WORK_SURFACE_PARAMETERS,
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
-      const width = numeric(parameters.width ?? 0.8, "width");
-      const length = numeric(parameters.length ?? 0.6, "length");
-      const height = numeric(parameters.height ?? 0.04, "height");
-      const legHeight = numeric(parameters.legHeight ?? 0.7, "legHeight");
+      const width = numeric(parameters.width ?? parameterDefault(WORK_SURFACE_PARAMETERS, "width"), "width");
+      const length = numeric(parameters.length ?? parameterDefault(WORK_SURFACE_PARAMETERS, "length"), "length");
+      const height = numeric(parameters.height ?? parameterDefault(WORK_SURFACE_PARAMETERS, "height"), "height");
+      const legHeight = numeric(parameters.legHeight ?? parameterDefault(WORK_SURFACE_PARAMETERS, "legHeight"), "legHeight");
       if ([width, length, height, legHeight].some(value => value <= 0)) throw new Error("Work surface dimensions must be greater than zero");
       const color = rgba(parameters, "0.42 0.46 0.52 1");
       const contact = frictionTriplet(parameters);
@@ -205,24 +262,24 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
   const sphere: SceneAsset = {
     id: "primitive-sphere", kind: "geometry", label: "Sphere",
     description: "Static sphere. Configure radius and color in metres.",
+    parameterDefinitions: SPHERE_GEOMETRY_PARAMETERS,
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
-      const radius = numeric(parameters.radius ?? 0.05, "radius");
       const dynamic = parameters.dynamic === true;
       const poseAttribute = dynamic ? bodyPose(context) : "";
       const attributes = physicalAttributes(parameters, "0.32 0.62 0.86 1");
-      if (radius <= 0) throw new Error("Sphere radius must be greater than zero");
-      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_sphere_" + name}"${poseAttribute}>${dynamic ? "<freejoint/>" : ""}<geom type="sphere" size="${radius}" ${attributes}/></body>`, handlesPose: dynamic };
+      return { worldbodyXml: `<body name="${dynamic ? "cube_" + name : "scene_sphere_" + name}"${poseAttribute}>${dynamic ? "<freejoint/>" : ""}${sphereGeometry(parameters, attributes)}</body>`, handlesPose: dynamic };
     },
   };
   const plate: SceneAsset = {
     id: "drop-plate", kind: "fixture", label: "Drop plate",
     description: "Low-profile rectangular plate for receiving or staging parts.",
+    parameterDefinitions: DROP_PLATE_PARAMETERS,
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
-      const width = numeric(parameters.width ?? 0.3, "width");
-      const length = numeric(parameters.length ?? 0.24, "length");
-      const thickness = numeric(parameters.thickness ?? 0.012, "thickness");
+      const width = numeric(parameters.width ?? parameterDefault(DROP_PLATE_PARAMETERS, "width"), "width");
+      const length = numeric(parameters.length ?? parameterDefault(DROP_PLATE_PARAMETERS, "length"), "length");
+      const thickness = numeric(parameters.thickness ?? parameterDefault(DROP_PLATE_PARAMETERS, "thickness"), "thickness");
       const dynamic = parameters.dynamic === true;
       const poseAttribute = dynamic ? bodyPose(context) : "";
       const attributes = physicalAttributes(parameters, "0.28 0.34 0.42 1");
@@ -233,12 +290,13 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
   const bin: SceneAsset = {
     id: "container-bin", kind: "fixture", label: "Container bin",
     description: "Open-top container for staging scene objects and populations.",
+    parameterDefinitions: CONTAINER_BIN_PARAMETERS,
     build(parameters, context) {
       const name = context.entityId.replace(/[^a-zA-Z0-9_]/g, "_");
-      const width = numeric(parameters.width ?? 0.36, "width");
-      const length = numeric(parameters.length ?? 0.28, "length");
-      const height = numeric(parameters.height ?? 0.16, "height");
-      const wall = numeric(parameters.wallThickness ?? 0.008, "wallThickness");
+      const width = numeric(parameters.width ?? parameterDefault(CONTAINER_BIN_PARAMETERS, "width"), "width");
+      const length = numeric(parameters.length ?? parameterDefault(CONTAINER_BIN_PARAMETERS, "length"), "length");
+      const height = numeric(parameters.height ?? parameterDefault(CONTAINER_BIN_PARAMETERS, "height"), "height");
+      const wall = numeric(parameters.wallThickness ?? parameterDefault(CONTAINER_BIN_PARAMETERS, "wallThickness"), "wallThickness");
       if ([width, length, height, wall].some(value => value <= 0)) {
         throw new Error("Container bin dimensions must be greater than zero");
       }
@@ -262,4 +320,12 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
 /** Read-only catalog for the default example workcell. */
 export function listDefaultSceneAssets() {
   return createDefaultSceneAssetRegistry().list();
+}
+
+export function getDefaultAssetParameters(assetId: string): Record<string, number> {
+  const asset = createDefaultSceneAssetRegistry().get(assetId);
+  if (!asset) throw new Error(`Unknown scene asset "${assetId}"`);
+  return Object.fromEntries(
+    (asset.parameterDefinitions ?? []).map(definition => [definition.key, definition.defaultValue]),
+  );
 }
