@@ -81,7 +81,7 @@ export function sampleDistribution<T>(distribution: Distribution<T>, random: () 
 }
 
 export type SpreadRegion =
-  | { shape: "circle"; center: readonly [number, number]; radius: number; innerRadius?: number }
+  | { shape: "circle"; center: readonly [number, number]; radius: number }
   | { shape: "square"; center: readonly [number, number]; size: number }
   | { shape: "rectangle"; center: readonly [number, number]; width: number; depth: number };
 
@@ -98,7 +98,7 @@ function isInsideRegion(point: Point2D, region: SpreadRegion): boolean {
   const dx = point.x - region.center[0], dy = point.y - region.center[1];
   if (region.shape === "circle") {
     const radius = Math.hypot(dx, dy);
-    return radius <= region.radius && radius >= (region.innerRadius ?? 0);
+    return radius <= region.radius;
   }
   if (region.shape === "square") return Math.abs(dx) <= region.size / 2 && Math.abs(dy) <= region.size / 2;
   return Math.abs(dx) <= region.width / 2 && Math.abs(dy) <= region.depth / 2;
@@ -128,9 +128,7 @@ function validatePlacementOptions(options: PlacementOptions): void {
   const { region } = options;
   if (!region.center.every(Number.isFinite)) throw new Error("Spread region center must be finite");
   if (region.shape === "circle") {
-    if (!Number.isFinite(region.radius) || region.radius <= 0 ||
-        !Number.isFinite(region.innerRadius ?? 0) || (region.innerRadius ?? 0) < 0 ||
-        (region.innerRadius ?? 0) >= region.radius) throw new Error("Circle region requires radius > inner radius >= 0");
+    if (!Number.isFinite(region.radius) || region.radius <= 0) throw new Error("Circle region radius must be greater than zero");
   } else if (region.shape === "square") {
     if (!Number.isFinite(region.size) || region.size <= 0) throw new Error("Square region size must be greater than zero");
   } else if (!Number.isFinite(region.width) || !Number.isFinite(region.depth) || region.width <= 0 || region.depth <= 0) {
@@ -163,8 +161,7 @@ export function generateRandomPoints(options: PlacementOptions, seed: number): P
       const region = options.region;
       const candidate = region.shape === "circle"
         ? (() => {
-            const inner = region.innerRadius ?? 0;
-            const radius = Math.sqrt(random() * (region.radius ** 2 - inner ** 2) + inner ** 2);
+            const radius = Math.sqrt(random()) * region.radius;
             const angle = random() * Math.PI * 2;
             return { x: region.center[0] + radius * Math.cos(angle), y: region.center[1] + radius * Math.sin(angle) };
           })()
