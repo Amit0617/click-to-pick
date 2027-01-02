@@ -953,8 +953,10 @@ export function App() {
     mode: "translate" | "scale" = "translate",
     onChange?: (value: { center: [number, number]; scale: [number, number] }) => void,
     height = 0,
+    targetIndex = 0,
+    onSelect?: (target: "region" | "keep-out" | null, index: number) => void,
   ) => {
-    simRef.current?.renderSys.setPopulationPlacementPreview(region, exclusions, target, mode, onChange, height);
+    simRef.current?.renderSys.setPopulationPlacementPreview(region, exclusions, target, mode, onChange, height, targetIndex, onSelect);
   };
 
   const handleMoveSceneObject = (bodyId: number, position: { x: number; y: number; z: number }): boolean => {
