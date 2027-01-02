@@ -841,7 +841,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Transform · metres</div>
               <div className="grid grid-cols-3 gap-2">{(["x","y","z"] as const).map((axis, index) => <label key={axis} className={"text-[9px] uppercase " + subtle}>{axis}<input type="number" step="0.01" value={selectedSceneEntity.pose?.position?.[index] ?? 0} onChange={event => { const value = Number(event.target.value) || 0; setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id !== selectedSceneEntity.id ? entity : { ...entity, pose: { ...entity.pose, position: (["x","y","z"] as const).map((_, i) => i === index ? value : entity.pose?.position?.[i] ?? 0) as [number, number, number] } }) })); }} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
             </section>}
-            {selectedParameterFields.length > 0 && <section className={"border-t pt-3 space-y-2 " + line}>
+            {selectedParameterFields.length > 0 && <section className="pt-1 space-y-2">
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Geometry</div>
               <div className="grid grid-cols-2 gap-2">{selectedParameterFields.map(field => <label key={field.key} className={"text-[9px] " + subtle}>{field.label}<input type="number" min={field.min ?? 0} step={field.step} value={Number(selectedSceneEntity.parameters?.[field.key] ?? field.defaultValue)} onChange={event => updateSelectedParameter(field.key, Math.max(field.min ?? 0, Number(event.target.value) || (field.min ?? 0)))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>)}</div>
             </section>}
@@ -864,18 +864,17 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               };
               const field = (label: string, value: number, change: (value: number) => void, step = 0.01) => <label className={"text-[9px] " + subtle}>{label}<input type="number" step={step} value={value} onChange={event => change(Number(event.target.value) || 0)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>;
               const selectField = (label: string, value: string, change: (value: string) => void, options: Array<[string,string]>) => <label className={"text-[9px] " + subtle}>{label}<select value={value} onChange={event => change(event.target.value)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}>{options.map(([key,title]) => <option key={key} value={key}>{title}</option>)}</select></label>;
-              const section = (title: string, description: string, children: ReactNode) => <section className={"border-t pt-3 space-y-2.5 " + line}><div><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>{title}</div><div className={"text-[9px] mt-1 leading-relaxed " + subtle}>{description}</div></div>{children}</section>;
+              const section = (title: string, _description: string, children: ReactNode) => <section className="pt-1 space-y-2"><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>{title}</div>{children}</section>;
               return <div className="space-y-3">
-                <div className={"flex items-center gap-1 border-b " + line} role="tablist" aria-label="Population inspector">
-                  <button type="button" role="tab" aria-selected={populationInspectorTab === "distribution"} onClick={() => setPopulationInspectorTab("distribution")} className={"px-3 py-2 text-[10px] font-medium border-b-2 transition-colors " + (populationInspectorTab === "distribution" ? "border-indigo-500 text-indigo-500" : "border-transparent " + subtle)}>Distribution</button>
-                  <button type="button" role="tab" aria-selected={populationInspectorTab === "geometry"} onClick={() => setPopulationInspectorTab("geometry")} className={"px-3 py-2 text-[10px] font-medium border-b-2 transition-colors " + (populationInspectorTab === "geometry" ? "border-indigo-500 text-indigo-500" : "border-transparent " + subtle)}>Item geometry</button>
+                <div className="flex items-stretch gap-0" role="tablist" aria-label="Population inspector">
+                  <button type="button" role="tab" aria-selected={populationInspectorTab === "distribution"} onClick={() => setPopulationInspectorTab("distribution")} className={"w-1/2 px-3 py-2 text-[10px] text-center font-medium border-b-2 transition-colors " + (populationInspectorTab === "distribution" ? "border-indigo-500 text-indigo-500" : "border-transparent " + subtle)}>Distribution</button>
+                  <button type="button" role="tab" aria-selected={populationInspectorTab === "geometry"} onClick={() => setPopulationInspectorTab("geometry")} className={"w-1/2 px-3 py-2 text-[10px] text-center font-medium border-b-2 transition-colors " + (populationInspectorTab === "geometry" ? "border-indigo-500 text-indigo-500" : "border-transparent " + subtle)}>Item geometry</button>
                 </div>
                 {populationInspectorTab === "distribution" ? <>
                 <section className={"border-t pt-3 space-y-2 " + line}>
                   <div className="flex items-center justify-between">
                     <div>
                       <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Placement zones</div>
-                      <div className={"text-[9px] mt-1 " + subtle}>Choose a zone or click its boundary in the viewport.</div>
                     </div>
                   </div>
                   <div className={"rounded-md border overflow-hidden " + panel + " " + line}>
@@ -906,18 +905,17 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                       })}
                     </div> : <div className={"ml-7 mr-3 mb-2 text-[9px] " + subtle}>No exclusions. Add one with +.</div>}
                   </div>
-                  <div className={"text-[8px] leading-relaxed " + subtle}>Drag the active gizmo to reposition the selected boundary.</div>
                 </section>
-                {section("Population", "How many objects to generate.", <div className="grid grid-cols-2 gap-2">
+                {section("Population", "", <div className="grid grid-cols-2 gap-2">
                   {field("Item count", profile.objectCount, value => patch({ objectCount: Math.max(0, Math.min(200, Math.floor(value))) }), 1)}
                 </div>)}
-                {section("Placement pattern", "Choose how objects are arranged inside the spread region.", <div className="grid grid-cols-2 gap-2">
+                {section("Placement pattern", "", <div className="grid grid-cols-2 gap-2">
                   {selectField("Pattern", profile.strategy ?? "random", value => patch({ strategy: value as SceneVariationProfile["strategy"] }), [["random","Random"],["grid","Uniform grid"],["jittered-grid","Jittered grid"]])}
                   {(profile.strategy ?? "random") === "random" && field("Random seed", profile.seed, value => patch({ seed: Math.trunc(value) }), 1)}
                   {["grid","jittered-grid"].includes(profile.strategy ?? "") && field("Grid spacing · m", profile.gridSpacing ?? 0.08, value => patch({ gridSpacing: Math.max(0.001, value) }), 0.005)}
                   {profile.strategy === "jittered-grid" && <>{field("Jitter fraction", profile.jitterFraction ?? 0.1, value => patch({ jitterFraction: Math.max(0, Math.min(0.49, value)) }), 0.05)}{field("Random seed", profile.seed, value => patch({ seed: Math.trunc(value) }), 1)}</>}
                 </div>)}
-                {section("Spread region", "The outer area where object centres are allowed to appear.", <div className="grid grid-cols-2 gap-2">
+                {section("Spread region", "", <div className="grid grid-cols-2 gap-2">
                   {selectField("Region shape", region.shape, value => patch({ spreadRegion: value === "circle" ? { shape: "circle", center: region.center, radius: 0.8 } : value === "square" ? { shape: "square", center: region.center, size: 1 } : { shape: "rectangle", center: region.center, width: 1, depth: 0.8 } }), [["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
                   {region.shape === "circle"
                     ? field("Radius · m", region.radius, value => patch({ spreadRegion: { shape: "circle", center: region.center, radius: Math.max(0.001, value) } }))
@@ -928,10 +926,10 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {field("Center Y · m", region.center[1], value => patch({ spreadRegion: { ...region, center: [region.center[0], value] as [number,number] } }))}
                   {field("Spawn height Z · m", selectedSceneEntity.pose?.position?.[2] ?? 0, value => setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id !== selectedSceneEntity.id ? entity : { ...entity, pose: { ...entity.pose, position: [entity.pose?.position?.[0] ?? 0, entity.pose?.position?.[1] ?? 0, value] as [number, number, number] } }) })))}
                 </div>)}
-                {section("Selected keep-out zone", "Configure the currently selected exclusion boundary.", keepOut ? <div className="grid grid-cols-2 gap-2">
+                {section("Selected keep-out zone", "", keepOut ? <div className="grid grid-cols-2 gap-2">
                   {selectField("Shape", keepOut.shape ?? "circle", value => patchKeepOut({ shape: value as "circle" | "square" | "rectangle" }), [["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
                   {keepOut.shape === "square"
-                    ? field("Side · m", keepOut.size ?? (keepOut.radius ?? 0) * 2, value => patchKeepOut({ size: Math.max(0.001, value), radius: Math.max(0.0005, value / 2) }))
+                    ? field("Side · m", keepOut.size ?? (keepOut.radius ?? 0) * 2, value => patchKeepOut({ size: Math.max(0.001, value) }))
                     : keepOut.shape === "rectangle"
                       ? <>{field("Width · m", keepOut.width ?? (keepOut.radius ?? 0) * 2, value => patchKeepOut({ width: Math.max(0.001, value) }))}{field("Length · m", keepOut.depth ?? (keepOut.radius ?? 0) * 2, value => patchKeepOut({ depth: Math.max(0.001, value) }))}</>
                       : field("Radius · m", keepOut.radius ?? 0.35, value => patchKeepOut({ radius: Math.max(0, value) }))}
@@ -939,11 +937,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {field("Offset Y · m", keepOut.center[1] - region.center[1], value => patchKeepOut({ center: [keepOut.center[0], region.center[1] + value] as [number,number] }))}
                   <button type="button" onClick={() => { const next = keepOutZones.filter((_, index) => index !== populationKeepOutIndex); patch({ keepOutZones: next }); setPopulationKeepOutIndex(Math.max(0, Math.min(populationKeepOutIndex, next.length - 1))); setPopulationGizmoTarget(null); }} className="col-span-2 text-left text-[9px] text-rose-500 hover:underline">Remove keep-out zone</button>
                 </div> : <div className={"text-[9px] " + subtle}>Select or add a keep-out zone to edit its shape and position.</div>)}
-                {section("Spacing rules", "Minimum separation is a hard minimum distance between object centres. Grid spacing is the desired pitch between neighbouring lattice positions.", <div className="grid grid-cols-2 gap-2">
+                {section("Spacing rules", "", <div className="grid grid-cols-2 gap-2">
                   {field("Minimum separation · m", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
                 </div>)}
                 </> : <div className="space-y-3">
-                  {section("Item geometry", "Configure the same shape-specific dimensions as a standalone geometry.", <div className="grid grid-cols-2 gap-2">
+                  {section("Item geometry", "", <div className="grid grid-cols-2 gap-2">
                       {selectField("Shape", profile.shape ?? "box", value => {
                         const shape = value as SceneVariationProfile["shape"];
                         const assetId = shape === "sphere" ? "primitive-sphere" : shape === "cylinder" ? "primitive-cylinder" : "primitive-box";
