@@ -271,10 +271,6 @@ export class RenderSystem {
         const rw = region.shape === "circle" ? region.radius * 2 : region.shape === "square" ? region.size : region.width;
         const rd = region.shape === "circle" ? rw : region.shape === "square" ? region.size : region.depth;
         addShape(regionVisual, region.shape, region.center, rw, rd, 0x38bdf8, 0.10);
-        if (region.shape === "circle" && (region.innerRadius ?? 0) > 0) {
-            const ring = new THREE.Mesh(new THREE.RingGeometry(region.innerRadius!, region.innerRadius! + 0.002, 64), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false }));
-            ring.position.set(region.center[0], region.center[1], baseZ + 0.005); regionVisual.add(ring);
-        }
         exclusions.forEach((zone, index) => {
             const zoneGroup = new THREE.Group();
             zoneGroup.userData.zoneIndex = index;
