@@ -931,10 +931,10 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 {section("Selected keep-out zone", "Configure the currently selected exclusion boundary.", keepOut ? <div className="grid grid-cols-2 gap-2">
                   {selectField("Shape", keepOut.shape ?? "circle", value => patchKeepOut({ shape: value as "circle" | "square" | "rectangle" }), [["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
                   {keepOut.shape === "square"
-                    ? field("Side · m", keepOut.size ?? keepOut.radius * 2, value => patchKeepOut({ size: Math.max(0.001, value), radius: Math.max(0.0005, value / 2) }))
+                    ? field("Side · m", keepOut.size ?? (keepOut.radius ?? 0) * 2, value => patchKeepOut({ size: Math.max(0.001, value), radius: Math.max(0.0005, value / 2) }))
                     : keepOut.shape === "rectangle"
-                      ? <>{field("Width · m", keepOut.width ?? keepOut.radius * 2, value => patchKeepOut({ width: Math.max(0.001, value) }))}{field("Length · m", keepOut.depth ?? keepOut.radius * 2, value => patchKeepOut({ depth: Math.max(0.001, value) }))}</>
-                      : field("Radius · m", keepOut.radius, value => patchKeepOut({ radius: Math.max(0, value) }))}
+                      ? <>{field("Width · m", keepOut.width ?? (keepOut.radius ?? 0) * 2, value => patchKeepOut({ width: Math.max(0.001, value) }))}{field("Length · m", keepOut.depth ?? (keepOut.radius ?? 0) * 2, value => patchKeepOut({ depth: Math.max(0.001, value) }))}</>
+                      : field("Radius · m", keepOut.radius ?? 0.35, value => patchKeepOut({ radius: Math.max(0, value) }))}
                   {field("Offset X · m", keepOut.center[0] - region.center[0], value => patchKeepOut({ center: [region.center[0] + value, keepOut.center[1]] as [number,number] }))}
                   {field("Offset Y · m", keepOut.center[1] - region.center[1], value => patchKeepOut({ center: [keepOut.center[0], region.center[1] + value] as [number,number] }))}
                   <button type="button" onClick={() => { const next = keepOutZones.filter((_, index) => index !== populationKeepOutIndex); patch({ keepOutZones: next }); setPopulationKeepOutIndex(Math.max(0, Math.min(populationKeepOutIndex, next.length - 1))); setPopulationGizmoTarget(null); }} className="col-span-2 text-left text-[9px] text-rose-500 hover:underline">Remove keep-out zone</button>
