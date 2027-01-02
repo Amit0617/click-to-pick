@@ -13,7 +13,7 @@ import { v4 as uuidv4 } from "uuid";
 import { MujocoSim } from "./MujocoSim";
 import { createDefaultWorkcellDefinition, DEFAULT_SCENE_COMPONENTS, DEFAULT_STACKING_VARIATION, type SceneComponentToggles, type SceneVariationProfile } from "./scene/DefaultWorkcell";
 import type { SceneDefinition } from "./scene/SceneModel";
-import type { SpreadRegion, CircleExclusion } from "./scene/VariationEngine";
+import type { SpreadRegion, KeepOutZone } from "./scene/VariationEngine";
 import { RoboticsIDE } from "./components/RoboticsIDE";
 import { DOCK_THEMES, type DockThemeName } from "./components/dockThemes";
 import "./components/robotics-theme.css";
@@ -948,7 +948,7 @@ export function App() {
 
   const handleUpdatePopulationPreview = (
     region: SpreadRegion | null,
-    exclusions: readonly CircleExclusion[] = [],
+    exclusions: readonly KeepOutZone[] = [],
     target: "region" | "keep-out" | "none" = "region",
     mode: "translate" | "scale" = "translate",
     onChange?: (value: { center: [number, number]; scale: [number, number] }) => void,
