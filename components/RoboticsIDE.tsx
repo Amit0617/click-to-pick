@@ -55,7 +55,7 @@ interface RoboticsIDEProps {
   onMoveSceneObject: (bodyId: number, position: { x: number; y: number; z: number }) => boolean; onSelectSceneObject: (bodyId: number | null) => void;
   onSelectSceneEntity: (position: { x: number; y: number; z: number }, size: { x: number; y: number; z: number }, onChange: (position: { x: number; y: number; z: number }) => void, showBounds?: boolean, boundsOffset?: { x: number; y: number; z: number }) => void;
   onUpdateSceneEntityTransform: (position: { x: number; y: number; z: number }) => void;
-  onUpdatePopulationPreview: (region: SpreadRegion | null, exclusions?: readonly CircleExclusion[], target?: "region" | "keep-out" | "none", mode?: "translate" | "scale", onChange?: (value: { center: [number, number]; scale: [number, number] }) => void, height?: number) => void; objects: WorkspaceObject[];
+  onUpdatePopulationPreview: (region: SpreadRegion | null, exclusions?: readonly CircleExclusion[], target?: "region" | "keep-out" | "none", mode?: "translate" | "scale", onChange?: (value: { center: [number, number]; scale: [number, number] }) => void, height?: number, targetIndex?: number, onSelect?: (target: "region" | "keep-out" | null, index: number) => void) => void; objects: WorkspaceObject[];
   sceneXml: string; composedSceneXml: string; onReloadScene: (xml: string) => Promise<void>; sceneNotice: string | null;
   sceneVariationProfile: SceneVariationProfile; sceneComponents: SceneComponentToggles; sceneDefinition: SceneDefinition;
   onApplySceneComposition: (profile: SceneVariationProfile, components: SceneComponentToggles, definition: SceneDefinition, authoredXml?: string) => Promise<boolean>;
@@ -115,6 +115,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [entityIdDraft, setEntityIdDraft] = useState("");
   const [entityIdError, setEntityIdError] = useState<string | null>(null);
   const [populationGizmoTarget, setPopulationGizmoTarget] = useState<"region" | "keep-out" | null>(null);
+  const [populationKeepOutIndex, setPopulationKeepOutIndex] = useState(0);
   const [sceneDraft, setSceneDraft] = useState<SceneDefinition>(p.sceneDefinition);
   const [expandedPopulationIds, setExpandedPopulationIds] = useState<Set<string>>(
     () => new Set(p.sceneDefinition.entities.filter(entity => entity.asset === "object-population").map(entity => entity.id)),
@@ -362,7 +363,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
       shape: "circle" as const,
       center: profile.spawnRegion.center,
       radius: profile.spawnRegion.maxRadius,
-      innerRadius: profile.spawnRegion.minRadius,
+      innerRadius: 0,
     };
     const origin = selectedSceneEntity.pose?.position ?? [0, 0, 0];
     const displayRegion: SpreadRegion = {
@@ -381,8 +382,8 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
         ? { ...region, center: localCenter }
         : region;
       const zones = [...(profile.keepOutZones ?? [])];
-      if (populationGizmoTarget === "keep-out" && zones[0]) {
-        zones[0] = { ...zones[0], center: localCenter };
+      if (populationGizmoTarget === "keep-out" && zones[populationKeepOutIndex]) {
+        zones[populationKeepOutIndex] = { ...zones[populationKeepOutIndex], center: localCenter };
       }
       const nextProfile = { ...profile, spreadRegion: nextRegion, keepOutZones: zones };
       setSceneDraft(current => ({
@@ -392,9 +393,13 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
           : entity),
       }));
     };
-    p.onUpdatePopulationPreview(displayRegion, displayZones, populationGizmoTarget ?? "none", "translate", updateFromGizmo, origin[2]);
+    const handleZoneSelect = (target: "region" | "keep-out" | null, index: number) => {
+      setPopulationGizmoTarget(target);
+      if (target === "keep-out") setPopulationKeepOutIndex(index);
+    };
+    p.onUpdatePopulationPreview(displayRegion, displayZones, populationGizmoTarget ?? "none", "translate", updateFromGizmo, origin[2], populationKeepOutIndex, handleZoneSelect);
     return () => p.onUpdatePopulationPreview(null);
-  }, [selectedSceneEntity?.id, isPopulationEntity, selectedSceneEntity?.parameters?.distribution, selectedSceneEntity?.parameters?.profile, populationOriginX, populationOriginY, populationOriginZ, inspectorVisible, tab, populationGizmoTarget]);
+  }, [selectedSceneEntity?.id, isPopulationEntity, selectedSceneEntity?.parameters?.distribution, selectedSceneEntity?.parameters?.profile, populationOriginX, populationOriginY, populationOriginZ, inspectorVisible, tab, populationGizmoTarget, populationKeepOutIndex]);
   useEffect(() => {
     if (!selectedSceneEntity || selectedSceneEntity.asset === "object-population" || !inspectorVisible) return;
     const position = selectedSceneEntity.pose?.position ?? [0, 0, 0];
@@ -850,37 +855,37 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             </section>}
             {selectedSceneEntity.asset === "object-population" && (() => {
               const profile = (selectedSceneEntity.parameters?.distribution ?? selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile;
-              const region = profile.spreadRegion ?? { shape: "circle" as const, center: profile.spawnRegion.center, radius: profile.spawnRegion.maxRadius, innerRadius: profile.spawnRegion.minRadius };
-              const keepOut = profile.keepOutZones[0] ?? null;
-              const defaultKeepOut = { id: "keep-out-1", center: [region.center[0] + 0.6, region.center[1]] as [number, number], radius: 0.35, shape: "circle" as const };
+              const region = profile.spreadRegion ?? { shape: "circle" as const, center: profile.spawnRegion.center, radius: profile.spawnRegion.maxRadius, innerRadius: 0 };
+              const keepOutZones = profile.keepOutZones ?? [];
+              const keepOut = keepOutZones[populationKeepOutIndex] ?? null;
+              const defaultKeepOut = { id: `keep-out-${Date.now()}`, center: [region.center[0] + 0.6, region.center[1]] as [number, number], radius: 0.35, shape: "circle" as const };
               const patch = (values: Partial<SceneVariationProfile>) => updateSelectedParameter("distribution", { ...profile, ...values });
               const patchKeepOut = (values: Partial<SceneVariationProfile["keepOutZones"][number]>) => {
-                const zones = keepOut
-                  ? profile.keepOutZones.map((zone, index) => index === 0 ? { ...zone, ...values } : zone)
-                  : [{ ...defaultKeepOut, ...values }];
-                patch({ keepOutZones: zones });
+                if (!keepOut) return;
+                patch({ keepOutZones: keepOutZones.map((zone, index) => index === populationKeepOutIndex ? { ...zone, ...values } : zone) });
+              };
+              const addKeepOut = () => {
+                const next = [...keepOutZones, { ...defaultKeepOut }];
+                patch({ keepOutZones: next });
+                setPopulationKeepOutIndex(next.length - 1);
+                setPopulationGizmoTarget("keep-out");
               };
               const field = (label: string, value: number, change: (value: number) => void, step = 0.01) => <label className={"text-[9px] " + subtle}>{label}<input type="number" step={step} value={value} onChange={event => change(Number(event.target.value) || 0)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>;
               const selectField = (label: string, value: string, change: (value: string) => void, options: Array<[string,string]>) => <label className={"text-[9px] " + subtle}>{label}<select value={value} onChange={event => change(event.target.value)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}>{options.map(([key,title]) => <option key={key} value={key}>{title}</option>)}</select></label>;
               const section = (title: string, description: string, children: ReactNode) => <section className={"border-t pt-3 space-y-2.5 " + line}><div><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>{title}</div><div className={"text-[9px] mt-1 leading-relaxed " + subtle}>{description}</div></div>{children}</section>;
               return <div className="space-y-3">
                 <section className={"border-t pt-3 space-y-2.5 " + line}>
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Viewport editing</div>
-                      <div className={"text-[9px] mt-1 " + subtle}>Choose a boundary to activate its gizmo in the scene.</div>
-                    </div>
-                    {populationGizmoTarget !== null && <button type="button" onClick={() => setPopulationGizmoTarget(null)} className={"rounded border px-2 py-1 text-[9px] font-medium " + input}>Done</button>}
+                  <div>
+                    <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Placement zones</div>
+                    <div className={"text-[9px] mt-1 " + subtle}>Select a boundary here or click it in the scene; drag its gizmo to move it.</div>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0"><div className="text-[10px] font-medium">Spread region</div><div className={"text-[9px] " + subtle}>Outer placement boundary</div></div>
-                    <button type="button" onClick={() => setPopulationGizmoTarget("region")} className={"shrink-0 rounded border px-2.5 py-1.5 text-[9px] font-semibold " + (populationGizmoTarget === "region" ? "border-sky-500 bg-sky-500/10 text-sky-500" : input)}>{populationGizmoTarget === "region" ? "Editing" : "Edit in scene"}</button>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0"><div className="text-[10px] font-medium">Keep-out zone</div><div className={"text-[9px] " + subtle}>{keepOut ? "Excluded from placement" : "No exclusion zone configured"}</div></div>
-                    {keepOut && <button type="button" onClick={() => setPopulationGizmoTarget("keep-out")} className={"shrink-0 rounded border px-2.5 py-1.5 text-[9px] font-semibold " + (populationGizmoTarget === "keep-out" ? "border-orange-500 bg-orange-500/10 text-orange-500" : input)}>{populationGizmoTarget === "keep-out" ? "Editing" : "Edit in scene"}</button>}
-                  </div>
-                  {populationGizmoTarget !== null && <div className={"rounded px-2.5 py-2 text-[9px] leading-relaxed " + (populationGizmoTarget === "region" ? "bg-sky-500/10 text-sky-500" : "bg-orange-500/10 text-orange-500")}>{populationGizmoTarget === "region" ? "Editing spread region — drag the gizmo to reposition its boundary." : "Editing keep-out zone — drag the gizmo to reposition the exclusion."}</div>}
+                  <button type="button" onClick={() => setPopulationGizmoTarget("region")} className={"w-full flex items-center justify-between rounded px-2.5 py-2 text-left " + (populationGizmoTarget === "region" ? "bg-sky-500/10 text-sky-500" : input)}>
+                    <span className="text-[10px] font-medium">Spread region</span><span className="text-[9px]">{populationGizmoTarget === "region" ? "Selected" : "Select"}</span>
+                  </button>
+                  <div className="flex items-center justify-between"><span className={"text-[9px] uppercase tracking-wider " + subtle}>Keep-out zones · {keepOutZones.length}</span><button type="button" onClick={addKeepOut} className={"rounded border px-2 py-1 text-[9px] font-semibold " + input}>+ Add zone</button></div>
+                  {keepOutZones.map((zone, index) => <button key={zone.id ?? index} type="button" onClick={() => { setPopulationKeepOutIndex(index); setPopulationGizmoTarget("keep-out"); }} className={"w-full flex items-center justify-between rounded px-2.5 py-2 text-left " + (populationGizmoTarget === "keep-out" && populationKeepOutIndex === index ? "bg-orange-500/10 text-orange-500" : input)}>
+                    <span className="text-[10px] font-medium">Keep-out {index + 1}</span><span className="text-[9px]">{populationGizmoTarget === "keep-out" && populationKeepOutIndex === index ? "Selected" : "Select"}</span>
+                  </button>)}
                 </section>
                 {section("Population", "How many objects to generate.", <div className="grid grid-cols-2 gap-2">
                   {field("Item count", profile.objectCount, value => patch({ objectCount: Math.max(0, Math.min(200, Math.floor(value))) }), 1)}
@@ -898,7 +903,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 {section("Spread region", "The outer area where object centres are allowed to appear.", <div className="grid grid-cols-2 gap-2">
                   {selectField("Region shape", region.shape, value => patch({ spreadRegion: value === "circle" ? { shape: "circle", center: region.center, radius: 0.8, innerRadius: 0 } : value === "square" ? { shape: "square", center: region.center, size: 1 } : { shape: "rectangle", center: region.center, width: 1, depth: 0.8 } }), [["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
                   {region.shape === "circle"
-                    ? <>{field("Outer radius · m", region.radius, value => patch({ spreadRegion: { ...region, radius: Math.max((region.innerRadius ?? 0) + 0.001, value) } }))}{field("Inner radius · m", region.innerRadius ?? 0, value => patch({ spreadRegion: { ...region, innerRadius: Math.max(0, Math.min(region.radius - 0.001, value)) } }))}</>
+                    ? field("Radius · m", region.radius, value => patch({ spreadRegion: { shape: "circle", center: region.center, radius: Math.max(0.001, value) } }))
                     : region.shape === "square"
                       ? field("Side · m", region.size, value => patch({ spreadRegion: { ...region, size: Math.max(0.01, value) } }))
                       : <>{field("Width · m", region.width, value => patch({ spreadRegion: { ...region, width: Math.max(0.01, value) } }))}{field("Length · m", region.depth, value => patch({ spreadRegion: { ...region, depth: Math.max(0.01, value) } }))}</>}
@@ -906,21 +911,17 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {field("Center Y · m", region.center[1], value => patch({ spreadRegion: { ...region, center: [region.center[0], value] as [number,number] } }))}
                   {field("Spawn height Z · m", selectedSceneEntity.pose?.position?.[2] ?? 0, value => setSceneDraft(current => ({ ...current, entities: current.entities.map(entity => entity.id !== selectedSceneEntity.id ? entity : { ...entity, pose: { ...entity.pose, position: [entity.pose?.position?.[0] ?? 0, entity.pose?.position?.[1] ?? 0, value] as [number, number, number] } }) })))}
                 </div>)}
-                {section("Keep-out zone", "Exclude an optional area positioned relative to the spread-region centre.", <div className="grid grid-cols-2 gap-2">
-                  {selectField("Zone", keepOut ? keepOut.shape ?? "circle" : "none", value => {
-                    if (value === "none") patch({ keepOutZones: [] });
-                    else patchKeepOut({ shape: value as "circle" | "square" | "rectangle" });
-                  }, [["none","None"],["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
-                  {keepOut && <>
-                    {keepOut.shape === "square"
-                      ? field("Side · m", keepOut.size ?? keepOut.radius * 2, value => patchKeepOut({ size: Math.max(0.001, value), radius: Math.max(0.0005, value / 2) }))
-                      : keepOut.shape === "rectangle"
-                        ? <>{field("Width · m", keepOut.width ?? keepOut.radius * 2, value => patchKeepOut({ width: Math.max(0.001, value) }))}{field("Length · m", keepOut.depth ?? keepOut.radius * 2, value => patchKeepOut({ depth: Math.max(0.001, value) }))}</>
-                        : field("Radius · m", keepOut.radius, value => patchKeepOut({ radius: Math.max(0, value) }))}
-                    {field("Offset X · m", keepOut.center[0] - region.center[0], value => patchKeepOut({ center: [region.center[0] + value, keepOut.center[1]] as [number,number] }))}
-                    {field("Offset Y · m", keepOut.center[1] - region.center[1], value => patchKeepOut({ center: [keepOut.center[0], region.center[1] + value] as [number,number] }))}
-                  </>}
-                </div>)}
+                {section("Selected keep-out zone", "Configure the currently selected exclusion boundary.", keepOut ? <div className="grid grid-cols-2 gap-2">
+                  {selectField("Shape", keepOut.shape ?? "circle", value => patchKeepOut({ shape: value as "circle" | "square" | "rectangle" }), [["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
+                  {keepOut.shape === "square"
+                    ? field("Side · m", keepOut.size ?? keepOut.radius * 2, value => patchKeepOut({ size: Math.max(0.001, value), radius: Math.max(0.0005, value / 2) }))
+                    : keepOut.shape === "rectangle"
+                      ? <>{field("Width · m", keepOut.width ?? keepOut.radius * 2, value => patchKeepOut({ width: Math.max(0.001, value) }))}{field("Length · m", keepOut.depth ?? keepOut.radius * 2, value => patchKeepOut({ depth: Math.max(0.001, value) }))}</>
+                      : field("Radius · m", keepOut.radius, value => patchKeepOut({ radius: Math.max(0, value) }))}
+                  {field("Offset X · m", keepOut.center[0] - region.center[0], value => patchKeepOut({ center: [region.center[0] + value, keepOut.center[1]] as [number,number] }))}
+                  {field("Offset Y · m", keepOut.center[1] - region.center[1], value => patchKeepOut({ center: [keepOut.center[0], region.center[1] + value] as [number,number] }))}
+                  <button type="button" onClick={() => { const next = keepOutZones.filter((_, index) => index !== populationKeepOutIndex); patch({ keepOutZones: next }); setPopulationKeepOutIndex(Math.max(0, Math.min(populationKeepOutIndex, next.length - 1))); setPopulationGizmoTarget(null); }} className="col-span-2 text-left text-[9px] text-rose-500 hover:underline">Remove keep-out zone</button>
+                </div> : <div className={"text-[9px] " + subtle}>Select or add a keep-out zone to edit its shape and position.</div>)}
                 {section("Spacing rules", "Minimum separation is a hard minimum distance between object centres. Grid spacing is the desired pitch between neighbouring lattice positions.", <div className="grid grid-cols-2 gap-2">
                   {field("Minimum separation · m", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
                 </div>)}
