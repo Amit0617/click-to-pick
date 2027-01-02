@@ -276,7 +276,7 @@ export class RenderSystem {
             zoneGroup.userData.zoneIndex = index;
             keepOutVisual.add(zoneGroup);
             const shape = zone.shape ?? "circle";
-            const w = shape === "circle" ? zone.radius * 2 : shape === "square" ? (zone.size ?? (zone.radius ?? 0) * 2) : (zone.width ?? (zone.radius ?? 0) * 2);
+            const w = shape === "circle" ? (zone.radius ?? 0) * 2 : shape === "square" ? (zone.size ?? (zone.radius ?? 0) * 2) : (zone.width ?? (zone.radius ?? 0) * 2);
             const d = shape === "rectangle" ? (zone.depth ?? (zone.radius ?? 0) * 2) : w;
             addShape(zoneGroup, shape, zone.center, w, d, 0xf97316, index === targetIndex && target === "keep-out" ? 0.32 : 0.16);
         });
@@ -306,7 +306,7 @@ export class RenderSystem {
         const zone = exclusions[targetIndex];
         const isRegion = target === "region" || !zone;
         const center = isRegion ? region.center : zone.center;
-        const width = isRegion ? rw : (zone.shape ?? "circle") === "circle" ? zone.radius * 2 : (zone.shape === "square" ? zone.size ?? zone.radius * 2 : zone.width ?? zone.radius * 2);
+        const width = isRegion ? rw : (zone.shape ?? "circle") === "circle" ? (zone.radius ?? 0) * 2 : (zone.shape === "square" ? zone.size ?? zone.radius * 2 : zone.width ?? zone.radius * 2);
         const depth = isRegion ? rd : (zone.shape ?? "circle") === "rectangle" ? zone.depth ?? zone.radius * 2 : width;
         const proxyGeometry = new THREE.BoxGeometry(Math.max(width, 0.01), Math.max(depth, 0.01), 0.008);
         const proxy = new THREE.Mesh(proxyGeometry, new THREE.MeshBasicMaterial({ color: isRegion ? 0x38bdf8 : 0xf97316, transparent: true, opacity: 0.001, depthWrite: false }));
