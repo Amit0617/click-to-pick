@@ -53,6 +53,7 @@ export class RenderSystem {
     private sceneEntityProxy: THREE.Mesh | null = null;
     private populationPreview: THREE.Group | null = null;
     private populationPointerHandler: ((event: PointerEvent) => void) | null = null;
+    private populationPointerDownHandler: ((event: PointerEvent) => void) | null = null;
 
     constructor(container: HTMLElement, mujoco: MujocoModule) {
         this.container = container;
@@ -227,6 +228,10 @@ export class RenderSystem {
             this.renderer.domElement.removeEventListener("pointerup", this.populationPointerHandler);
             this.populationPointerHandler = null;
         }
+        if (this.populationPointerDownHandler) {
+            this.renderer.domElement.removeEventListener("pointerdown", this.populationPointerDownHandler);
+            this.populationPointerDownHandler = null;
+        }
         if (this.populationPreview) {
             this.scene.remove(this.populationPreview);
             this.populationPreview.traverse(object => {
@@ -290,12 +295,13 @@ export class RenderSystem {
             const ndc = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
             this.raycaster.setFromCamera(ndc, this.camera);
             const hits = this.raycaster.intersectObject(group, true);
-            const hit = hits.find(item => item.object.userData.populationZone);
+            const hit = hits.find(item => item.object.userData.populationZone === "keep-out") ?? hits.find(item => item.object.userData.populationZone === "region");
             if (!hit) { onSelect?.(null, 0); return; }
             onSelect?.(hit.object.userData.populationZone as "region" | "keep-out", Number(hit.object.userData.populationZoneIndex ?? 0));
         };
         this.renderer.domElement.addEventListener("pointerdown", handlePointerDown);
         this.renderer.domElement.addEventListener("pointerup", handlePointerUp);
+        this.populationPointerDownHandler = handlePointerDown;
         this.populationPointerHandler = handlePointerUp;
         if (target === "none") {
             this.renderer.render(this.scene, this.camera);
