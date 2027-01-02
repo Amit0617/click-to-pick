@@ -8,6 +8,7 @@ interface PopulationProfile {
   spreadRegion?: SpreadRegion;
   shape?: "box" | "sphere" | "cylinder";
   itemSize?: number;
+  itemGeometry?: { sizeX?: number; sizeY?: number; sizeZ?: number; radius?: number; height?: number };
   gridSpacing?: number;
   jitterFraction?: number;
   seed?: number;
@@ -115,13 +116,14 @@ export function createDefaultSceneAssetRegistry(): SceneAssetRegistry {
         const x = hasOverride ? (override as number[])[0] : placement.x + origin[0];
         const y = hasOverride ? (override as number[])[1] : placement.y + origin[1];
         const z = hasOverride ? (override as number[])[2] : origin[2];
-        const half = Math.max(0.0025, (profile.itemSize ?? 0.04) / 2);
+        const geometry = profile.itemGeometry ?? {};
         const shape = profile.shape ?? "box";
+        const half = Math.max(0.0025, (profile.itemSize ?? 0.04) / 2);
         const geom = shape === "sphere"
-          ? `<geom type="sphere" size="${half}" ${contact}/>`
+          ? `<geom type="sphere" size="${Math.max(0.0025, geometry.radius ?? half)}" ${contact}/>`
           : shape === "cylinder"
-            ? `<geom type="cylinder" size="${half} ${half}" ${contact}/>`
-            : `<geom type="box" size="${half} ${half} ${half}" ${contact} solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2"/>`;
+            ? `<geom type="cylinder" size="${Math.max(0.0025, geometry.radius ?? half)} ${Math.max(0.0025, (geometry.height ?? profile.itemSize ?? 0.04) / 2)}" ${contact}/>`
+            : `<geom type="box" size="${Math.max(0.0025, (geometry.sizeX ?? profile.itemSize ?? 0.04) / 2)} ${Math.max(0.0025, (geometry.sizeY ?? profile.itemSize ?? 0.04) / 2)} ${Math.max(0.0025, (geometry.sizeZ ?? profile.itemSize ?? 0.04) / 2)}" ${contact} solref="0.01 1" solimp="0.95 0.99 0.001 0.5 2"/>`;
         return `<body name="item_${populationName}__member__${index}" pos="${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}"><freejoint/>${geom}</body>`;
       }).join("");
       return { worldbodyXml, handlesPose: true };
