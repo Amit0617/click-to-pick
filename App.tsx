@@ -129,7 +129,7 @@ export function App() {
     } catch { /* storage unavailable */ }
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "abyss" : "light";
   });
-  const dockTheme = DOCK_THEMES[dockThemeName];
+  const dockTheme = DOCK_THEMES[dockThemeName as keyof typeof DOCK_THEMES];
   const isDarkMode = dockTheme.colorScheme !== "light";
 
   useEffect(() => {
@@ -202,7 +202,7 @@ export function App() {
   const [gizmoStats, setGizmoStats] = useState<{pos: string, rot: string} | null>(null);
 
   // Deriving activeLog directly from the latest logs state ensures UI reactivity
-  const activeLog = expandedLogId ? logs.find(l => l.id === expandedLogId) : null;
+  const activeLog = expandedLogId ? logs.find((log: LogEntry) => log.id === expandedLogId) : null;
 
   useEffect(() => {
     isMounted.current = true;
@@ -210,7 +210,7 @@ export function App() {
       locateFile: (path: string) => path.endsWith('.wasm') ? mujocoWasmUrl : path,
       printErr: (text: string) => { 
         if (text.includes("Aborted") && isMounted.current) {
-            setLoadError(prev => prev ? prev : "Simulation crashed. Reload page."); 
+            setLoadError((prev: string | null) => prev ? prev : "Simulation crashed. Reload page."); 
         }
       }
     }).then((inst: unknown) => { 

@@ -864,14 +864,14 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               };
               const field = (label: string, value: number, change: (value: number) => void, step = 0.01) => <label className={"text-[9px] " + subtle}>{label}<input type="number" step={step} value={value} onChange={event => change(Number(event.target.value) || 0)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label>;
               const selectField = (label: string, value: string, change: (value: string) => void, options: Array<[string,string]>) => <label className={"text-[9px] " + subtle}>{label}<select value={value} onChange={event => change(event.target.value)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}>{options.map(([key,title]) => <option key={key} value={key}>{title}</option>)}</select></label>;
-              const section = (title: string, _description: string, children: ReactNode) => <section className="pt-1 space-y-2"><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>{title}</div>{children}</section>;
+              const section = (title: string, _description: string, children: ReactNode) => <section className={"border-b pb-3 space-y-2 " + line}><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>{title}</div>{children}</section>;
               return <div className="space-y-3">
-                <div className="flex items-stretch gap-0" role="tablist" aria-label="Population inspector">
+                <div className={"flex items-stretch gap-0 border-b " + line} role="tablist" aria-label="Population inspector">
                   <button type="button" role="tab" aria-selected={populationInspectorTab === "distribution"} onClick={() => setPopulationInspectorTab("distribution")} className={"w-1/2 px-3 py-2 text-[10px] text-center font-medium border-b-2 transition-colors " + (populationInspectorTab === "distribution" ? "border-indigo-500 text-indigo-500" : "border-transparent " + subtle)}>Distribution</button>
                   <button type="button" role="tab" aria-selected={populationInspectorTab === "geometry"} onClick={() => setPopulationInspectorTab("geometry")} className={"w-1/2 px-3 py-2 text-[10px] text-center font-medium border-b-2 transition-colors " + (populationInspectorTab === "geometry" ? "border-indigo-500 text-indigo-500" : "border-transparent " + subtle)}>Item geometry</button>
                 </div>
                 {populationInspectorTab === "distribution" ? <>
-                <section className="pt-1 space-y-2">
+                <section className={"border-b pb-3 space-y-2 " + line} >
                   <div className="flex items-center justify-between">
                     <div>
                       <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Placement zones</div>
@@ -883,7 +883,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                       <span className="min-w-0 flex-1 text-[10px] font-medium">Spread region</span>
                       {populationGizmoTarget === "region" && <span className="text-[8px] font-semibold uppercase tracking-wider text-sky-500">Active</span>}
                     </button>
-                    <div className={"mx-2.5 border-t " + line}/>
+                    <div className={"mx-2.5 border-b " + line}/>
                     <div className="px-2.5 pt-2 pb-1 flex items-center justify-between">
                       <div className="flex items-center gap-2 min-w-0">
                         <ChevronRight size={12} className={subtle}/>
@@ -962,17 +962,17 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 </div>}
               </div>;
             })()}
-            {(selectedSceneEntity.asset !== "object-population" || populationInspectorTab === "geometry") && <section className={"border-t pt-3 space-y-2 " + line}>
+            {(selectedSceneEntity.asset !== "object-population" || populationInspectorTab === "geometry") && <section className={"border-b pb-3 space-y-2 " + line}>
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Appearance · RGBA</div>
               <div className="flex items-center gap-2"><input aria-label="Entity color" type="color" value={String(selectedSceneEntity.parameters?.color ?? "#71849d")} onChange={event => updateSelectedParameter("color", event.target.value)} className="h-8 w-10 rounded border-0 bg-transparent"/><div className="flex-1"><div className="text-[9px]">Base color</div><div className={"text-[8px] font-mono " + subtle}>{String(selectedSceneEntity.parameters?.color ?? "#71849d").toUpperCase()}</div></div><label className={"text-[9px] " + subtle}>Alpha<input type="number" min="0" max="1" step="0.05" value={Number(selectedSceneEntity.parameters?.alpha ?? 1)} onChange={event => updateSelectedParameter("alpha", Math.max(0, Math.min(1, Number(event.target.value) || 0)))} className={"mt-1 w-14 rounded border px-1.5 py-1.5 text-[10px] " + input}/></label></div>
             </section>}
-            {["work-surface","container-bin"].includes(selectedSceneEntity.asset) && <section className={"border-t pt-3 space-y-2 " + line}>
+            {["work-surface","container-bin"].includes(selectedSceneEntity.asset) && <section className={"border-b pb-3 space-y-2 " + line}>
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Contact · MuJoCo</div>
               <label className={"block text-[9px] " + subtle}>Friction · sliding<input type="number" min="0" step="0.1" value={Number(selectedSceneEntity.parameters?.friction ?? 1.2)} onChange={event => updateSelectedParameter("friction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>
               <div className="grid grid-cols-2 gap-2"><label className={"text-[9px] " + subtle}>Torsional<input type="number" min="0" step="0.05" value={Number(selectedSceneEntity.parameters?.torsionalFriction ?? 0.3)} onChange={event => updateSelectedParameter("torsionalFriction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label><label className={"text-[9px] " + subtle}>Rolling<input type="number" min="0" step="0.05" value={Number(selectedSceneEntity.parameters?.rollingFriction ?? 0.1)} onChange={event => updateSelectedParameter("rollingFriction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label></div>
               
             </section>}
-            {["primitive-box","primitive-cylinder","primitive-sphere","drop-plate","object-population"].includes(selectedSceneEntity.asset) && (selectedSceneEntity.asset !== "object-population" || populationInspectorTab === "geometry") && <section className={"border-t pt-3 space-y-2 " + line}>
+            {["primitive-box","primitive-cylinder","primitive-sphere","drop-plate","object-population"].includes(selectedSceneEntity.asset) && (selectedSceneEntity.asset !== "object-population" || populationInspectorTab === "geometry") && <section className={"border-b pb-3 space-y-2 " + line}>
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Physics · MuJoCo</div>
               {selectedSceneEntity.asset !== "object-population" && <label className="flex items-center justify-between text-[10px]"><span>Dynamic body</span><input type="checkbox" checked={selectedSceneEntity.parameters?.dynamic === true} onChange={event => updateSelectedParameter("dynamic", event.target.checked)} className="accent-indigo-500"/></label>}
               {(selectedSceneEntity.asset === "object-population" || selectedSceneEntity.parameters?.dynamic === true) && <label className={"block text-[9px] " + subtle}>Mass · kg<input type="number" min="0.001" step="0.01" value={Number(selectedSceneEntity.parameters?.mass ?? 0.1)} onChange={event => updateSelectedParameter("mass", Math.max(0.001, Number(event.target.value) || 0.001))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>}
