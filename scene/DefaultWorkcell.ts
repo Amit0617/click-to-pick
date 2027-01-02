@@ -35,6 +35,7 @@ export interface SceneVariationProfile {
   spreadRegion?: SpreadRegion;
   shape?: "box" | "sphere" | "cylinder";
   itemSize?: number;
+  itemGeometry?: { sizeX?: number; sizeY?: number; sizeZ?: number; radius?: number; height?: number };
   gridSpacing?: number;
   jitterFraction?: number;
   spawnRegion: AnnulusSpawnRegion;
