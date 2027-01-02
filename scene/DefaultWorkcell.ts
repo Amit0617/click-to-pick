@@ -2,7 +2,7 @@ import { SceneAssetRegistry } from "./AssetRegistry";
 import { createSceneEntityId, type SceneDefinition, type SceneEntity } from "./SceneModel";
 import { createDefaultSceneAssetRegistry, getDefaultAssetParameters } from "./DefaultSceneAssets";
 import { composeSceneDefinition } from "./SceneComposer";
-import { createSeededRandom, generateSeparatedPoints, type CircleExclusion } from "./VariationEngine";
+import { createSeededRandom, generateSeparatedPoints, type KeepOutZone } from "./VariationEngine";
 import type { AnnulusRegion, SpreadRegion } from "./VariationEngine";
 
 export interface SceneComponentDefinition {
@@ -25,7 +25,7 @@ export const DEFAULT_SCENE_COMPONENTS: SceneComponentToggles = {
   "single-pick-object": true,
 };
 
-export interface CircleKeepOutZone extends CircleExclusion {}
+
 export interface AnnulusSpawnRegion extends AnnulusRegion {}
 
 export interface SceneVariationProfile {
@@ -38,7 +38,7 @@ export interface SceneVariationProfile {
   gridSpacing?: number;
   jitterFraction?: number;
   spawnRegion: AnnulusSpawnRegion;
-  keepOutZones: CircleKeepOutZone[];
+  keepOutZones: KeepOutZone[];
   minimumSeparation: number;
   maxAttemptsPerObject: number;
   seed: number;
