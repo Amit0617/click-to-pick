@@ -58,7 +58,7 @@ export const DEFAULT_STACKING_VARIATION: SceneVariationProfile = {
   strategy: "random",
   spreadRegion: { shape: "circle", center: [0, 0], radius: 0.8 },
   shape: "box",
-  itemGeometry: getDefaultAssetParameters("primitive-box"),
+  itemGeometry: { sizeX: 0.04, sizeY: 0.04, sizeZ: 0.04 },
   gridSpacing: 0.08,
   jitterFraction: 0.1,
   spawnRegion: { center: [0, 0], minRadius: 0, maxRadius: 0.8 },
