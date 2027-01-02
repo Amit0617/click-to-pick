@@ -116,6 +116,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
   const [entityIdError, setEntityIdError] = useState<string | null>(null);
   const [populationGizmoTarget, setPopulationGizmoTarget] = useState<"region" | "keep-out" | null>(null);
   const [populationKeepOutIndex, setPopulationKeepOutIndex] = useState(0);
+  const [populationInspectorTab, setPopulationInspectorTab] = useState<"distribution" | "geometry">("distribution");
   const [sceneDraft, setSceneDraft] = useState<SceneDefinition>(p.sceneDefinition);
   const [expandedPopulationIds, setExpandedPopulationIds] = useState<Set<string>>(
     () => new Set(p.sceneDefinition.entities.filter(entity => entity.asset === "object-population").map(entity => entity.id)),
@@ -873,6 +874,11 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
               const selectField = (label: string, value: string, change: (value: string) => void, options: Array<[string,string]>) => <label className={"text-[9px] " + subtle}>{label}<select value={value} onChange={event => change(event.target.value)} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}>{options.map(([key,title]) => <option key={key} value={key}>{title}</option>)}</select></label>;
               const section = (title: string, description: string, children: ReactNode) => <section className={"border-t pt-3 space-y-2.5 " + line}><div><div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>{title}</div><div className={"text-[9px] mt-1 leading-relaxed " + subtle}>{description}</div></div>{children}</section>;
               return <div className="space-y-3">
+                <div className={"flex items-center gap-1 border-b " + line} role="tablist" aria-label="Population inspector">
+                  <button type="button" role="tab" aria-selected={populationInspectorTab === "distribution"} onClick={() => setPopulationInspectorTab("distribution")} className={"px-3 py-2 text-[10px] font-medium border-b-2 transition-colors " + (populationInspectorTab === "distribution" ? "border-indigo-500 text-indigo-500" : "border-transparent " + subtle)}>Distribution</button>
+                  <button type="button" role="tab" aria-selected={populationInspectorTab === "geometry"} onClick={() => setPopulationInspectorTab("geometry")} className={"px-3 py-2 text-[10px] font-medium border-b-2 transition-colors " + (populationInspectorTab === "geometry" ? "border-indigo-500 text-indigo-500" : "border-transparent " + subtle)}>Item geometry</button>
+                </div>
+                {populationInspectorTab === "distribution" ? <>
                 <section className={"border-t pt-3 space-y-2 " + line}>
                   <div className="flex items-center justify-between">
                     <div>
@@ -880,7 +886,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                       <div className={"text-[9px] mt-1 " + subtle}>Choose a zone or click its boundary in the viewport.</div>
                     </div>
                   </div>
-                  <div className={"rounded-md border overflow-hidden " + (dark ? "border-white/10 bg-black/10" : "border-slate-200 bg-slate-50/70")}>
+                  <div className={"rounded-md border overflow-hidden " + panel + " " + line}>
                     <button type="button" onClick={() => setPopulationGizmoTarget("region")} aria-pressed={populationGizmoTarget === "region"} className={"w-full flex items-center gap-2.5 px-2.5 py-2 text-left transition-colors " + (populationGizmoTarget === "region" ? "bg-sky-500/10 text-sky-500" : "hover:bg-sky-500/5")}>
                       <CircleDot size={13} className="shrink-0 text-sky-500"/>
                       <span className="min-w-0 flex-1 text-[10px] font-medium">Spread region</span>
@@ -893,15 +899,15 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                         <span className={"text-[9px] font-semibold uppercase tracking-wider " + subtle}>Keep-out zones</span>
                         <span className={"text-[8px] tabular-nums " + subtle}>{keepOutZones.length}</span>
                       </div>
-                      <button type="button" onClick={addKeepOut} aria-label="Add keep-out zone" title="Add keep-out zone" className={"h-6 w-6 grid place-items-center rounded transition-colors " + (dark ? "text-slate-400 hover:text-orange-400 hover:bg-orange-400/10" : "text-slate-500 hover:text-orange-600 hover:bg-orange-500/10")}>
+                      <button type="button" onClick={addKeepOut} aria-label="Add keep-out zone" title="Add keep-out zone" className={"h-6 w-6 grid place-items-center rounded transition-colors " + ("text-indigo-500 hover:bg-indigo-500/10")}>
                         <Plus size={14}/>
                       </button>
                     </div>
                     {keepOutZones.length > 0 ? <div className="ml-[18px] mr-2.5 mb-2 pl-2 border-l border-dashed border-current/20 space-y-0.5">
                       {keepOutZones.map((zone, index) => {
                         const active = populationGizmoTarget === "keep-out" && populationKeepOutIndex === index;
-                        return <button key={zone.id ?? index} type="button" onClick={() => { setPopulationKeepOutIndex(index); setPopulationGizmoTarget("keep-out"); }} aria-pressed={active} className={"w-full flex items-center gap-2 rounded px-2 py-1.5 text-left transition-colors " + (active ? "bg-orange-500/10 text-orange-500" : "hover:bg-orange-500/5")}>
-                          <Circle size={10} className={"shrink-0 " + (active ? "fill-orange-500/20 text-orange-500" : subtle)}/>
+                        return <button key={zone.id ?? index} type="button" onClick={() => { setPopulationKeepOutIndex(index); setPopulationGizmoTarget("keep-out"); }} aria-pressed={active} className={"w-full flex items-center gap-2 rounded px-2 py-1.5 text-left transition-colors " + (active ? "bg-indigo-500/10 text-indigo-500" : "hover:bg-[var(--app-hover)]")}>
+                          <Circle size={10} className={"shrink-0 " + (active ? "fill-indigo-500/20 text-indigo-500" : subtle)}/>
                           <span className="min-w-0 flex-1 text-[9px] font-medium">Keep-out {index + 1}</span>
                           {active && <span className="text-[8px] font-semibold uppercase tracking-wider">Active</span>}
                         </button>;
@@ -913,11 +919,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 {section("Population", "How many objects to generate.", <div className="grid grid-cols-2 gap-2">
                   {field("Item count", profile.objectCount, value => patch({ objectCount: Math.max(0, Math.min(200, Math.floor(value))) }), 1)}
                 </div>)}
-                {section("Item geometry", "Physical dimensions of each generated object.", <div className="grid grid-cols-2 gap-2">
-                  {selectField("Shape", profile.shape ?? "box", value => patch({ shape: value as SceneVariationProfile["shape"] }), [["box","Box"],["sphere","Sphere"],["cylinder","Cylinder"]])}
-                  {field("Size · m", profile.itemSize ?? 0.04, value => patch({ itemSize: Math.max(0.005, value) }), 0.005)}
-                </div>)}
-                {section("Placement pattern", "Choose how objects are arranged inside the spread region.", <div className="grid grid-cols-2 gap-2">
+undefined                {section("Placement pattern", "Choose how objects are arranged inside the spread region.", <div className="grid grid-cols-2 gap-2">
                   {selectField("Pattern", profile.strategy ?? "random", value => patch({ strategy: value as SceneVariationProfile["strategy"] }), [["random","Random"],["grid","Uniform grid"],["jittered-grid","Jittered grid"]])}
                   {(profile.strategy ?? "random") === "random" && field("Random seed", profile.seed, value => patch({ seed: Math.trunc(value) }), 1)}
                   {["grid","jittered-grid"].includes(profile.strategy ?? "") && field("Grid spacing · m", profile.gridSpacing ?? 0.08, value => patch({ gridSpacing: Math.max(0.001, value) }), 0.005)}
@@ -948,19 +950,25 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 {section("Spacing rules", "Minimum separation is a hard minimum distance between object centres. Grid spacing is the desired pitch between neighbouring lattice positions.", <div className="grid grid-cols-2 gap-2">
                   {field("Minimum separation · m", profile.minimumSeparation, value => patch({ minimumSeparation: Math.max(0, value) }), 0.005)}
                 </div>)}
+                </> : <div className="space-y-3">
+                  {section("Item geometry", "Shape and dimensions applied to every generated item.", <div className="grid grid-cols-2 gap-2">
+                    {selectField("Shape", profile.shape ?? "box", value => patch({ shape: value as SceneVariationProfile["shape"] }), [["box","Box"],["sphere","Sphere"],["cylinder","Cylinder"]])}
+                    {field("Size · m", profile.itemSize ?? 0.04, value => patch({ itemSize: Math.max(0.005, value) }), 0.005)}
+                  </div>)}
+                </div>}
               </div>;
             })()}
-            <section className={"border-t pt-3 space-y-2 " + line}>
+            {(selectedSceneEntity.asset !== "object-population" || populationInspectorTab === "geometry") && <section className={"border-t pt-3 space-y-2 " + line}>
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Appearance · RGBA</div>
               <div className="flex items-center gap-2"><input aria-label="Entity color" type="color" value={String(selectedSceneEntity.parameters?.color ?? "#71849d")} onChange={event => updateSelectedParameter("color", event.target.value)} className="h-8 w-10 rounded border-0 bg-transparent"/><div className="flex-1"><div className="text-[9px]">Base color</div><div className={"text-[8px] font-mono " + subtle}>{String(selectedSceneEntity.parameters?.color ?? "#71849d").toUpperCase()}</div></div><label className={"text-[9px] " + subtle}>Alpha<input type="number" min="0" max="1" step="0.05" value={Number(selectedSceneEntity.parameters?.alpha ?? 1)} onChange={event => updateSelectedParameter("alpha", Math.max(0, Math.min(1, Number(event.target.value) || 0)))} className={"mt-1 w-14 rounded border px-1.5 py-1.5 text-[10px] " + input}/></label></div>
-            </section>
+            </section>}
             {["work-surface","container-bin"].includes(selectedSceneEntity.asset) && <section className={"border-t pt-3 space-y-2 " + line}>
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Contact · MuJoCo</div>
               <label className={"block text-[9px] " + subtle}>Friction · sliding<input type="number" min="0" step="0.1" value={Number(selectedSceneEntity.parameters?.friction ?? 1.2)} onChange={event => updateSelectedParameter("friction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>
               <div className="grid grid-cols-2 gap-2"><label className={"text-[9px] " + subtle}>Torsional<input type="number" min="0" step="0.05" value={Number(selectedSceneEntity.parameters?.torsionalFriction ?? 0.3)} onChange={event => updateSelectedParameter("torsionalFriction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label><label className={"text-[9px] " + subtle}>Rolling<input type="number" min="0" step="0.05" value={Number(selectedSceneEntity.parameters?.rollingFriction ?? 0.1)} onChange={event => updateSelectedParameter("rollingFriction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label></div>
               
             </section>}
-            {["primitive-box","primitive-cylinder","primitive-sphere","drop-plate","object-population"].includes(selectedSceneEntity.asset) && <section className={"border-t pt-3 space-y-2 " + line}>
+            {["primitive-box","primitive-cylinder","primitive-sphere","drop-plate"].includes(selectedSceneEntity.asset) && <section className={"border-t pt-3 space-y-2 " + line}>
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Physics · MuJoCo</div>
               {selectedSceneEntity.asset !== "object-population" && <label className="flex items-center justify-between text-[10px]"><span>Dynamic body</span><input type="checkbox" checked={selectedSceneEntity.parameters?.dynamic === true} onChange={event => updateSelectedParameter("dynamic", event.target.checked)} className="accent-indigo-500"/></label>}
               {(selectedSceneEntity.asset === "object-population" || selectedSceneEntity.parameters?.dynamic === true) && <label className={"block text-[9px] " + subtle}>Mass · kg<input type="number" min="0.001" step="0.01" value={Number(selectedSceneEntity.parameters?.mass ?? 0.1)} onChange={event => updateSelectedParameter("mass", Math.max(0.001, Number(event.target.value) || 0.001))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>}
