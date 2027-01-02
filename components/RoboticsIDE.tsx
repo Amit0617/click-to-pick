@@ -919,7 +919,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                 {section("Population", "How many objects to generate.", <div className="grid grid-cols-2 gap-2">
                   {field("Item count", profile.objectCount, value => patch({ objectCount: Math.max(0, Math.min(200, Math.floor(value))) }), 1)}
                 </div>)}
-undefined                {section("Placement pattern", "Choose how objects are arranged inside the spread region.", <div className="grid grid-cols-2 gap-2">
+                {section("Placement pattern", "Choose how objects are arranged inside the spread region.", <div className="grid grid-cols-2 gap-2">
                   {selectField("Pattern", profile.strategy ?? "random", value => patch({ strategy: value as SceneVariationProfile["strategy"] }), [["random","Random"],["grid","Uniform grid"],["jittered-grid","Jittered grid"]])}
                   {(profile.strategy ?? "random") === "random" && field("Random seed", profile.seed, value => patch({ seed: Math.trunc(value) }), 1)}
                   {["grid","jittered-grid"].includes(profile.strategy ?? "") && field("Grid spacing · m", profile.gridSpacing ?? 0.08, value => patch({ gridSpacing: Math.max(0.001, value) }), 0.005)}
@@ -968,7 +968,7 @@ undefined                {section("Placement pattern", "Choose how objects are a
               <div className="grid grid-cols-2 gap-2"><label className={"text-[9px] " + subtle}>Torsional<input type="number" min="0" step="0.05" value={Number(selectedSceneEntity.parameters?.torsionalFriction ?? 0.3)} onChange={event => updateSelectedParameter("torsionalFriction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label><label className={"text-[9px] " + subtle}>Rolling<input type="number" min="0" step="0.05" value={Number(selectedSceneEntity.parameters?.rollingFriction ?? 0.1)} onChange={event => updateSelectedParameter("rollingFriction", Math.max(0, Number(event.target.value) || 0))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] " + input}/></label></div>
               
             </section>}
-            {["primitive-box","primitive-cylinder","primitive-sphere","drop-plate"].includes(selectedSceneEntity.asset) && <section className={"border-t pt-3 space-y-2 " + line}>
+            {["primitive-box","primitive-cylinder","primitive-sphere","drop-plate","object-population"].includes(selectedSceneEntity.asset) && (selectedSceneEntity.asset !== "object-population" || populationInspectorTab === "geometry") && <section className={"border-t pt-3 space-y-2 " + line}>
               <div className={"text-[9px] uppercase tracking-widest font-semibold " + subtle}>Physics · MuJoCo</div>
               {selectedSceneEntity.asset !== "object-population" && <label className="flex items-center justify-between text-[10px]"><span>Dynamic body</span><input type="checkbox" checked={selectedSceneEntity.parameters?.dynamic === true} onChange={event => updateSelectedParameter("dynamic", event.target.checked)} className="accent-indigo-500"/></label>}
               {(selectedSceneEntity.asset === "object-population" || selectedSceneEntity.parameters?.dynamic === true) && <label className={"block text-[9px] " + subtle}>Mass · kg<input type="number" min="0.001" step="0.01" value={Number(selectedSceneEntity.parameters?.mass ?? 0.1)} onChange={event => updateSelectedParameter("mass", Math.max(0.001, Number(event.target.value) || 0.001))} className={"mt-1 w-full rounded border px-2 py-1.5 text-[10px] font-mono " + input}/></label>}
