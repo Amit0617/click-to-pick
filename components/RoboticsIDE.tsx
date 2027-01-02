@@ -854,7 +854,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
             </section>}
             {selectedSceneEntity.asset === "object-population" && (() => {
               const profile = (selectedSceneEntity.parameters?.distribution ?? selectedSceneEntity.parameters?.profile ?? variationDraft) as SceneVariationProfile;
-              const region = profile.spreadRegion ?? { shape: "circle" as const, center: profile.spawnRegion.center, radius: profile.spawnRegion.maxRadius, innerRadius: 0 };
+              const region = profile.spreadRegion ?? { shape: "circle" as const, center: profile.spawnRegion.center, radius: profile.spawnRegion.maxRadius };
               const keepOutZones = profile.keepOutZones ?? [];
               const keepOut = keepOutZones[populationKeepOutIndex] ?? null;
               const defaultKeepOut = { id: `keep-out-${Date.now()}`, center: [region.center[0] + 0.6, region.center[1]] as [number, number], radius: 0.35, shape: "circle" as const };
@@ -900,7 +900,7 @@ export function RoboticsIDE(p: RoboticsIDEProps) {
                   {profile.strategy === "jittered-grid" && <>{field("Jitter fraction", profile.jitterFraction ?? 0.1, value => patch({ jitterFraction: Math.max(0, Math.min(0.49, value)) }), 0.05)}{field("Random seed", profile.seed, value => patch({ seed: Math.trunc(value) }), 1)}</>}
                 </div>)}
                 {section("Spread region", "The outer area where object centres are allowed to appear.", <div className="grid grid-cols-2 gap-2">
-                  {selectField("Region shape", region.shape, value => patch({ spreadRegion: value === "circle" ? { shape: "circle", center: region.center, radius: 0.8, innerRadius: 0 } : value === "square" ? { shape: "square", center: region.center, size: 1 } : { shape: "rectangle", center: region.center, width: 1, depth: 0.8 } }), [["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
+                  {selectField("Region shape", region.shape, value => patch({ spreadRegion: value === "circle" ? { shape: "circle", center: region.center, radius: 0.8 } : value === "square" ? { shape: "square", center: region.center, size: 1 } : { shape: "rectangle", center: region.center, width: 1, depth: 0.8 } }), [["circle","Circle"],["square","Square"],["rectangle","Rectangle"]])}
                   {region.shape === "circle"
                     ? field("Radius · m", region.radius, value => patch({ spreadRegion: { shape: "circle", center: region.center, radius: Math.max(0.001, value) } }))
                     : region.shape === "square"
