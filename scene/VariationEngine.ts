@@ -33,7 +33,7 @@ export interface AnnulusRegion {
   maxRadius: number;
 }
 
-export interface CircleExclusion {
+export interface KeepOutZone {
   id: string;
   center: readonly [number, number];
   radius?: number;
@@ -42,12 +42,12 @@ export interface CircleExclusion {
   width?: number;
   depth?: number;
 }
-type ExclusionRegion = CircleExclusion;
+type ExclusionRegion = KeepOutZone;
 
 export interface SeparatedPointOptions {
   count: number;
   region: AnnulusRegion;
-  exclusions?: readonly CircleExclusion[];
+  exclusions?: readonly KeepOutZone[];
   minimumSeparation: number;
   maxAttemptsPerPoint?: number;
 }
@@ -92,7 +92,7 @@ export type SpreadRegion =
 export interface PlacementOptions {
   count: number;
   region: SpreadRegion;
-  exclusions?: readonly CircleExclusion[];
+  exclusions?: readonly KeepOutZone[];
   minimumSeparation: number;
   spacing?: number;
   maxAttemptsPerPoint?: number;
