@@ -62,7 +62,10 @@ export const DEFAULT_STACKING_VARIATION: SceneVariationProfile = {
   gridSpacing: 0.08,
   jitterFraction: 0.1,
   spawnRegion: { center: [0, 0], minRadius: 0, maxRadius: 0.8 },
-  keepOutZones: [{ id: "stack-base-clearance", center: [0.6, 0], radius: 0.35 }],
+  keepOutZones: [
+    { id: "robot-base-clearance", center: [0, 0], radius: 0.35, shape: "circle" },
+    { id: "stack-base-clearance", center: [0.6, 0], radius: 0.125, shape: "square", size: 0.25 },
+  ],
   minimumSeparation: Math.sqrt(0.004),
   maxAttemptsPerObject: 500,
   seed: 1,
